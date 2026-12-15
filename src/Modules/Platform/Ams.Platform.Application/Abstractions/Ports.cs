@@ -20,12 +20,57 @@ public interface IUserRepository
 
     Task<IReadOnlySet<string>> GetPermissionsAsync(long userId, CancellationToken cancellationToken);
 
-    Task<PagedList<UserListItem>> ListAsync(string? search, int page, int pageSize, CancellationToken cancellationToken);
+    Task<PagedList<UserListItem>> ListAsync(UserListFilter filter, int page, int pageSize, CancellationToken cancellationToken);
+
+    Task<UserDetails> GetAsync(Guid publicId, CancellationToken cancellationToken);
+
+    Task<Guid> CreateAsync(NewUser user, string passwordHash, CancellationToken cancellationToken);
+
+    /// <summary>Saves the user's details. Returns true when this call deactivated the user.</summary>
+    Task<bool> UpdateAsync(Guid publicId, UserChanges changes, byte[]? expectedRowVersion, CancellationToken cancellationToken);
+
+    Task SetRolesAsync(Guid publicId, IReadOnlyList<string> roleCodes, CancellationToken cancellationToken);
+
+    Task ResetPasswordAsync(Guid publicId, string passwordHash, CancellationToken cancellationToken);
+
+    Task UnlockAsync(Guid publicId, CancellationToken cancellationToken);
+
+    Task<PasswordState?> GetPasswordStateAsync(long userId, CancellationToken cancellationToken);
+
+    /// <summary>Changes the caller's password and ends their other sessions, keeping <paramref name="keepSessionId"/>.</summary>
+    Task ChangePasswordAsync(string newPasswordHash, Guid? keepSessionId, CancellationToken cancellationToken);
+
+    /// <summary>Active sessions of a user, or of the caller when <paramref name="publicId"/> is null.</summary>
+    Task<IReadOnlyList<SessionInfo>> ListSessionsAsync(Guid? publicId, CancellationToken cancellationToken);
+
+    /// <summary>Ends one session, or all when <paramref name="sessionId"/> is null. Returns the number of tokens revoked.</summary>
+    Task<int> RevokeSessionsAsync(Guid? publicId, Guid? sessionId, CancellationToken cancellationToken);
+}
+
+public interface IRoleRepository
+{
+    Task<IReadOnlyList<RoleListItem>> ListAsync(CancellationToken cancellationToken);
+
+    Task<RoleDetails> GetAsync(string roleCode, CancellationToken cancellationToken);
+
+    /// <summary>Creates or updates a role. Returns true when it was created.</summary>
+    Task<bool> SaveAsync(string roleCode, string name, string? description, IReadOnlyList<string> permissionCodes, byte[]? expectedRowVersion, CancellationToken cancellationToken);
+
+    Task DeleteAsync(string roleCode, byte[]? expectedRowVersion, CancellationToken cancellationToken);
+
+    Task<IReadOnlyList<PermissionInfo>> ListPermissionsAsync(CancellationToken cancellationToken);
+}
+
+public interface ITenantSettingRepository
+{
+    Task<TenantSettings> GetAsync(CancellationToken cancellationToken);
+
+    Task SaveAsync(TenantSettingsValues values, byte[]? expectedRowVersion, CancellationToken cancellationToken);
 }
 
 public interface IRefreshTokenRepository
 {
-    Task CreateAsync(long userId, byte[] tokenHash, Guid familyId, DateTime expiresAt, string? clientIp, CancellationToken cancellationToken);
+    Task CreateAsync(long userId, byte[] tokenHash, Guid familyId, DateTime expiresAt, string? clientIp, string? userAgent, CancellationToken cancellationToken);
 
     Task<RefreshRotation> RotateAsync(byte[] tokenHash, byte[] newTokenHash, DateTime newExpiresAt, string? clientIp, CancellationToken cancellationToken);
 
@@ -34,7 +79,8 @@ public interface IRefreshTokenRepository
 
 public interface ITokenService
 {
-    AccessToken CreateAccessToken(UserProfile user);
+    /// <summary>Creates an access token for one sign-in session (refresh-token family).</summary>
+    AccessToken CreateAccessToken(UserProfile user, Guid sessionId);
 
     /// <summary>Creates a refresh token bound to a tenant. Only the hash is stored.</summary>
     IssuedRefreshToken CreateRefreshToken(int tenantId);
@@ -71,7 +117,7 @@ public enum RefreshRotationStatus
     UserInactive,
 }
 
-public sealed record RefreshRotation(RefreshRotationStatus Status, long? UserId);
+public sealed record RefreshRotation(RefreshRotationStatus Status, long? UserId, Guid? FamilyId = null);
 
 public sealed record AccessToken(string Token, DateTime ExpiresAt);
 
@@ -97,4 +143,14 @@ public static class SecurityEventTypes
     public const string TokenRefreshFailed = "TokenRefreshFailed";
     public const string TokenReuseDetected = "TokenReuseDetected";
     public const string Logout = "Logout";
+    public const string TempPasswordExpired = "TempPasswordExpired";
+    public const string PasswordChanged = "PasswordChanged";
+    public const string PasswordChangeFailed = "PasswordChangeFailed";
+    public const string PasswordReset = "PasswordReset";
+    public const string AccountUnlocked = "AccountUnlocked";
+    public const string AccountDeactivated = "AccountDeactivated";
+    public const string RolesChanged = "RolesChanged";
+    public const string RoleSaved = "RoleSaved";
+    public const string RoleDeleted = "RoleDeleted";
+    public const string SessionRevoked = "SessionRevoked";
 }

@@ -1,5 +1,6 @@
 using Ams.Configuration.Application.Abstractions;
 using Ams.Configuration.Domain.Endpoints;
+using Ams.SharedKernel.Api;
 using Ams.SharedKernel.Context;
 using Ams.SharedKernel.Results;
 using Ams.SharedKernel.Security;

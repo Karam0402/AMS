@@ -1,0 +1,75 @@
+using Ams.Infrastructure.Web;
+using Ams.Infrastructure.Web.Security;
+using Ams.Infrastructure.Web.Validation;
+using Ams.Platform.Application.Abstractions;
+using Ams.Platform.Application.Roles;
+using Ams.Platform.Application.Settings;
+using Ams.SharedKernel.Api;
+using Ams.SharedKernel.Context;
+using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Routing;
+
+namespace Ams.Platform.Api.Endpoints;
+
+internal static class RoleEndpoints
+{
+    public static void MapRoleEndpoints(this IEndpointRouteBuilder api)
+    {
+        var platform = api.MapGroup("/platform");
+        var roles = platform.MapGroup("/roles").WithTags("Roles");
+
+        roles.MapGet("", async (IRoleService service, HttpContext http, IRequestContext ctx, CancellationToken ct) =>
+                (await service.ListAsync(ct)).ToHttpResult(http, ctx))
+            .RequirePermission("Platform.Roles.Read")
+            .WithName("Platform.Roles.List")
+            .WithSummary("Roles with user and permission counts.")
+            .Produces<ApiResponse<IReadOnlyList<RoleListItem>>>();
+
+        roles.MapGet("/{code}", async (string code, IRoleService service, HttpContext http, IRequestContext ctx, CancellationToken ct) =>
+                (await service.GetAsync(code, ct)).ToHttpResult(http, ctx))
+            .RequirePermission("Platform.Roles.Read")
+            .WithName("Platform.Roles.Get")
+            .WithSummary("A role with its permissions and users.")
+            .Produces<ApiResponse<RoleDetails>>();
+
+        roles.MapPut("/{code}", async (string code, SaveRoleRequest request, IRoleService service, HttpContext http, IRequestContext ctx, CancellationToken ct) =>
+                (await service.SaveAsync(code, request, ct)).ToHttpResult(http, ctx))
+            .Validate<SaveRoleRequest>()
+            .RequirePermission("Platform.Roles.Manage")
+            .WithName("Platform.Roles.Save")
+            .WithSummary("Create or update a role and replace its permissions. The Administrator role cannot be edited.")
+            .Produces<ApiResponse<RoleDetails>>();
+
+        roles.MapDelete("/{code}", async (string code, string? rowVersion, IRoleService service, HttpContext http, IRequestContext ctx, CancellationToken ct) =>
+                (await service.DeleteAsync(code, rowVersion, ct)).ToHttpResult(http, ctx))
+            .RequirePermission("Platform.Roles.Manage")
+            .WithName("Platform.Roles.Delete")
+            .WithSummary("Delete a role nobody holds. System roles cannot be deleted.");
+
+        platform.MapGet("/permissions", async (IRoleService service, HttpContext http, IRequestContext ctx, CancellationToken ct) =>
+                (await service.ListPermissionsAsync(ct)).ToHttpResult(http, ctx))
+            .WithTags("Roles")
+            .RequirePermission("Platform.Roles.Read")
+            .WithName("Platform.Permissions.List")
+            .WithSummary("Permissions that can be given to roles in your organisation.")
+            .Produces<ApiResponse<IReadOnlyList<PermissionInfo>>>();
+
+        var settings = platform.MapGroup("/settings").WithTags("Settings");
+
+        settings.MapGet("", async (ITenantSettingsService service, HttpContext http, IRequestContext ctx, CancellationToken ct) =>
+                (await service.GetAsync(ct)).ToHttpResult(http, ctx))
+            .RequirePermission("Platform.Tenant.Manage")
+            .WithName("Platform.Settings.Get")
+            .WithSummary("Organisation settings: regional formats, password and lockout rules, log retention.")
+            .Produces<ApiResponse<TenantSettings>>();
+
+        settings.MapPut("", async (SaveTenantSettingsRequest request, ITenantSettingsService service, HttpContext http, IRequestContext ctx, CancellationToken ct) =>
+                (await service.SaveAsync(request, ct)).ToHttpResult(http, ctx))
+            .Validate<SaveTenantSettingsRequest>()
+            .RequirePermission("Platform.Tenant.Manage")
+            .WithName("Platform.Settings.Save")
+            .WithSummary("Save organisation settings. Security limits cannot go below the product minimums.")
+            .Produces<ApiResponse<TenantSettings>>();
+    }
+}

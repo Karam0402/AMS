@@ -1,4 +1,5 @@
 using Ams.Infrastructure.Web;
+using Ams.Infrastructure.Web.Security;
 using Ams.Infrastructure.Web.Validation;
 using Ams.Platform.Application.Auth;
 using Ams.SharedKernel.Api;
@@ -28,7 +29,7 @@ internal static class WebAuthEndpoints
 
     public static void MapWebAuthEndpoints(this IEndpointRouteBuilder api)
     {
-        var web = api.MapGroup("/auth/web").AllowAnonymous().RequireRateLimiting(WebServiceCollectionExtensions.LoginRateLimitPolicy);
+        var web = api.MapGroup("/auth/web").AllowAnonymous().AllowWhilePasswordChangeRequired().RequireRateLimiting(WebServiceCollectionExtensions.LoginRateLimitPolicy);
 
         web.MapPost("/login", async (LoginRequest request, IAuthService service, HttpContext http, IRequestContext ctx, CancellationToken ct) =>
                 ToWebSession(await service.LoginAsync(request, ct), http, ctx))

@@ -23,6 +23,21 @@ public sealed class UserAccount
 
     public DateTime? LockoutEndUtc { get; init; }
 
+    /// <summary>Set after an administrator creates the user or resets the password: the user must choose a new one.</summary>
+    public bool MustChangePassword { get; init; }
+
+    /// <summary>When the temporary password stops working (72 hours after it was set).</summary>
+    public DateTime? TempPasswordExpiresAt { get; init; }
+
+    /// <summary>The tenant's lockout rule, read with the user at sign-in. Null means use the product default.</summary>
+    public int? MaxFailedAttempts { get; init; }
+
+    public int? LockoutMinutes { get; init; }
+
+    /// <summary>True when the user still has a temporary password that has run out.</summary>
+    public bool IsTemporaryPasswordExpired(DateTime utcNow) =>
+        MustChangePassword && TempPasswordExpiresAt.HasValue && TempPasswordExpiresAt.Value <= utcNow;
+
     public bool IsLockedOut(DateTime utcNow) => LockoutEndUtc.HasValue && LockoutEndUtc.Value > utcNow;
 
     /// <summary>Why this user may not sign in right now, or null if they may.</summary>

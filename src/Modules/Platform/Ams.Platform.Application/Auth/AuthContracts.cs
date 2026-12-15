@@ -16,8 +16,10 @@ public sealed record AuthTokensResponse(
     public string TokenType => "Bearer";
 }
 
-public sealed record AuthenticatedUser(Guid UserId, string UserName, string DisplayName, string TenantCode, string TenantName);
+/// <summary>The signed-in user. When MustChangePassword is true, only /me, /me/password and sign-out work until the password is changed.</summary>
+public sealed record AuthenticatedUser(Guid UserId, string UserName, string DisplayName, string TenantCode, string TenantName, bool MustChangePassword = false);
 
+/// <summary>Product defaults for lockout, used when a tenant has no settings row.</summary>
 public sealed class AuthOptions
 {
     public const string SectionName = "Auth";

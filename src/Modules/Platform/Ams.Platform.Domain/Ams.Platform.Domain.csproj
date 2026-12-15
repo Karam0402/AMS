@@ -4,4 +4,9 @@
     <ProjectReference Include="..\..\..\BuildingBlocks\Ams.SharedKernel\Ams.SharedKernel.csproj" />
   </ItemGroup>
 
+  <ItemGroup>
+    <!-- Common passwords of 6+ characters, lower-cased, from SecLists 10k-most-common (MIT licence). -->
+    <EmbeddedResource Include="Users\Resources\common-passwords.txt" LogicalName="Ams.Platform.Domain.common-passwords.txt" />
+  </ItemGroup>
+
 </Project>

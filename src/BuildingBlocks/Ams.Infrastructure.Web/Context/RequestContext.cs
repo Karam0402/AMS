@@ -16,6 +16,8 @@ public sealed class RequestContext : IRequestContext, IRequestContextSetter, IAp
 
     public string? ClientIp { get; private set; }
 
+    public string? UserAgent { get; private set; }
+
     public string? ApiIdentifier { get; internal set; }
 
     public string? Module { get; internal set; }
@@ -35,4 +37,7 @@ public sealed class RequestContext : IRequestContext, IRequestContextSetter, IAp
     }
 
     public void SetClientIp(string? clientIp) => ClientIp = clientIp;
+
+    public void SetUserAgent(string? userAgent) =>
+        UserAgent = string.IsNullOrWhiteSpace(userAgent) ? null : userAgent.Length > 300 ? userAgent[..300] : userAgent;
 }

@@ -19,13 +19,15 @@ public class TenantIsolationTests(AmsApiFixture fixture)
         var acmeUsers = await (await acme.GetAsync("/api/v1/platform/users")).ReadEnvelopeAsync();
         var demoAgain = await (await demo.GetAsync("/api/v1/platform/users")).ReadEnvelopeAsync();
 
-        var demoIds = demoUsers.GetProperty("data").GetProperty("items").EnumerateArray().Select(u => u.GetProperty("userId").GetInt64()).ToList();
-        var acmeIds = acmeUsers.GetProperty("data").GetProperty("items").EnumerateArray().Select(u => u.GetProperty("userId").GetInt64()).ToList();
-        var demoAgainIds = demoAgain.GetProperty("data").GetProperty("items").EnumerateArray().Select(u => u.GetProperty("userId").GetInt64()).ToList();
+        var demoIds = demoUsers.GetProperty("data").GetProperty("items").EnumerateArray().Select(u => u.GetProperty("publicId").GetGuid()).ToList();
+        var acmeIds = acmeUsers.GetProperty("data").GetProperty("items").EnumerateArray().Select(u => u.GetProperty("publicId").GetGuid()).ToList();
+        var demoAgainIds = demoAgain.GetProperty("data").GetProperty("items").EnumerateArray().Select(u => u.GetProperty("publicId").GetGuid()).ToList();
+        var demoAdmin = await fixture.PublicIdAsync(fixture.Demo);
+        var acmeAdmin = await fixture.PublicIdAsync(fixture.Acme);
 
-        Assert.Contains(fixture.Demo.UserId, demoIds);
-        Assert.DoesNotContain(fixture.Acme.UserId, demoIds);
-        Assert.Equal([fixture.Acme.UserId], acmeIds);
+        Assert.Contains(demoAdmin, demoIds);
+        Assert.DoesNotContain(acmeAdmin, demoIds);
+        Assert.Equal([acmeAdmin], acmeIds);
         Assert.Equal(demoIds, demoAgainIds);
     }
 
@@ -109,9 +111,9 @@ public class TenantIsolationTests(AmsApiFixture fixture)
         client.DefaultRequestHeaders.Add("X-Tenant-Id", fixture.Demo.TenantId.ToString(System.Globalization.CultureInfo.InvariantCulture));
 
         var response = await client.GetAsync("/api/v1/platform/users");
-        var ids = (await response.ReadEnvelopeAsync()).GetProperty("data").GetProperty("items").EnumerateArray().Select(u => u.GetProperty("userId").GetInt64());
+        var ids = (await response.ReadEnvelopeAsync()).GetProperty("data").GetProperty("items").EnumerateArray().Select(u => u.GetProperty("publicId").GetGuid());
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
-        Assert.Equal([fixture.Acme.UserId], ids);
+        Assert.Equal([await fixture.PublicIdAsync(fixture.Acme)], ids);
     }
 }

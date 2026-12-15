@@ -10,7 +10,7 @@ BEGIN
     IF @TenantId IS NULL OR @TenantId <> CAST(SESSION_CONTEXT(N'TenantId') AS INT)
         THROW 53001, 'TENANT_MISMATCH|The request tenant does not match the connection tenant.', 1;
 
-    SELECT u.UserId, u.PublicId, u.UserName, u.DisplayName, u.Email, u.IsActive, u.LastLoginAt,
+    SELECT u.UserId, u.PublicId, u.UserName, u.DisplayName, u.Email, u.Phone, u.IsActive, u.LastLoginAt, u.MustChangePassword,
            t.TenantId, t.Code AS TenantCode, t.Name AS TenantName
     FROM Security.UserAccount AS u
     JOIN Core.Tenant AS t ON t.TenantId = u.TenantId

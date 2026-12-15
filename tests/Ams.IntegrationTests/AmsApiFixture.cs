@@ -32,6 +32,9 @@ public sealed class AmsApiFixture : IAsyncLifetime
 
     public (int TenantId, long UserId) LockTest { get; private set; }
 
+    /// <summary>A tenant used only by the user and role administration tests.</summary>
+    public (int TenantId, long UserId) People { get; private set; }
+
     public long DemoReaderUserId { get; private set; }
 
     public async Task InitializeAsync()
@@ -55,6 +58,7 @@ public sealed class AmsApiFixture : IAsyncLifetime
         Demo = migrator.SeedTenant("DEMO", "Demo Company", "admin", AdminPassword, null);
         Acme = migrator.SeedTenant("ACME", "Acme Ltd", "admin", AdminPassword, null);
         LockTest = migrator.SeedTenant("LOCKTEST", "Lockout Test", "admin", AdminPassword, null);
+        People = migrator.SeedTenant("PEOPLE", "People Admin Test", "admin", AdminPassword, null);
         DemoReaderUserId = await CreateUserWithoutRolesAsync(Demo.TenantId, "reader", ReaderPassword);
 
         AppConnectionString = new SqlConnectionStringBuilder(OwnerConnectionString)
@@ -81,6 +85,21 @@ public sealed class AmsApiFixture : IAsyncLifetime
         {
             await _container.DisposeAsync();
         }
+    }
+
+    /// <summary>The public id of a user, read as the database owner within the user's tenant.</summary>
+    public async Task<Guid> PublicIdAsync((int TenantId, long UserId) user) =>
+        (Guid)(await ExecuteAsOwnerAsync(user.TenantId, "SELECT PublicId FROM Security.UserAccount WHERE UserId = " + user.UserId.ToString(System.Globalization.CultureInfo.InvariantCulture) + ";"))!;
+
+    /// <summary>Runs SQL as the database owner within a tenant, for test setup. Returns the first column of the first row.</summary>
+    public async Task<object?> ExecuteAsOwnerAsync(int tenantId, string sql)
+    {
+        await using var connection = new SqlConnection(OwnerConnectionString);
+        await connection.OpenAsync();
+        await using var command = connection.CreateCommand();
+        command.CommandText = "EXEC sys.sp_set_session_context @key = N'TenantId', @value = @TenantId;\n" + sql;
+        command.Parameters.AddWithValue("@TenantId", tenantId);
+        return await command.ExecuteScalarAsync();
     }
 
     private async Task<long> CreateUserWithoutRolesAsync(int tenantId, string userName, string password)
