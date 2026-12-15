@@ -19,7 +19,9 @@ public static class PlatformInfrastructureServiceCollectionExtensions
         services.AddScoped<ILogQueryRepository, LogQueryRepository>();
         services.AddScoped<Ams.Platform.Contracts.IUserDirectory, UserDirectory>();
         services.AddScoped<ISecurityEventLogger, SecurityEventLogger>();
-        services.AddScoped<IPermissionProvider, PermissionProvider>();
+        services.AddScoped<PermissionProvider>();
+        services.AddScoped<IPermissionProvider>(sp => sp.GetRequiredService<PermissionProvider>());
+        services.AddScoped<IPermissionCache>(sp => sp.GetRequiredService<PermissionProvider>());
         services.AddSingleton<IPasswordService, PasswordService>();
         services.AddSingleton<ITokenService, TokenService>();
         return services;

@@ -26,9 +26,11 @@ public partial class ModuleBoundaryTests
     private static IEnumerable<string> References(Assembly assembly) =>
         assembly.GetReferencedAssemblies().Select(r => r.Name!);
 
-    [Fact]
-    public void Module_assemblies_are_discovered() =>
-        Assert.Contains(ModuleAssemblies(), m => m.Module == "Platform" && m.Layer == "Domain");
+    [Theory]
+    [InlineData("Platform")]
+    [InlineData("Configuration")]
+    public void Module_assemblies_are_discovered(string module) =>
+        Assert.Contains(ModuleAssemblies(), m => m.Module == module && m.Layer == "Domain");
 
     [Fact]
     public void Modules_only_use_other_modules_through_their_Contracts()

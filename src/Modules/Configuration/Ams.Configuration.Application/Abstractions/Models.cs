@@ -1,0 +1,104 @@
+using System.Text.Json.Nodes;
+using Ams.Configuration.Domain.Forms;
+
+namespace Ams.Configuration.Application.Abstractions;
+
+public sealed class FieldTypeInfo
+{
+    public string Code { get; init; } = string.Empty;
+    public string Name { get; init; } = string.Empty;
+    public string DataType { get; init; } = string.Empty;
+    public int SortOrder { get; init; }
+}
+
+public sealed class FormSummary
+{
+    public string Code { get; init; } = string.Empty;
+    public string Name { get; init; } = string.Empty;
+    public string? Description { get; init; }
+    public string Module { get; init; } = string.Empty;
+    public int? PublishedVersionNo { get; init; }
+    public bool IsActive { get; init; }
+    public bool HasDraft { get; init; }
+    public DateTime CreatedAt { get; init; }
+    public DateTime ModifiedAt { get; init; }
+}
+
+public sealed class FormVersionSummary
+{
+    public int VersionNo { get; init; }
+    public string Status { get; init; } = string.Empty;
+    public DateTime CreatedAt { get; init; }
+    public long? CreatedBy { get; init; }
+    public DateTime ModifiedAt { get; init; }
+    public DateTime? PublishedAt { get; init; }
+    public long? PublishedBy { get; init; }
+}
+
+public sealed record FormDetails(FormSummary Form, IReadOnlyList<FormVersionSummary> Versions);
+
+/// <summary>A form version with its full definition. RowVersion (base64) is sent back when saving or publishing a draft.</summary>
+public sealed record FormVersionDefinition(
+    string FormCode,
+    string FormName,
+    string? FormDescription,
+    string Module,
+    int VersionNo,
+    string Status,
+    FormDefinition Definition,
+    string RowVersion,
+    DateTime? PublishedAt);
+
+public enum VersionSelector
+{
+    Published,
+    Draft,
+    Number,
+}
+
+public sealed record DraftSaved(int VersionNo, string RowVersion);
+
+public sealed record PublishedVersion(int VersionNo, DateTime PublishedAt);
+
+public sealed class LookupListSummary
+{
+    public string Code { get; init; } = string.Empty;
+    public string Name { get; init; } = string.Empty;
+    public bool IsActive { get; init; }
+    public int ItemCount { get; init; }
+}
+
+public sealed class LookupItem
+{
+    public string Code { get; init; } = string.Empty;
+    public string Label { get; init; } = string.Empty;
+    public int SortOrder { get; init; }
+    public bool IsActive { get; init; } = true;
+}
+
+public sealed record LookupListDetails(string Code, string Name, bool IsActive, IReadOnlyList<LookupItem> Items);
+
+/// <summary>A record captured through a form. RowVersion (base64) is sent back when updating or deleting.</summary>
+public sealed record FormRecord(
+    Guid Id,
+    string RecordNo,
+    string FormCode,
+    int FormVersionNo,
+    JsonObject Data,
+    DateTime CreatedAt,
+    long? CreatedBy,
+    string? CreatedByName,
+    DateTime? ModifiedAt,
+    long? ModifiedBy,
+    string? ModifiedByName,
+    string RowVersion);
+
+public sealed record FormRecordChange(
+    string ChangeType,
+    int FormVersionNo,
+    JsonObject? OldData,
+    JsonObject? NewData,
+    long? ChangedBy,
+    string? ChangedByName,
+    DateTime ChangedAt,
+    string? CorrelationId);

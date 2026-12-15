@@ -2,6 +2,7 @@ using Ams.Infrastructure.Data;
 using Ams.Infrastructure.Logging;
 using Ams.Infrastructure.Web;
 using Ams.Infrastructure.Web.Modules;
+using Ams.Configuration.Api;
 using Ams.Platform.Api;
 using HealthChecks.UI.Client;
 using Microsoft.AspNetCore.Diagnostics.HealthChecks;
@@ -14,8 +15,8 @@ builder.Services.AddAmsData(builder.Configuration);
 builder.Services.AddAmsExecutionLogging(builder.Configuration);
 builder.Services.AddAmsWeb(builder.Configuration);
 
-// Modules run inside this one host. Later phases add Configuration, Asset, Maintenance, AssetAudit and Reporting here.
-builder.Services.AddAmsModules(builder.Configuration, new PlatformModule());
+// Modules run inside this one host. Later phases add Asset, Maintenance, AssetAudit and Reporting here.
+builder.Services.AddAmsModules(builder.Configuration, new PlatformModule(), new ConfigurationModule());
 
 builder.Services.AddOpenApi();
 builder.Services.AddHealthChecks()
