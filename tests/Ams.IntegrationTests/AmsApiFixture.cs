@@ -1,0 +1,108 @@
+using Ams.DbMigrator;
+using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.Identity;
+using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.Data.SqlClient;
+using Testcontainers.MsSql;
+
+namespace Ams.IntegrationTests;
+
+/// <summary>
+/// Starts SQL Server 2022 in Docker (or uses AMS_TEST_SQL_OWNER), applies every migration and procedure,
+/// creates the low-privilege app login, seeds two tenants, and hosts the API in memory against it.
+/// The API connects as the app login, exactly as in production, so Row-Level Security is really exercised.
+/// </summary>
+public sealed class AmsApiFixture : IAsyncLifetime
+{
+    public const string AdminPassword = "Admin_Passw0rd!";
+    public const string AppLoginPassword = "Str0ng_Api_Key#2026";
+    public const string ReaderPassword = "Reader_Passw0rd!";
+
+    private MsSqlContainer? _container;
+
+    public WebApplicationFactory<Program> Factory { get; private set; } = null!;
+
+    public string OwnerConnectionString { get; private set; } = string.Empty;
+
+    public string AppConnectionString { get; private set; } = string.Empty;
+
+    public (int TenantId, long UserId) Demo { get; private set; }
+
+    public (int TenantId, long UserId) Acme { get; private set; }
+
+    public (int TenantId, long UserId) LockTest { get; private set; }
+
+    public long DemoReaderUserId { get; private set; }
+
+    public async Task InitializeAsync()
+    {
+        var server = Environment.GetEnvironmentVariable("AMS_TEST_SQL_OWNER");
+        if (string.IsNullOrEmpty(server))
+        {
+            _container = new MsSqlBuilder("mcr.microsoft.com/mssql/server:2022-latest").Build();
+            await _container.StartAsync();
+            server = _container.GetConnectionString();
+        }
+
+        var owner = new SqlConnectionStringBuilder(server) { InitialCatalog = "AMS_IT_" + Guid.NewGuid().ToString("N")[..8], TrustServerCertificate = true };
+        OwnerConnectionString = owner.ConnectionString;
+
+        var migrator = new AmsDatabaseMigrator(OwnerConnectionString, TextWriter.Null);
+        migrator.EnsureDatabase();
+        migrator.Migrate();
+        var appLogin = "ams_it_" + Guid.NewGuid().ToString("N")[..6];
+        migrator.CreateAppLogin(appLogin, AppLoginPassword);
+        Demo = migrator.SeedTenant("DEMO", "Demo Company", "admin", AdminPassword, null);
+        Acme = migrator.SeedTenant("ACME", "Acme Ltd", "admin", AdminPassword, null);
+        LockTest = migrator.SeedTenant("LOCKTEST", "Lockout Test", "admin", AdminPassword, null);
+        DemoReaderUserId = await CreateUserWithoutRolesAsync(Demo.TenantId, "reader", ReaderPassword);
+
+        AppConnectionString = new SqlConnectionStringBuilder(OwnerConnectionString)
+        {
+            UserID = appLogin,
+            Password = AppLoginPassword,
+            IntegratedSecurity = false,
+        }.ConnectionString;
+
+        Factory = new WebApplicationFactory<Program>().WithWebHostBuilder(builder =>
+        {
+            builder.UseEnvironment("Testing");
+            builder.UseSetting("Database:ConnectionString", AppConnectionString);
+            builder.UseSetting("Jwt:SigningKey", "integration-test-signing-key-0123456789abcdef");
+            builder.UseSetting("AmsLogging:FlushIntervalMilliseconds", "60000");
+            builder.UseSetting("RateLimiting:LoginPerMinute", "1000");
+        });
+    }
+
+    public async Task DisposeAsync()
+    {
+        await Factory.DisposeAsync();
+        if (_container is not null)
+        {
+            await _container.DisposeAsync();
+        }
+    }
+
+    private async Task<long> CreateUserWithoutRolesAsync(int tenantId, string userName, string password)
+    {
+        await using var connection = new SqlConnection(OwnerConnectionString);
+        await connection.OpenAsync();
+        await using var command = connection.CreateCommand();
+        command.CommandText = """
+            EXEC sys.sp_set_session_context @key = N'TenantId', @value = @TenantId;
+            INSERT INTO Security.UserAccount (TenantId, UserName, NormalizedUserName, DisplayName, PasswordHash)
+            VALUES (@TenantId, @UserName, UPPER(@UserName), @UserName, @Hash);
+            SELECT CAST(SCOPE_IDENTITY() AS BIGINT);
+            """;
+        command.Parameters.AddWithValue("@TenantId", tenantId);
+        command.Parameters.AddWithValue("@UserName", userName);
+        command.Parameters.AddWithValue("@Hash", new PasswordHasher<object>().HashPassword(new object(), password));
+        return (long)(await command.ExecuteScalarAsync())!;
+    }
+}
+
+[CollectionDefinition(Name)]
+public sealed class ApiCollection : ICollectionFixture<AmsApiFixture>
+{
+    public const string Name = "AMS API";
+}

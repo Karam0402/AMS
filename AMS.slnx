@@ -1,0 +1,26 @@
+<Solution>
+  <Folder Name="/src/" />
+  <Folder Name="/src/BuildingBlocks/">
+    <Project Path="src/BuildingBlocks/Ams.Infrastructure.Data/Ams.Infrastructure.Data.csproj" />
+    <Project Path="src/BuildingBlocks/Ams.Infrastructure.Logging/Ams.Infrastructure.Logging.csproj" />
+    <Project Path="src/BuildingBlocks/Ams.Infrastructure.Web/Ams.Infrastructure.Web.csproj" />
+    <Project Path="src/BuildingBlocks/Ams.SharedKernel/Ams.SharedKernel.csproj" />
+  </Folder>
+  <Folder Name="/src/Host/">
+    <Project Path="src/Host/Ams.Api/Ams.Api.csproj" />
+    <Project Path="src/Host/Ams.DbMigrator/Ams.DbMigrator.csproj" />
+  </Folder>
+  <Folder Name="/src/Modules/" />
+  <Folder Name="/src/Modules/Platform/">
+    <Project Path="src/Modules/Platform/Ams.Platform.Api/Ams.Platform.Api.csproj" />
+    <Project Path="src/Modules/Platform/Ams.Platform.Application/Ams.Platform.Application.csproj" />
+    <Project Path="src/Modules/Platform/Ams.Platform.Contracts/Ams.Platform.Contracts.csproj" />
+    <Project Path="src/Modules/Platform/Ams.Platform.Domain/Ams.Platform.Domain.csproj" />
+    <Project Path="src/Modules/Platform/Ams.Platform.Infrastructure/Ams.Platform.Infrastructure.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/Ams.ArchitectureTests/Ams.ArchitectureTests.csproj" />
+    <Project Path="tests/Ams.IntegrationTests/Ams.IntegrationTests.csproj" />
+    <Project Path="tests/Ams.UnitTests/Ams.UnitTests.csproj" />
+  </Folder>
+</Solution>

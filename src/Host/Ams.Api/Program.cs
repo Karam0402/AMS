@@ -1,0 +1,68 @@
+using Ams.Infrastructure.Data;
+using Ams.Infrastructure.Logging;
+using Ams.Infrastructure.Web;
+using Ams.Infrastructure.Web.Modules;
+using Ams.Platform.Api;
+using HealthChecks.UI.Client;
+using Microsoft.AspNetCore.Diagnostics.HealthChecks;
+using Serilog;
+
+var builder = WebApplication.CreateBuilder(args);
+
+builder.AddAmsSerilog();
+builder.Services.AddAmsData(builder.Configuration);
+builder.Services.AddAmsExecutionLogging(builder.Configuration);
+builder.Services.AddAmsWeb(builder.Configuration);
+
+// Modules run inside this one host. Later phases add Configuration, Asset, Maintenance, AssetAudit and Reporting here.
+builder.Services.AddAmsModules(builder.Configuration, new PlatformModule());
+
+builder.Services.AddOpenApi();
+builder.Services.AddHealthChecks()
+    .AddSqlServer(sp => builder.Configuration["Database:ConnectionString"]!, name: "sql", tags: ["ready"]);
+
+builder.Services.AddCors(options => options.AddDefaultPolicy(policy => policy
+    .WithOrigins(builder.Configuration.GetSection("Cors:AllowedOrigins").Get<string[]>() ?? [])
+    .AllowAnyHeader()
+    .AllowAnyMethod()
+    .WithExposedHeaders("X-Correlation-Id")));
+
+var app = builder.Build();
+
+app.UseAmsPipeline();
+app.UseCors();
+
+if (app.Environment.IsDevelopment())
+{
+    app.MapOpenApi().AllowAnonymous();
+    app.UseSwaggerUI(options =>
+    {
+        options.SwaggerEndpoint("/openapi/v1.json", "AMS API v1");
+        options.RoutePrefix = "swagger";
+    });
+}
+else
+{
+    app.UseHsts();
+}
+
+app.MapHealthChecks("/health/live", new HealthCheckOptions { Predicate = _ => false }).AllowAnonymous();
+app.MapHealthChecks("/health/ready", new HealthCheckOptions
+{
+    Predicate = check => check.Tags.Contains("ready"),
+    ResponseWriter = UIResponseWriter.WriteHealthCheckUIResponse,
+}).AllowAnonymous();
+
+app.MapAmsModules();
+
+try
+{
+    await app.RunAsync();
+}
+finally
+{
+    await Log.CloseAndFlushAsync();
+}
+
+/// <summary>Entry point; public so integration tests can host the API in memory.</summary>
+public partial class Program;

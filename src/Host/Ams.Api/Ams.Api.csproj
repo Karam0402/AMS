@@ -1,0 +1,19 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+
+  <PropertyGroup>
+    <UserSecretsId>e8e4ea4b-9772-44ef-baa1-954b935a8819</UserSecretsId>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="AspNetCore.HealthChecks.SqlServer" />
+    <PackageReference Include="AspNetCore.HealthChecks.UI.Client" />
+    <PackageReference Include="Microsoft.AspNetCore.OpenApi" />
+    <PackageReference Include="Swashbuckle.AspNetCore.SwaggerUI" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\Modules\Platform\Ams.Platform.Api\Ams.Platform.Api.csproj" />
+    <ProjectReference Include="..\..\BuildingBlocks\Ams.Infrastructure.Web\Ams.Infrastructure.Web.csproj" />
+  </ItemGroup>
+
+</Project>

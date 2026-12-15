@@ -1,0 +1,52 @@
+# Local stack: SQL Server 2022 + database migrator + API.
+#   cd deploy && copy .env.example .env   (then edit the passwords)
+#   docker compose up --build
+# API: http://localhost:8080/health/ready   Swagger: http://localhost:8080/swagger
+name: ams
+
+services:
+  sql:
+    image: mcr.microsoft.com/mssql/server:2022-latest
+    environment:
+      ACCEPT_EULA: "Y"
+      MSSQL_SA_PASSWORD: ${SQL_SA_PASSWORD:?set SQL_SA_PASSWORD in .env}
+    ports:
+      - "14333:1433"
+    volumes:
+      - sql-data:/var/opt/mssql
+    healthcheck:
+      test: ["CMD-SHELL", "/opt/mssql-tools18/bin/sqlcmd -C -S localhost -U sa -P \"$${MSSQL_SA_PASSWORD}\" -Q 'SELECT 1' || exit 1"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+
+  migrator:
+    build:
+      context: ..
+      dockerfile: deploy/Dockerfile.migrator
+    depends_on:
+      sql:
+        condition: service_healthy
+    command: ["--ensure-database", "--create-app-login", "--seed-tenant"]
+    environment:
+      AMS_ConnectionStrings__Owner: "Server=sql;Database=AMS;User Id=sa;Password=${SQL_SA_PASSWORD};TrustServerCertificate=true"
+      AMS_AppLogin__Name: ams_app
+      AMS_AppLogin__Password: ${AMS_APP_PASSWORD:?set AMS_APP_PASSWORD in .env}
+      AMS_Seed__AdminPassword: ${AMS_ADMIN_PASSWORD:?set AMS_ADMIN_PASSWORD in .env}
+
+  api:
+    build:
+      context: ..
+      dockerfile: deploy/Dockerfile.api
+    depends_on:
+      migrator:
+        condition: service_completed_successfully
+    ports:
+      - "8080:8080"
+    environment:
+      ASPNETCORE_ENVIRONMENT: Development
+      Database__ConnectionString: "Server=sql;Database=AMS;User Id=ams_app;Password=${AMS_APP_PASSWORD};TrustServerCertificate=true"
+      Jwt__SigningKey: ${AMS_JWT_SIGNING_KEY:?set AMS_JWT_SIGNING_KEY in .env}
+
+volumes:
+  sql-data:
