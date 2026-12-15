@@ -7,9 +7,9 @@ namespace Ams.Platform.Infrastructure.Security;
 
 /// <summary>
 /// Loads a user's permissions from the database and caches them briefly, so authorization does not hit SQL on every request.
-/// Role changes take effect within the cache lifetime (60 seconds).
+/// Role changes take effect within the cache lifetime (60 seconds), or at once on this server after <see cref="InvalidateTenant"/>.
 /// </summary>
-internal sealed class PermissionProvider(IUserRepository users, IRequestContext requestContext, IMemoryCache cache) : IPermissionProvider
+internal sealed class PermissionProvider(IUserRepository users, IRequestContext requestContext, IMemoryCache cache) : IPermissionProvider, IPermissionCache
 {
     private static readonly TimeSpan Lifetime = TimeSpan.FromSeconds(60);
 
@@ -21,7 +21,8 @@ internal sealed class PermissionProvider(IUserRepository users, IRequestContext 
             return new HashSet<string>();
         }
 
-        var key = $"perm:{tenantId}:{userId}";
+        var generation = cache.Get<long>(GenerationKey(tenantId));
+        var key = $"perm:{tenantId}:{generation}:{userId}";
         if (cache.TryGetValue(key, out IReadOnlySet<string>? cached) && cached is not null)
         {
             return cached;
@@ -31,4 +32,13 @@ internal sealed class PermissionProvider(IUserRepository users, IRequestContext 
         cache.Set(key, permissions, Lifetime);
         return permissions;
     }
+
+    public void InvalidateTenant(int tenantId)
+    {
+        // Bumping the tenant's generation orphans every cached entry for it; they expire on their own.
+        var key = GenerationKey(tenantId);
+        cache.Set(key, cache.Get<long>(key) + 1);
+    }
+
+    private static string GenerationKey(int tenantId) => $"permgen:{tenantId}";
 }

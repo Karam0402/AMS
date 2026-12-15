@@ -1,0 +1,8 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <ItemGroup>
+    <ProjectReference Include="..\Ams.Configuration.Application\Ams.Configuration.Application.csproj" />
+    <ProjectReference Include="..\..\..\BuildingBlocks\Ams.Infrastructure.Data\Ams.Infrastructure.Data.csproj" />
+  </ItemGroup>
+
+</Project>
