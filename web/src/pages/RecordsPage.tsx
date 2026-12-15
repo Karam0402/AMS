@@ -27,7 +27,7 @@ function PickForm() {
       <div className="page-head">
         <div>
           <p className="crumbs">Workspace</p>
-          <h1 className="page-title">Records</h1>
+          <h1 className="page-title">Application setting</h1>
           <p className="sub">Choose a form to see and enter its records.</p>
         </div>
       </div>
@@ -77,14 +77,14 @@ function FormRecords({ code }: { code: string }) {
   const searchable = def?.fields.some((f) => f.searchable);
 
   if (definition.error) {
-    return <><p className="crumbs"><Link to="/records">Records</Link> / {code}</p><ErrorAlert error={definition.error} /></>;
+    return <><p className="crumbs"><Link to="/records">Application setting</Link> / {code}</p><ErrorAlert error={definition.error} /></>;
   }
 
   return (
     <>
       <div className="page-head">
         <div>
-          <p className="crumbs"><Link to="/records">Records</Link> / {code}</p>
+          <p className="crumbs"><Link to="/records">Application setting</Link> / {code}</p>
           <div className="title-row">
             <h1 className="page-title">{definition.data?.formName ?? code}</h1>
             {definition.data && <span className="chip published">Form v{definition.data.versionNo}</span>}

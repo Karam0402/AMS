@@ -28,7 +28,7 @@ export function Layout() {
           <p className="group">Workspace</p>
           <span className="soon">Dashboard <small>Later phase</small></span>
           <span className="soon">Assets <small>Later phase</small></span>
-          <NavLink to="/records" className={link}>Records</NavLink>
+          <NavLink to="/records" className={link}>Application setting</NavLink>
           <p className="group">Configuration</p>
           {can('Configuration.Forms.View') && <NavLink to="/forms" className={link}>Forms</NavLink>}
           {can('Configuration.Forms.View') && <NavLink to="/lists" className={link}>Dropdown lists</NavLink>}
