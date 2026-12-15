@@ -62,6 +62,18 @@ The procedure must take `@TenantId`, `@UserId` and `@CorrelationId` (injected by
 - **Registry check.** Approved procedures are checked against their real signatures whenever the registry loads (at first use, then every 5 minutes, and always before a publish), rather than only at startup.
 - **Permission cache.** Publishing clears cached permissions on the server that handled it, so the new `Form.*` and `Dyn.*` permissions work at once there; other servers pick them up within 60 seconds.
 
-## Next: Phase 2 step 3, React Form Builder UI
+## Step 3: React Form Builder UI
 
-Field palette, drag-and-drop canvas, properties panel, live preview and publish; record list and record form rendered from metadata; dropdown lists; endpoint designer with a "try it" panel. A UI mock-up based on your chosen reference will be shared for approval first.
+The web app in `web/` (React 19, TypeScript, Vite, TanStack Query, React Router) follows the approved mock-up: graphite top bar, white side navigation, teal accent, Inter text and Space Grotesk headings.
+
+Screens:
+
+- **Sign in.** Organisation code, user name and password. The session survives a page reload through the refresh cookie and renews itself a minute before the access token expires.
+- **Forms.** Search, paging, and a New form dialog that suggests the code from the name.
+- **Form Builder.** Field palette (drag onto the form or click to add after the selected field), sections with 1 to 4 columns, drag to reorder or move between sections, up and down buttons for keyboard users, and a settings panel for label, code, section, required, unique, searchable, dropdown list, rules, default, help text and conditions. Published fields can only be hidden. Save draft, Preview (live conditions) and Publish. Server validation errors are shown on the field they belong to.
+- **Records.** Pick a published form, then search, page, create, edit and delete records in a side panel built from the form definition, with required-when and shown-when conditions, and a History tab that lists each change.
+- **Dropdown lists.** Create lists, add, reorder, rename or retire items.
+
+API addition: `POST /api/v1/auth/web/login`, `/refresh` and `/logout`. They work like `/auth/*` but keep the refresh token in a Secure, HttpOnly, SameSite=Strict cookie scoped to `/api/v1/auth/web`. Refresh and logout also need the header `X-AMS-Client: web`, which a cross-site form cannot send.
+
+Checks: 16 web unit tests (layout editing, conditions, payload shaping, token refresh), 3 new API integration tests for the cookie flow, and an end-to-end browser run that signs in, creates a list and a form, publishes it, enters records, hits the unique and required-when rules, edits a record, reads its history, reloads and signs out.

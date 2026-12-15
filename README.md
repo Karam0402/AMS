@@ -50,6 +50,20 @@ Open https://localhost:7180/swagger. Call `POST /api/v1/auth/login` with:
 
 Click **Authorize**, paste the `accessToken`, and try `GET /api/v1/me`, `GET /api/v1/platform/users`, and `GET /api/v1/platform/logs/trace/{correlationId}` using the `X-Correlation-Id` returned by any earlier call.
 
+## Run the web app
+
+The React app lives in `web/`. It needs Node.js 22 or later and the API running on http://localhost:5180 (`dotnet run --project src/Host/Ams.Api`).
+
+```powershell
+cd web
+npm install
+npm run dev
+```
+
+Open http://localhost:5173 and sign in with the organisation code, user name and password. The dev server forwards `/api` to the API, so the browser sees one site. To use another API address, set `$env:AMS_API_URL` before `npm run dev`.
+
+The access token stays in memory. The refresh token is a Secure, HttpOnly, SameSite=Strict cookie scoped to `/api/v1/auth/web`, so scripts on the page cannot read it.
+
 ## Run everything in Docker
 
 ```powershell
@@ -66,6 +80,7 @@ The API is at http://localhost:8080/swagger and SQL Server at `localhost,14333`.
 dotnet test tests/Ams.UnitTests
 dotnet test tests/Ams.ArchitectureTests
 dotnet test tests/Ams.IntegrationTests   # starts SQL Server 2022 in Docker
+cd web; npm test; npm run typecheck
 ```
 
 Without Docker, point the integration tests at a SQL Server you own: `$env:AMS_TEST_SQL_OWNER = "Server=localhost;User Id=sa;Password=...;TrustServerCertificate=true"`. Each run creates a fresh `AMS_IT_xxxx` database.

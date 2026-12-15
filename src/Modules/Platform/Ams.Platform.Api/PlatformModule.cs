@@ -22,6 +22,7 @@ public sealed class PlatformModule : IModule
     public void MapEndpoints(IEndpointRouteBuilder versionedApi)
     {
         versionedApi.MapAuthEndpoints();
+        versionedApi.MapWebAuthEndpoints();
         versionedApi.MapUserEndpoints();
         versionedApi.MapLogEndpoints();
     }
