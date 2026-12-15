@@ -1,6 +1,7 @@
 using Ams.Configuration.Application.Abstractions;
 using Ams.Configuration.Domain.Endpoints;
 using Ams.Infrastructure.Data.Sql;
+using Ams.SharedKernel.Api;
 
 namespace Ams.Configuration.Infrastructure.Persistence;
 

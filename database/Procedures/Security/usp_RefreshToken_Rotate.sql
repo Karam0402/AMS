@@ -65,8 +65,9 @@ BEGIN
         RETURN;
     END;
 
-    INSERT INTO Security.RefreshToken (TenantId, UserId, TokenHash, FamilyId, ExpiresAt, CreatedByIp)
-    VALUES (@TenantId, @TokenUserId, @NewTokenHash, @FamilyId, @NewExpiresAt, @ClientIp);
+    INSERT INTO Security.RefreshToken (TenantId, UserId, TokenHash, FamilyId, ExpiresAt, CreatedByIp, UserAgent)
+    SELECT @TenantId, @TokenUserId, @NewTokenHash, @FamilyId, @NewExpiresAt, @ClientIp, rt.UserAgent
+    FROM Security.RefreshToken AS rt WHERE rt.RefreshTokenId = @TokenId;
 
     UPDATE Security.RefreshToken
     SET RevokedAt = @Now, RevokedReason = 'Rotated', ReplacedByTokenId = SCOPE_IDENTITY()

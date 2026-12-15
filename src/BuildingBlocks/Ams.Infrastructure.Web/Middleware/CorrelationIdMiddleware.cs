@@ -21,6 +21,7 @@ public sealed class CorrelationIdMiddleware(RequestDelegate next)
 
         setter.SetCorrelationId(correlationId);
         setter.SetClientIp(context.Connection.RemoteIpAddress?.ToString());
+        setter.SetUserAgent(context.Request.Headers.UserAgent.ToString());
         context.TraceIdentifier = correlationId;
         context.Response.OnStarting(() =>
         {

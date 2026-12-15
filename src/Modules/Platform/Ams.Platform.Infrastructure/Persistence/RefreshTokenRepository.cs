@@ -5,9 +5,9 @@ namespace Ams.Platform.Infrastructure.Persistence;
 
 internal sealed class RefreshTokenRepository(IStoredProcedureExecutor sp) : IRefreshTokenRepository
 {
-    public Task CreateAsync(long userId, byte[] tokenHash, Guid familyId, DateTime expiresAt, string? clientIp, CancellationToken cancellationToken) =>
+    public Task CreateAsync(long userId, byte[] tokenHash, Guid familyId, DateTime expiresAt, string? clientIp, string? userAgent, CancellationToken cancellationToken) =>
         sp.ExecuteAsync(
-            new SpCommand("Security.usp_RefreshToken_Create", new { TargetUserId = userId, TokenHash = tokenHash, FamilyId = familyId, ExpiresAt = expiresAt, ClientIp = clientIp }),
+            new SpCommand("Security.usp_RefreshToken_Create", new { TargetUserId = userId, TokenHash = tokenHash, FamilyId = familyId, ExpiresAt = expiresAt, ClientIp = clientIp, UserAgent = userAgent }),
             cancellationToken);
 
     public async Task<RefreshRotation> RotateAsync(byte[] tokenHash, byte[] newTokenHash, DateTime newExpiresAt, string? clientIp, CancellationToken cancellationToken)
@@ -24,7 +24,7 @@ internal sealed class RefreshTokenRepository(IStoredProcedureExecutor sp) : IRef
             "USER_INACTIVE" => RefreshRotationStatus.UserInactive,
             _ => RefreshRotationStatus.Invalid,
         };
-        return new RefreshRotation(status, row?.UserId);
+        return new RefreshRotation(status, row?.UserId, row?.FamilyId);
     }
 
     public Task RevokeFamilyAsync(byte[] tokenHash, string reason, CancellationToken cancellationToken) =>
@@ -35,5 +35,7 @@ internal sealed class RefreshTokenRepository(IStoredProcedureExecutor sp) : IRef
         public string Status { get; init; } = string.Empty;
 
         public long? UserId { get; init; }
+
+        public Guid? FamilyId { get; init; }
     }
 }

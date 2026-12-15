@@ -1,5 +1,8 @@
+using Ams.Platform.Application.Account;
 using Ams.Platform.Application.Auth;
 using Ams.Platform.Application.Logs;
+using Ams.Platform.Application.Roles;
+using Ams.Platform.Application.Settings;
 using Ams.Platform.Application.Users;
 using FluentValidation;
 using Microsoft.Extensions.Configuration;
@@ -16,6 +19,10 @@ public static class PlatformApplicationServiceCollectionExtensions
         services.AddScoped<IAuthService, AuthService>();
         services.AddScoped<IUserQueries, UserQueries>();
         services.AddScoped<ILogQueries, LogQueries>();
+        services.AddScoped<IUserAdminService, UserAdminService>();
+        services.AddScoped<IAccountService, AccountService>();
+        services.AddScoped<IRoleService, RoleService>();
+        services.AddScoped<ITenantSettingsService, TenantSettingsService>();
         return services;
     }
 }

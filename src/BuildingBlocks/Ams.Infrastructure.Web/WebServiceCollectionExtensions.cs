@@ -112,6 +112,7 @@ public static class WebServiceCollectionExtensions
         app.UseMiddleware<RequestContextMiddleware>();
         app.UseMiddleware<ApiLoggingMiddleware>();
         app.UseRateLimiter();
+        app.UseMiddleware<PasswordChangeGateMiddleware>();
         app.UseAuthorization();
         return app;
     }

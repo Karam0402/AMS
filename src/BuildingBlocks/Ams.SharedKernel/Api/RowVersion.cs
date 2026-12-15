@@ -1,4 +1,4 @@
-namespace Ams.Configuration.Application.Abstractions;
+namespace Ams.SharedKernel.Api;
 
 /// <summary>Row versions travel as base64 text in the API and as 8 bytes in the database.</summary>
 public static class RowVersion

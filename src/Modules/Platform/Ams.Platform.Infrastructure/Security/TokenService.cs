@@ -18,13 +18,13 @@ namespace Ams.Platform.Infrastructure.Security;
 /// </summary>
 internal sealed class TokenService(IOptions<JwtOptions> options, TimeProvider clock) : ITokenService
 {
-    public AccessToken CreateAccessToken(UserProfile user)
+    public AccessToken CreateAccessToken(UserProfile user, Guid sessionId)
     {
         ArgumentNullException.ThrowIfNull(user);
         var settings = options.Value;
         var now = clock.GetUtcNow().UtcDateTime;
         var expires = now.AddMinutes(settings.AccessTokenMinutes);
-        var claims = new[]
+        var claims = new List<Claim>
         {
             new Claim(JwtRegisteredClaimNames.Sub, user.PublicId.ToString()),
             new Claim(JwtRegisteredClaimNames.Jti, Guid.NewGuid().ToString("N")),
@@ -32,7 +32,13 @@ internal sealed class TokenService(IOptions<JwtOptions> options, TimeProvider cl
             new Claim(AmsClaimTypes.TenantId, user.TenantId.ToString(CultureInfo.InvariantCulture)),
             new Claim(AmsClaimTypes.TenantCode, user.TenantCode),
             new Claim(AmsClaimTypes.UserName, user.UserName),
+            new Claim(AmsClaimTypes.SessionId, sessionId.ToString("D")),
         };
+        if (user.MustChangePassword)
+        {
+            claims.Add(new Claim(AmsClaimTypes.PasswordChangeRequired, "1"));
+        }
+
         var credentials = new SigningCredentials(new SymmetricSecurityKey(Encoding.UTF8.GetBytes(settings.SigningKey)), SecurityAlgorithms.HmacSha256);
         var token = new JwtSecurityToken(settings.Issuer, settings.Audience, claims, now, expires, credentials);
         return new AccessToken(new JwtSecurityTokenHandler().WriteToken(token), expires);

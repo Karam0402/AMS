@@ -17,12 +17,25 @@ public class TokenServiceTests
     {
         var profile = new UserProfile { UserId = 42, PublicId = Guid.NewGuid(), UserName = "admin", DisplayName = "Admin", TenantId = 3, TenantCode = "ACME", TenantName = "Acme" };
 
-        var token = new JwtSecurityTokenHandler().ReadJwtToken(Service.CreateAccessToken(profile).Token);
+        var session = Guid.NewGuid();
+        var token = new JwtSecurityTokenHandler().ReadJwtToken(Service.CreateAccessToken(profile, session).Token);
 
         Assert.Equal("42", token.Claims.Single(c => c.Type == AmsClaimTypes.UserId).Value);
         Assert.Equal("3", token.Claims.Single(c => c.Type == AmsClaimTypes.TenantId).Value);
         Assert.Equal(profile.PublicId.ToString(), token.Subject);
         Assert.True(token.ValidTo <= DateTime.UtcNow.AddMinutes(16));
+        Assert.Equal(session.ToString("D"), token.Claims.Single(c => c.Type == AmsClaimTypes.SessionId).Value);
+        Assert.DoesNotContain(token.Claims, c => c.Type == AmsClaimTypes.PasswordChangeRequired);
+    }
+
+    [Fact]
+    public void Access_token_flags_a_required_password_change()
+    {
+        var profile = new UserProfile { UserId = 42, UserName = "u", DisplayName = "U", TenantId = 3, TenantCode = "ACME", TenantName = "Acme", MustChangePassword = true };
+
+        var token = new JwtSecurityTokenHandler().ReadJwtToken(Service.CreateAccessToken(profile, Guid.NewGuid()).Token);
+
+        Assert.Equal("1", token.Claims.Single(c => c.Type == AmsClaimTypes.PasswordChangeRequired).Value);
     }
 
     [Fact]

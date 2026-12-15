@@ -32,6 +32,7 @@ public sealed class AuthService(
     public static readonly Error InvalidCredentials = Error.Unauthorized("INVALID_CREDENTIALS", "The organisation code, user name or password is incorrect.");
     public static readonly Error AccountLocked = Error.Unauthorized("ACCOUNT_LOCKED", "The account is temporarily locked after too many failed attempts. Try again later.");
     public static readonly Error InvalidRefreshToken = Error.Unauthorized("INVALID_REFRESH_TOKEN", "The session has expired. Sign in again.");
+    public static readonly Error TempPasswordExpired = Error.Unauthorized("TEMP_PASSWORD_EXPIRED", "Your temporary password has expired. Ask an administrator to reset it.");
 
     public async Task<Result<AuthTokensResponse>> LoginAsync(LoginRequest request, CancellationToken cancellationToken)
     {
@@ -68,17 +69,25 @@ public sealed class AuthService(
         }
 
         var check = passwords.Verify(user.PasswordHash!, request.Password);
-        var settings = options.Value;
+        var maxFailed = user.MaxFailedAttempts ?? options.Value.MaxFailedAttempts;
+        var lockoutMinutes = user.LockoutMinutes ?? options.Value.LockoutMinutes;
         if (check == PasswordCheck.Failed)
         {
-            var outcome = await users.RecordLoginResultAsync(user.UserId, false, settings.MaxFailedAttempts, settings.LockoutMinutes, null, cancellationToken).ConfigureAwait(false);
+            var outcome = await users.RecordLoginResultAsync(user.UserId, false, maxFailed, lockoutMinutes, null, cancellationToken).ConfigureAwait(false);
             var lockedNow = outcome.LockoutEndUtc > now;
             await LogAsync(lockedNow ? SecurityEventTypes.LockedOut : SecurityEventTypes.LoginFailed, false, tenant.TenantId, user.UserId, user.UserName, "Wrong password", cancellationToken).ConfigureAwait(false);
             return lockedNow ? AccountLocked : InvalidCredentials;
         }
 
+        // Checked only after the password is right, so the message reveals nothing to someone guessing.
+        if (user.IsTemporaryPasswordExpired(now))
+        {
+            await LogAsync(SecurityEventTypes.TempPasswordExpired, false, tenant.TenantId, user.UserId, user.UserName, null, cancellationToken).ConfigureAwait(false);
+            return TempPasswordExpired;
+        }
+
         var rehash = check == PasswordCheck.SuccessRehashNeeded ? passwords.Hash(request.Password) : null;
-        await users.RecordLoginResultAsync(user.UserId, true, settings.MaxFailedAttempts, settings.LockoutMinutes, rehash, cancellationToken).ConfigureAwait(false);
+        await users.RecordLoginResultAsync(user.UserId, true, maxFailed, lockoutMinutes, rehash, cancellationToken).ConfigureAwait(false);
         requestContextSetter.SetCaller(tenant.TenantId, user.UserId, user.UserName);
 
         var profile = await users.GetProfileAsync(user.UserId, cancellationToken).ConfigureAwait(false)
@@ -114,7 +123,7 @@ public sealed class AuthService(
             return InvalidRefreshToken;
         }
 
-        var access = tokens.CreateAccessToken(profile);
+        var access = tokens.CreateAccessToken(profile, rotation.FamilyId ?? Guid.Empty);
         await LogAsync(SecurityEventTypes.TokenRefreshed, true, parsed.TenantId, userId, profile.UserName, null, cancellationToken).ConfigureAwait(false);
         return new AuthTokensResponse(access.Token, access.ExpiresAt, next.Token, next.ExpiresAt, ToUser(profile));
     }
@@ -141,13 +150,13 @@ public sealed class AuthService(
 
     private async Task<AuthTokensResponse> IssueTokensAsync(UserProfile profile, Guid familyId, CancellationToken cancellationToken)
     {
-        var access = tokens.CreateAccessToken(profile);
+        var access = tokens.CreateAccessToken(profile, familyId);
         var refresh = tokens.CreateRefreshToken(profile.TenantId);
-        await refreshTokens.CreateAsync(profile.UserId, refresh.Hash, familyId, refresh.ExpiresAt, requestContext.ClientIp, cancellationToken).ConfigureAwait(false);
+        await refreshTokens.CreateAsync(profile.UserId, refresh.Hash, familyId, refresh.ExpiresAt, requestContext.ClientIp, requestContext.UserAgent, cancellationToken).ConfigureAwait(false);
         return new AuthTokensResponse(access.Token, access.ExpiresAt, refresh.Token, refresh.ExpiresAt, ToUser(profile));
     }
 
-    private static AuthenticatedUser ToUser(UserProfile p) => new(p.PublicId, p.UserName, p.DisplayName, p.TenantCode, p.TenantName);
+    private static AuthenticatedUser ToUser(UserProfile p) => new(p.PublicId, p.UserName, p.DisplayName, p.TenantCode, p.TenantName, p.MustChangePassword);
 
     private Task LogAsync(string type, bool success, int? tenantId, long? userId, string? userName, string? detail, CancellationToken cancellationToken) =>
         securityLog.LogAsync(new SecurityEvent(type, success, tenantId, userId, userName, detail), cancellationToken);

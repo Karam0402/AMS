@@ -45,11 +45,24 @@ BEGIN
     END
     ELSE
         UPDATE Security.UserAccount
-        SET PasswordHash = @AdminPasswordHash, IsActive = 1, AccessFailedCount = 0, LockoutEndUtc = NULL, ModifiedAt = SYSUTCDATETIME()
+        SET PasswordHash = @AdminPasswordHash, IsActive = 1, AccessFailedCount = 0, LockoutEndUtc = NULL, MustChangePassword = 0, TempPasswordExpiresAt = NULL, ModifiedAt = SYSUTCDATETIME()
         WHERE UserId = @UserId;
 
     IF NOT EXISTS (SELECT 1 FROM Security.UserRole WHERE UserId = @UserId AND RoleId = @RoleId)
         INSERT INTO Security.UserRole (TenantId, UserId, RoleId) VALUES (@TenantId, @UserId, @RoleId);
+
+    IF NOT EXISTS (SELECT 1 FROM Core.TenantSetting WHERE TenantId = @TenantId)
+        INSERT INTO Core.TenantSetting (TenantId) VALUES (@TenantId);
+
+    IF NOT EXISTS (SELECT 1 FROM Security.Role WHERE TenantId = @TenantId AND Code = N'VIEWER')
+    BEGIN
+        INSERT INTO Security.Role (TenantId, Code, Name, Description, IsAdministrator, IsSystem)
+        VALUES (@TenantId, N'VIEWER', N'Viewer', N'Read-only access to settings, users and logs.', 0, 1);
+        INSERT INTO Security.RolePermission (TenantId, RoleId, PermissionId)
+        SELECT @TenantId, SCOPE_IDENTITY(), p.PermissionId
+        FROM Security.Permission AS p
+        WHERE p.IsActive = 1 AND p.Module = N'Platform' AND (p.Code LIKE N'%.Read' OR p.Code LIKE N'%.View');
+    END;
 
     IF NOT EXISTS (SELECT 1 FROM Core.NumberSequence WHERE TenantId = @TenantId AND SequenceKey = N'ASSET')
         INSERT INTO Core.NumberSequence (TenantId, SequenceKey, Pattern, Padding) VALUES (@TenantId, N'ASSET', N'AST-{YYYY}-{N}', 5);

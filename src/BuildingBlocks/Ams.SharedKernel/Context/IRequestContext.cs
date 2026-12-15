@@ -16,6 +16,9 @@ public interface IRequestContext
 
     string? ClientIp { get; }
 
+    /// <summary>The caller's User-Agent header, trimmed to 300 characters. Shown in the session list.</summary>
+    string? UserAgent => null;
+
     bool IsAuthenticated => UserId.HasValue;
 }
 
@@ -27,4 +30,8 @@ public interface IRequestContextSetter
     void SetCaller(int tenantId, long? userId, string? userName);
 
     void SetClientIp(string? clientIp);
+
+    void SetUserAgent(string? userAgent)
+    {
+    }
 }
