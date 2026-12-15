@@ -2,7 +2,7 @@
 
 AMS is a metadata-driven asset management platform built as a **modular monolith**: one ASP.NET Core API, isolated business modules, and one SQL Server database with a schema per module. All data access goes through stored procedures, and tenant isolation is enforced inside SQL Server with Row-Level Security.
 
-This repository currently contains **Phase 1: Foundation**. See [docs/phase-1.md](docs/phase-1.md) for what is included and what comes next.
+This repository contains **Phase 1: Foundation** ([docs/phase-1.md](docs/phase-1.md)) and **Phase 2 steps 1 and 2: Form Builder API and dynamic API engine** ([docs/phase-2.md](docs/phase-2.md)).
 
 ## Prerequisites (Windows)
 

@@ -27,7 +27,7 @@ internal sealed class FormRepository(IStoredProcedureExecutor sp) : IFormReposit
             async grid =>
             {
                 var form = await grid.ReadSingleOrDefaultAsync<FormSummary>().ConfigureAwait(false);
-                var versions = (await grid.ReadAsync<FormVersionSummary>().ConfigureAwait(false)).ToList();
+                var versions = (await grid.ReadAsync<VersionSummary>().ConfigureAwait(false)).ToList();
                 return form is null ? null : new FormDetails(form, versions);
             },
             cancellationToken);

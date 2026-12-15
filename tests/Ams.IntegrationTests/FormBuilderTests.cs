@@ -23,7 +23,7 @@ public class FormBuilderTests(AmsApiFixture fixture)
     };
 
     /// <summary>Record data keyed by exact field code (anonymous objects would be camel-cased by the JSON client).</summary>
-    private static Dictionary<string, object?> Fields(params (string Code, object? Value)[] values) =>
+    internal static Dictionary<string, object?> Fields(params (string Code, object? Value)[] values) =>
         values.ToDictionary(v => v.Code, v => v.Value);
 
     private async Task<HttpClient> AdminAsync(string tenant = "DEMO")
@@ -32,7 +32,7 @@ public class FormBuilderTests(AmsApiFixture fixture)
         return client.WithToken((await client.SignInAsync(tenant, "admin", AmsApiFixture.AdminPassword)).Access);
     }
 
-    private static async Task<JsonElement> DataAsync(HttpResponseMessage response, HttpStatusCode expected = HttpStatusCode.OK)
+    internal static async Task<JsonElement> DataAsync(HttpResponseMessage response, HttpStatusCode expected = HttpStatusCode.OK)
     {
         var body = await response.ReadEnvelopeAsync();
         Assert.True(response.StatusCode == expected, $"Expected {expected}, got {(int)response.StatusCode}: {body}");
@@ -40,7 +40,7 @@ public class FormBuilderTests(AmsApiFixture fixture)
     }
 
     /// <summary>Creates the status list and a published LAPTOP-style form with a unique code per test.</summary>
-    private async Task<string> PublishLaptopFormAsync(HttpClient admin)
+    internal static async Task<string> PublishLaptopFormAsync(HttpClient admin)
     {
         await DataAsync(await admin.PutAsJsonAsync("/api/v1/configuration/lookups/LAPTOP_STATUS", new
         {

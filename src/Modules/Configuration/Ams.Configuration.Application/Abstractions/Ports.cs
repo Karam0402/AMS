@@ -42,3 +42,26 @@ public interface IRecordRepository
 
     Task<IReadOnlyList<FormRecordChange>> HistoryAsync(string formCode, Guid recordId, CancellationToken cancellationToken);
 }
+
+public interface IEndpointRepository
+{
+    Task<IReadOnlyList<Ams.Configuration.Domain.Endpoints.ApprovedProcedure>> ListApprovedProceduresAsync(CancellationToken cancellationToken);
+
+    Task<IReadOnlyList<EndpointSummary>> ListAsync(CancellationToken cancellationToken);
+
+    Task<EndpointDetails?> GetAsync(string endpointCode, CancellationToken cancellationToken);
+
+    Task<EndpointVersionDefinition?> GetVersionAsync(string endpointCode, VersionSelector which, int? versionNo, CancellationToken cancellationToken);
+
+    Task CreateAsync(string endpointCode, string name, string? description, string definitionJson, CancellationToken cancellationToken);
+
+    Task<DraftSaved> SaveDraftAsync(string endpointCode, string name, string? description, bool isActive, string definitionJson, byte[]? expectedRowVersion, CancellationToken cancellationToken);
+
+    Task<PublishedVersion> PublishAsync(string endpointCode, byte[] expectedRowVersion, CancellationToken cancellationToken);
+}
+
+/// <summary>Runs an approved procedure with bound parameters. Only procedure names from the approved registry reach it.</summary>
+public interface IDynamicProcedureRunner
+{
+    Task<DynamicResult> RunAsync(string procedureName, string resultShape, IReadOnlyList<Ams.Configuration.Domain.Endpoints.BoundParameter> parameters, CancellationToken cancellationToken);
+}

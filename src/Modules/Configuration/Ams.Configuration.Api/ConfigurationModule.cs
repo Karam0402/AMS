@@ -8,7 +8,7 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace Ams.Configuration.Api;
 
-/// <summary>Configuration module: the Form Builder (forms, versions, dropdown lists) and records captured through forms.</summary>
+/// <summary>Configuration module: the Form Builder (forms, versions, dropdown lists), records captured through forms, and the dynamic API engine.</summary>
 public sealed class ConfigurationModule : IModule
 {
     public string Name => "Configuration";
@@ -24,5 +24,7 @@ public sealed class ConfigurationModule : IModule
         versionedApi.MapFormEndpoints();
         versionedApi.MapLookupEndpoints();
         versionedApi.MapRecordEndpoints();
+        versionedApi.MapEndpointDesignEndpoints();
+        versionedApi.MapDynamicEndpoints();
     }
 }

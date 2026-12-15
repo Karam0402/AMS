@@ -24,7 +24,7 @@ public sealed class FormSummary
     public DateTime ModifiedAt { get; init; }
 }
 
-public sealed class FormVersionSummary
+public sealed class VersionSummary
 {
     public int VersionNo { get; init; }
     public string Status { get; init; } = string.Empty;
@@ -35,7 +35,7 @@ public sealed class FormVersionSummary
     public long? PublishedBy { get; init; }
 }
 
-public sealed record FormDetails(FormSummary Form, IReadOnlyList<FormVersionSummary> Versions);
+public sealed record FormDetails(FormSummary Form, IReadOnlyList<VersionSummary> Versions);
 
 /// <summary>A form version with its full definition. RowVersion (base64) is sent back when saving or publishing a draft.</summary>
 public sealed record FormVersionDefinition(
@@ -102,3 +102,32 @@ public sealed record FormRecordChange(
     string? ChangedByName,
     DateTime ChangedAt,
     string? CorrelationId);
+
+public sealed class EndpointSummary
+{
+    public string Code { get; init; } = string.Empty;
+    public string Name { get; init; } = string.Empty;
+    public string? Description { get; init; }
+    public int? PublishedVersionNo { get; init; }
+    public bool IsActive { get; init; }
+    public bool HasDraft { get; init; }
+    public DateTime CreatedAt { get; init; }
+    public DateTime ModifiedAt { get; init; }
+}
+
+public sealed record EndpointDetails(EndpointSummary Endpoint, IReadOnlyList<VersionSummary> Versions);
+
+/// <summary>An endpoint version with its definition. RowVersion (base64) is sent back when saving or publishing a draft.</summary>
+public sealed record EndpointVersionDefinition(
+    string EndpointCode,
+    string Name,
+    string? Description,
+    bool IsActive,
+    int VersionNo,
+    string Status,
+    Ams.Configuration.Domain.Endpoints.EndpointDefinition Definition,
+    string RowVersion,
+    DateTime? PublishedAt);
+
+/// <summary>What a dynamic endpoint returned: a row, a list of rows, a page of rows, or nothing.</summary>
+public sealed record DynamicResult(object? Data, Ams.SharedKernel.Api.PageInfo? Page, bool Found = true);

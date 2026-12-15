@@ -11,6 +11,8 @@ public static class ConfigurationInfrastructureServiceCollectionExtensions
         services.AddScoped<IFormRepository, FormRepository>();
         services.AddScoped<ILookupRepository, LookupRepository>();
         services.AddScoped<IRecordRepository, RecordRepository>();
+        services.AddScoped<IEndpointRepository, EndpointRepository>();
+        services.AddScoped<IDynamicProcedureRunner, DynamicProcedureRunner>();
         return services;
     }
 }

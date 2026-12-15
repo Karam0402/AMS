@@ -1,3 +1,4 @@
+using Ams.Configuration.Application.Endpoints;
 using Ams.Configuration.Application.Forms;
 using Ams.Configuration.Application.Lookups;
 using Ams.Configuration.Application.Records;
@@ -14,6 +15,11 @@ public static class ConfigurationApplicationServiceCollectionExtensions
         services.AddScoped<IFormService, FormService>();
         services.AddScoped<ILookupService, LookupService>();
         services.AddScoped<IRecordService, RecordService>();
+        services.AddMemoryCache();
+        services.AddSingleton<DynamicRateLimiter>();
+        services.AddScoped<IApprovedProcedureCatalog, ApprovedProcedureCatalog>();
+        services.AddScoped<IEndpointService, EndpointService>();
+        services.AddScoped<IDynamicApiService, DynamicApiService>();
         return services;
     }
 }
