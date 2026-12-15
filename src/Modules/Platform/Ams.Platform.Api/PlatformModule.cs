@@ -25,6 +25,7 @@ public sealed class PlatformModule : IModule
         versionedApi.MapWebAuthEndpoints();
         versionedApi.MapUserEndpoints();
         versionedApi.MapRoleEndpoints();
+        versionedApi.MapOrganizationEndpoints();
         versionedApi.MapLogEndpoints();
     }
 }

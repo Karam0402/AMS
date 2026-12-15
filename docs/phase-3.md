@@ -1,4 +1,4 @@
-# Phase 3: Core platform (step 1: users, roles and sign-in)
+# Phase 3: Core platform (steps 1 and 2)
 
 Phase 3 makes the platform ready for real users: administrators create users and roles, people sign in under the password rules, and each organisation sets its own limits. Step 1 delivers the API and database. Step 2 (tenants and organisation masters), step 3 (logging and audit) and step 4 (admin screens) follow, each after approval.
 
@@ -81,3 +81,35 @@ The organisation settings use the existing `Platform.Tenant.Manage` permission (
 - Run the migrator. Migration 0009 adds a settings row and a Viewer role to every existing organisation. Existing users keep their passwords and are not asked to change them.
 - The user list no longer returns the internal numeric `userId`; use `publicId`.
 - Web app: the sign-in response has a new `user.mustChangePassword` field. The change-password screen comes with the admin screens in step 4; until then, users created through the API change their password with `POST /api/v1/me/password`.
+
+## Step 2: tenants and organisation masters
+
+| Area | Delivered |
+| --- | --- |
+| Organisations | Flat list (company, branch or legal entity) with department and location counts. Create, update and deactivate; an organisation used by active departments or locations cannot be deactivated (`ORGANIZATION_IN_USE`). |
+| Departments and locations | Trees of at most 10 levels. Locations have a type (Country, State, District, SubDistrict, City, Town, Village, Site, Building, Floor, Room, Area) and an address. The tree loads one level at a time, paged up to 500 rows, with a has-children flag. Search finds codes or names starting with the text and returns the path from the top. Save creates, edits or moves (new parent); the procedures refuse cycles (`TREE_CYCLE`), more than 10 levels including everything below a moved node (`TREE_TOO_DEEP`), deactivating a node with active children (`HAS_ACTIVE_CHILDREN`) and an active node under an inactive parent (`PARENT_INACTIVE`). Depth is kept for the node and everything below it. Deactivate instead of delete. |
+| Import | Up to 5,000 rows per call as JSON (the Excel file is read in the browser in step 4). Preview by default (`validateOnly=true`) returns every problem with its row number; saving is all or nothing. Parents can be existing nodes or other rows in the file, in any order. Existing codes get their name (and type and address) updated; moves are done one at a time on the edit screen. One audit row per import. |
+| Extra fields | Each master stores customer-defined extra fields as a JSON object (up to 64 KB), and `PUT /platform/master-forms/{master}` links a published Form Builder form to Organization, Department or Location. In this step the API checks that the extra fields are a JSON object; checking them against the linked form's rules comes with the edit screens in step 4. |
+| Platform operator | The SYSTEM organisation (create it with the migrator: `--seed-tenant --Seed:TenantCode SYSTEM --Seed:TenantName "AMS Platform" --Seed:AdminUserName operator`) gets a Platform operator role. Operators list tenants with counts (active users, departments, locations, form records, last sign-in), create a tenant with its first administrator (temporary password, change within 72 hours), and suspend or reactivate a tenant. Counts are read on a connection bound to each tenant, so Row-Level Security stays in force and operators never see customer records. |
+| Suspension | A suspended tenant cannot sign in, its sessions stop refreshing, and its users hold no permissions from the next request. SYSTEM cannot be suspended. |
+| Security fix | Administrators of customer tenants no longer receive `System.*` permissions (the Administrator role holds every permission except `System.*` outside SYSTEM). |
+| Your imported locations | `Admin.usp_Location_CopyFromForm` (owner login only) copies the Location form records into `Core.Location` as top-level locations, skipping codes that already exist; safe to run again. |
+| Database | Migration 0010 (extra-field and depth columns, tree and search indexes, `Core.MasterForm` under Row-Level Security, operator role); 21 new procedures, 3 changed |
+| Speed | With 649,633 locations at one level (SQL Server in Docker, 4 cores): first page 44 ms, page 3,000 74 ms, search by name 15 ms, search by code 14 ms, get 0–45 ms, save 42 ms |
+| Tests | 104 unit, 9 architecture and 56 integration tests in total |
+
+### Step 2 endpoints
+
+| Method | Route | Permission |
+| --- | --- | --- |
+| GET | `/api/v1/platform/organizations[?includeInactive=]` | `Platform.Organization.Read` |
+| PUT | `/api/v1/platform/organizations/{code}` | `Platform.Organization.Manage` |
+| GET | `/api/v1/platform/{departments\|locations}?parent=&includeInactive=&page=&pageSize=` | `Platform.Organization.Read` |
+| GET | `/api/v1/platform/{departments\|locations}/search?q=&top=` | `Platform.Organization.Read` |
+| GET | `/api/v1/platform/{departments\|locations}/{code}` | `Platform.Organization.Read` |
+| PUT | `/api/v1/platform/{departments\|locations}/{code}` | `Platform.Organization.Manage` |
+| POST | `/api/v1/platform/{departments\|locations}/import?validateOnly=` | `Platform.Organization.Manage` |
+| GET | `/api/v1/platform/master-forms` | `Platform.Organization.Read` |
+| PUT | `/api/v1/platform/master-forms/{Organization\|Department\|Location}` | `Platform.Organization.Manage` |
+| GET, POST | `/api/v1/system/tenants` | `System.Tenants.Manage` (SYSTEM only) |
+| POST | `/api/v1/system/tenants/{code}/suspend` and `/reactivate` | `System.Tenants.Manage` (SYSTEM only) |

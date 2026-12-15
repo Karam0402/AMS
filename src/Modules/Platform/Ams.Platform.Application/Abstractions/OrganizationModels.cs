@@ -1,0 +1,92 @@
+namespace Ams.Platform.Application.Abstractions;
+
+/// <summary>The two tree masters. Organisations are a flat list and have their own calls.</summary>
+public enum TreeMaster
+{
+    Department,
+    Location,
+}
+
+/// <summary>One node of a department or location tree. LocationType and Address are null for departments.</summary>
+public sealed class TreeNode
+{
+    public required string Code { get; init; }
+    public required string Name { get; init; }
+    public int Depth { get; init; }
+    public bool IsActive { get; init; }
+    public string? LocationType { get; init; }
+    public string? Address { get; init; }
+    public bool HasChildren { get; init; }
+
+    /// <summary>Search results only: codes from the top of the tree down to the parent, separated by "/".</summary>
+    public string? ParentPath { get; init; }
+}
+
+public sealed class TreeNodeDetails
+{
+    public required string Code { get; init; }
+    public required string Name { get; init; }
+    public int Depth { get; init; }
+    public bool IsActive { get; init; }
+    public string? LocationType { get; init; }
+    public string? Address { get; init; }
+    public string? ParentCode { get; init; }
+    public string? ParentName { get; init; }
+    public string? OrganizationCode { get; init; }
+    public string? OrganizationName { get; init; }
+    public string? ExtraJson { get; init; }
+    public bool HasChildren { get; init; }
+    public DateTime CreatedAt { get; init; }
+    public DateTime? ModifiedAt { get; init; }
+    public required string RowVersion { get; init; }
+}
+
+public sealed record TreeNodeChanges(
+    string Name,
+    string? ParentCode,
+    string? OrganizationCode,
+    string? LocationType,
+    string? Address,
+    bool IsActive,
+    string? ExtraJson);
+
+public sealed class OrganizationItem
+{
+    public required string Code { get; init; }
+    public required string Name { get; init; }
+    public bool IsActive { get; init; }
+    public string? ExtraJson { get; init; }
+    public int DepartmentCount { get; init; }
+    public int LocationCount { get; init; }
+    public required string RowVersion { get; init; }
+}
+
+public sealed record ImportRow(string? Code, string? Name, string? ParentCode, string? LocationType, string? Address);
+
+public sealed record ImportProblem(int RowNo, string? Code, string Message);
+
+public sealed record ImportResult(int Inserted, int Updated, bool Saved, IReadOnlyList<ImportProblem> Problems);
+
+public sealed record MasterFormLink(string MasterType, string FormCode, string? FormName, int? PublishedVersionNo);
+
+public sealed class TenantSummary
+{
+    public int TenantId { get; init; }
+    public required string Code { get; init; }
+    public required string Name { get; init; }
+
+    /// <summary>1 active, 2 suspended, 3 closed.</summary>
+    public byte Status { get; init; }
+    public DateTime CreatedAt { get; init; }
+    public DateTime? ModifiedAt { get; init; }
+    public TenantUsage? Usage { get; set; }
+}
+
+public sealed class TenantUsage
+{
+    public long ActiveUsers { get; init; }
+    public long Departments { get; init; }
+    public long Locations { get; init; }
+    public long FormRecords { get; init; }
+    public DateTime? LastSignInAt { get; init; }
+}

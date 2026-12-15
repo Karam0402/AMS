@@ -61,6 +61,42 @@ public interface IRoleRepository
     Task<IReadOnlyList<PermissionInfo>> ListPermissionsAsync(CancellationToken cancellationToken);
 }
 
+public interface IOrganizationRepository
+{
+    Task<IReadOnlyList<OrganizationItem>> ListOrganizationsAsync(bool includeInactive, CancellationToken cancellationToken);
+
+    Task<bool> SaveOrganizationAsync(string code, string name, bool isActive, string? extraJson, byte[]? expectedRowVersion, CancellationToken cancellationToken);
+
+    Task<PagedList<TreeNode>> ChildrenAsync(TreeMaster master, string? parentCode, bool includeInactive, int page, int pageSize, CancellationToken cancellationToken);
+
+    Task<IReadOnlyList<TreeNode>> SearchAsync(TreeMaster master, string search, bool includeInactive, int top, CancellationToken cancellationToken);
+
+    Task<TreeNodeDetails> GetAsync(TreeMaster master, string code, CancellationToken cancellationToken);
+
+    Task<bool> SaveAsync(TreeMaster master, string code, TreeNodeChanges changes, byte[]? expectedRowVersion, CancellationToken cancellationToken);
+
+    Task<ImportResult> ImportAsync(TreeMaster master, IReadOnlyList<ImportRow> rows, bool validateOnly, CancellationToken cancellationToken);
+
+    Task<IReadOnlyList<MasterFormLink>> ListMasterFormsAsync(CancellationToken cancellationToken);
+
+    Task SaveMasterFormAsync(string masterType, string? formCode, CancellationToken cancellationToken);
+}
+
+/// <summary>Platform-operator calls. Only the SYSTEM organisation may use them; the procedures check it too.</summary>
+public interface ITenantAdminRepository
+{
+    Task<IReadOnlyList<TenantSummary>> ListAsync(CancellationToken cancellationToken);
+
+    /// <summary>Counts for one tenant, read on a connection bound to that tenant.</summary>
+    Task<TenantUsage> GetUsageAsync(int tenantId, CancellationToken cancellationToken);
+
+    Task<int> CreateAsync(string code, string name, CancellationToken cancellationToken);
+
+    Task ProvisionAsync(int tenantId, string adminUserName, string adminDisplayName, string? adminEmail, string passwordHash, CancellationToken cancellationToken);
+
+    Task SetStatusAsync(string code, byte status, CancellationToken cancellationToken);
+}
+
 public interface ITenantSettingRepository
 {
     Task<TenantSettings> GetAsync(CancellationToken cancellationToken);
@@ -153,4 +189,7 @@ public static class SecurityEventTypes
     public const string RoleSaved = "RoleSaved";
     public const string RoleDeleted = "RoleDeleted";
     public const string SessionRevoked = "SessionRevoked";
+    public const string TenantCreated = "TenantCreated";
+    public const string TenantSuspended = "TenantSuspended";
+    public const string TenantReactivated = "TenantReactivated";
 }

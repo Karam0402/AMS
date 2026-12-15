@@ -20,6 +20,13 @@ public sealed record SpCommand(string ProcedureName, object? Parameters = null)
     /// They run on their own short-lived connection without tenant context and without the injected parameters.
     /// </summary>
     public bool SystemScope { get; init; }
+
+    /// <summary>
+    /// Runs the procedure on its own connection bound to this tenant instead of the caller's, with the caller's user
+    /// and correlation id. Only for platform-operator work (provisioning a new tenant, reading a tenant's counts);
+    /// the endpoint must already have checked System.Tenants.Manage.
+    /// </summary>
+    public int? ActAsTenantId { get; init; }
 }
 
 /// <summary>
@@ -86,7 +93,7 @@ public sealed class StoredProcedureExecutor(
         if (!command.SystemScope)
         {
             // Injected last so request data can never override them.
-            parameters.Add("TenantId", requestContext.TenantId, DbType.Int32);
+            parameters.Add("TenantId", command.ActAsTenantId ?? requestContext.TenantId, DbType.Int32);
             parameters.Add("UserId", requestContext.UserId, DbType.Int64);
             parameters.Add("CorrelationId", requestContext.CorrelationId, DbType.AnsiString, size: 64);
         }
@@ -101,6 +108,11 @@ public sealed class StoredProcedureExecutor(
             if (command.SystemScope)
             {
                 ownedConnection = await connectionFactory.OpenSystemConnectionAsync(cancellationToken).ConfigureAwait(false);
+                connection = ownedConnection;
+            }
+            else if (command.ActAsTenantId is int actAs)
+            {
+                ownedConnection = await connectionFactory.OpenTenantConnectionAsync(new ActingContext(actAs, requestContext), cancellationToken).ConfigureAwait(false);
                 connection = ownedConnection;
             }
             else
@@ -176,5 +188,19 @@ public sealed class StoredProcedureExecutor(
         {
             throw new ArgumentException($"'{name}' is not a valid schema-qualified stored procedure name.", nameof(name));
         }
+    }
+
+    /// <summary>The caller's identity with another tenant, for <see cref="SpCommand.ActAsTenantId"/>.</summary>
+    private sealed class ActingContext(int tenantId, IRequestContext caller) : IRequestContext
+    {
+        public string CorrelationId => caller.CorrelationId;
+
+        public int? TenantId => tenantId;
+
+        public long? UserId => caller.UserId;
+
+        public string? UserName => caller.UserName;
+
+        public string? ClientIp => caller.ClientIp;
     }
 }

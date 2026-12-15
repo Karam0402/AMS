@@ -1,0 +1,70 @@
+using FluentValidation;
+
+namespace Ams.Platform.Application.Organization;
+
+public sealed record SaveOrganizationRequest(string Name, bool IsActive, System.Text.Json.JsonElement? ExtraFields, string? RowVersion);
+
+/// <summary>A department or location. LocationType and Address apply to locations only.</summary>
+public sealed record SaveTreeNodeRequest(
+    string Name,
+    string? ParentCode,
+    string? OrganizationCode,
+    string? LocationType,
+    string? Address,
+    bool IsActive,
+    System.Text.Json.JsonElement? ExtraFields,
+    string? RowVersion);
+
+public sealed record ImportRequest(IReadOnlyList<ImportRowRequest> Rows);
+
+public sealed record ImportRowRequest(string? Code, string? Name, string? ParentCode, string? LocationType, string? Address);
+
+public sealed record SaveMasterFormRequest(string? FormCode);
+
+public sealed record Saved(string Code, bool Created);
+
+internal static class OrganizationRules
+{
+    public const int MaxExtraJsonLength = 65_536;
+
+    public static bool IsObjectOrNull(System.Text.Json.JsonElement? value) =>
+        value is null || value.Value.ValueKind is System.Text.Json.JsonValueKind.Object or System.Text.Json.JsonValueKind.Null;
+
+    public static string? ToJson(System.Text.Json.JsonElement? value) =>
+        value is null || value.Value.ValueKind == System.Text.Json.JsonValueKind.Null ? null : value.Value.GetRawText();
+}
+
+public sealed class SaveOrganizationRequestValidator : AbstractValidator<SaveOrganizationRequest>
+{
+    public SaveOrganizationRequestValidator()
+    {
+        RuleFor(x => x.Name).NotEmpty().MaximumLength(200).WithErrorCode("INVALID_NAME");
+        RuleFor(x => x.ExtraFields).Must(OrganizationRules.IsObjectOrNull).WithMessage("Extra fields must be a JSON object.").WithErrorCode("INVALID_EXTRA_FIELDS")
+            .Must(e => (OrganizationRules.ToJson(e)?.Length ?? 0) <= OrganizationRules.MaxExtraJsonLength).WithMessage("Extra fields are too large.").WithErrorCode("INVALID_EXTRA_FIELDS");
+        RuleFor(x => x.RowVersion).MaximumLength(20).WithErrorCode("INVALID_ROW_VERSION");
+    }
+}
+
+public sealed class SaveTreeNodeRequestValidator : AbstractValidator<SaveTreeNodeRequest>
+{
+    public SaveTreeNodeRequestValidator()
+    {
+        RuleFor(x => x.Name).NotEmpty().MaximumLength(200).WithErrorCode("INVALID_NAME");
+        RuleFor(x => x.ParentCode).MaximumLength(50).WithErrorCode("INVALID_PARENT");
+        RuleFor(x => x.OrganizationCode).MaximumLength(50).WithErrorCode("INVALID_ORGANIZATION");
+        RuleFor(x => x.LocationType).MaximumLength(30).WithErrorCode("INVALID_LOCATION_TYPE");
+        RuleFor(x => x.Address).MaximumLength(500).WithErrorCode("INVALID_ADDRESS");
+        RuleFor(x => x.ExtraFields).Must(OrganizationRules.IsObjectOrNull).WithMessage("Extra fields must be a JSON object.").WithErrorCode("INVALID_EXTRA_FIELDS")
+            .Must(e => (OrganizationRules.ToJson(e)?.Length ?? 0) <= OrganizationRules.MaxExtraJsonLength).WithMessage("Extra fields are too large.").WithErrorCode("INVALID_EXTRA_FIELDS");
+        RuleFor(x => x.RowVersion).MaximumLength(20).WithErrorCode("INVALID_ROW_VERSION");
+    }
+}
+
+public sealed class ImportRequestValidator : AbstractValidator<ImportRequest>
+{
+    public ImportRequestValidator()
+    {
+        RuleFor(x => x.Rows).NotEmpty().WithErrorCode("INVALID_IMPORT")
+            .Must(r => r is null || r.Count <= 5000).WithMessage("Import at most 5,000 rows at a time.").WithErrorCode("IMPORT_TOO_LARGE");
+    }
+}

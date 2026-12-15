@@ -54,9 +54,11 @@ BEGIN
         RETURN;
     END;
 
+    -- A deactivated or locked user, or a suspended or closed organisation, ends the session.
     IF NOT EXISTS (
         SELECT 1 FROM Security.UserAccount
         WHERE UserId = @TokenUserId AND IsActive = 1 AND IsDeleted = 0 AND (LockoutEndUtc IS NULL OR LockoutEndUtc <= @Now))
+       OR NOT EXISTS (SELECT 1 FROM Core.Tenant WHERE TenantId = @TenantId AND Status = 1)
     BEGIN
         UPDATE Security.RefreshToken SET RevokedAt = @Now, RevokedReason = 'Admin'
         WHERE FamilyId = @FamilyId AND RevokedAt IS NULL;
