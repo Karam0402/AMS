@@ -29,12 +29,10 @@ builder.Services.AddCors(options => options.AddDefaultPolicy(policy => policy
 
 var app = builder.Build();
 
-app.UseAmsPipeline();
-app.UseCors();
-
 if (app.Environment.IsDevelopment())
 {
-    app.MapOpenApi().AllowAnonymous();
+    // Swagger UI is static middleware, so it must run before authorization: the secure-by-default
+    // fallback policy also applies to requests that match no endpoint and would block the page.
     app.UseSwaggerUI(options =>
     {
         options.SwaggerEndpoint("/openapi/v1.json", "AMS API v1");
@@ -44,6 +42,14 @@ if (app.Environment.IsDevelopment())
 else
 {
     app.UseHsts();
+}
+
+app.UseAmsPipeline();
+app.UseCors();
+
+if (app.Environment.IsDevelopment())
+{
+    app.MapOpenApi().AllowAnonymous();
 }
 
 app.MapHealthChecks("/health/live", new HealthCheckOptions { Predicate = _ => false }).AllowAnonymous();
