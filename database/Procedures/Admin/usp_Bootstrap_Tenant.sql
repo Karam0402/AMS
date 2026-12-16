@@ -64,6 +64,17 @@ BEGIN
         WHERE p.IsActive = 1 AND p.Module = N'Platform' AND (p.Code LIKE N'%.Read' OR p.Code LIKE N'%.View');
     END;
 
+    -- The SYSTEM organisation also gets a Platform operator role that can manage tenants.
+    IF @TenantCode = N'SYSTEM' AND NOT EXISTS (SELECT 1 FROM Security.Role WHERE TenantId = @TenantId AND Code = N'OPERATOR')
+    BEGIN
+        INSERT INTO Security.Role (TenantId, Code, Name, Description, IsAdministrator, IsSystem)
+        VALUES (@TenantId, N'OPERATOR', N'Platform operator', N'Creates, suspends and reactivates customer organisations. Sees counts, never customer records.', 0, 1);
+        INSERT INTO Security.RolePermission (TenantId, RoleId, PermissionId)
+        SELECT @TenantId, SCOPE_IDENTITY(), p.PermissionId
+        FROM Security.Permission AS p
+        WHERE p.IsActive = 1 AND p.Code IN (N'System.Tenants.Manage', N'Platform.Logs.Read');
+    END;
+
     IF NOT EXISTS (SELECT 1 FROM Core.NumberSequence WHERE TenantId = @TenantId AND SequenceKey = N'ASSET')
         INSERT INTO Core.NumberSequence (TenantId, SequenceKey, Pattern, Padding) VALUES (@TenantId, N'ASSET', N'AST-{YYYY}-{N}', 5);
 

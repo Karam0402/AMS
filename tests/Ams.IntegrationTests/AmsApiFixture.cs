@@ -35,6 +35,12 @@ public sealed class AmsApiFixture : IAsyncLifetime
     /// <summary>A tenant used only by the user and role administration tests.</summary>
     public (int TenantId, long UserId) People { get; private set; }
 
+    /// <summary>The platform operator organisation.</summary>
+    public (int TenantId, long UserId) SystemTenant { get; private set; }
+
+    /// <summary>A tenant used only by the organisation master tests.</summary>
+    public (int TenantId, long UserId) Orgs { get; private set; }
+
     public long DemoReaderUserId { get; private set; }
 
     public async Task InitializeAsync()
@@ -59,6 +65,8 @@ public sealed class AmsApiFixture : IAsyncLifetime
         Acme = migrator.SeedTenant("ACME", "Acme Ltd", "admin", AdminPassword, null);
         LockTest = migrator.SeedTenant("LOCKTEST", "Lockout Test", "admin", AdminPassword, null);
         People = migrator.SeedTenant("PEOPLE", "People Admin Test", "admin", AdminPassword, null);
+        SystemTenant = migrator.SeedTenant("SYSTEM", "AMS Platform", "operator", AdminPassword, null);
+        Orgs = migrator.SeedTenant("ORGS", "Organisation Test", "admin", AdminPassword, null);
         DemoReaderUserId = await CreateUserWithoutRolesAsync(Demo.TenantId, "reader", ReaderPassword);
 
         AppConnectionString = new SqlConnectionStringBuilder(OwnerConnectionString)

@@ -1,0 +1,159 @@
+using System.Text.Json;
+using Ams.Infrastructure.Data.Sql;
+using Ams.Platform.Application.Abstractions;
+using Ams.SharedKernel.Api;
+
+namespace Ams.Platform.Infrastructure.Persistence;
+
+internal sealed class OrganizationRepository(IStoredProcedureExecutor sp) : IOrganizationRepository
+{
+    private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
+
+    public async Task<IReadOnlyList<OrganizationItem>> ListOrganizationsAsync(bool includeInactive, CancellationToken cancellationToken)
+    {
+        var rows = await sp.QueryAsync<OrganizationRow>(new SpCommand("Core.usp_Organization_List", new { IncludeInactive = includeInactive }), cancellationToken).ConfigureAwait(false);
+        return rows.Select(r => new OrganizationItem
+        {
+            Code = r.Code,
+            Name = r.Name,
+            IsActive = r.IsActive,
+            ExtraJson = r.ExtraJson,
+            DepartmentCount = r.DepartmentCount,
+            LocationCount = r.LocationCount,
+            RowVersion = RowVersion.Encode(r.RowVer),
+        }).ToList();
+    }
+
+    public async Task<bool> SaveOrganizationAsync(string code, string name, bool isActive, string? extraJson, byte[]? expectedRowVersion, CancellationToken cancellationToken) =>
+        await sp.QuerySingleOrDefaultAsync<bool>(
+            new SpCommand("Core.usp_Organization_Save", new { Code = code, Name = name, IsActive = isActive, ExtraJson = extraJson, ExpectedRowVer = expectedRowVersion }),
+            cancellationToken).ConfigureAwait(false);
+
+    public Task<PagedList<TreeNode>> ChildrenAsync(TreeMaster master, string? parentCode, bool includeInactive, int page, int pageSize, CancellationToken cancellationToken) =>
+        sp.QueryMultipleAsync(
+            new SpCommand(Proc(master, "Children"), new { ParentCode = parentCode, IncludeInactive = includeInactive, PageNumber = page, PageSize = pageSize }),
+            async grid =>
+            {
+                var items = (await grid.ReadAsync<TreeNode>().ConfigureAwait(false)).ToList();
+                var total = await grid.ReadSingleAsync<long>().ConfigureAwait(false);
+                return new PagedList<TreeNode>(items, page, pageSize, total);
+            },
+            cancellationToken);
+
+    public Task<IReadOnlyList<TreeNode>> SearchAsync(TreeMaster master, string search, bool includeInactive, int top, CancellationToken cancellationToken) =>
+        sp.QueryAsync<TreeNode>(new SpCommand(Proc(master, "Search"), new { Search = search, IncludeInactive = includeInactive, Top = top }), cancellationToken);
+
+    public async Task<TreeNodeDetails> GetAsync(TreeMaster master, string code, CancellationToken cancellationToken)
+    {
+        var r = await sp.QuerySingleOrDefaultAsync<TreeNodeRow>(new SpCommand(Proc(master, "Get"), new { Code = code }), cancellationToken).ConfigureAwait(false)
+            ?? throw new InvalidOperationException("The procedure returned no row.");
+        return new TreeNodeDetails
+        {
+            Code = r.Code,
+            Name = r.Name,
+            Depth = r.Depth,
+            IsActive = r.IsActive,
+            LocationType = r.LocationType,
+            Address = r.Address,
+            ParentCode = r.ParentCode,
+            ParentName = r.ParentName,
+            OrganizationCode = r.OrganizationCode,
+            OrganizationName = r.OrganizationName,
+            ExtraJson = r.ExtraJson,
+            HasChildren = r.HasChildren,
+            CreatedAt = r.CreatedAt,
+            ModifiedAt = r.ModifiedAt,
+            RowVersion = RowVersion.Encode(r.RowVer),
+        };
+    }
+
+    public async Task<bool> SaveAsync(TreeMaster master, string code, TreeNodeChanges changes, byte[]? expectedRowVersion, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(changes);
+        object parameters = master == TreeMaster.Location
+            ? new
+            {
+                Code = code,
+                changes.Name,
+                changes.ParentCode,
+                changes.OrganizationCode,
+                changes.LocationType,
+                changes.Address,
+                changes.IsActive,
+                changes.ExtraJson,
+                ExpectedRowVer = expectedRowVersion,
+            }
+            : new
+            {
+                Code = code,
+                changes.Name,
+                changes.ParentCode,
+                changes.OrganizationCode,
+                changes.IsActive,
+                changes.ExtraJson,
+                ExpectedRowVer = expectedRowVersion,
+            };
+        return await sp.QuerySingleOrDefaultAsync<bool>(new SpCommand(Proc(master, "Save"), parameters), cancellationToken).ConfigureAwait(false);
+    }
+
+    public Task<ImportResult> ImportAsync(TreeMaster master, IReadOnlyList<ImportRow> rows, bool validateOnly, CancellationToken cancellationToken) =>
+        sp.QueryMultipleAsync(
+            new SpCommand(Proc(master, "Import"), new { RowsJson = JsonSerializer.Serialize(rows, Json), ValidateOnly = validateOnly }) { TimeoutSeconds = 300 },
+            async grid =>
+            {
+                var problems = (await grid.ReadAsync<ImportProblem>().ConfigureAwait(false)).ToList();
+                var summary = await grid.ReadSingleAsync<ImportSummaryRow>().ConfigureAwait(false);
+                return new ImportResult(summary.Inserted, summary.Updated, summary.Saved, problems);
+            },
+            cancellationToken);
+
+    public Task<IReadOnlyList<MasterFormLink>> ListMasterFormsAsync(CancellationToken cancellationToken) =>
+        sp.QueryAsync<MasterFormLink>(new SpCommand("Core.usp_MasterForm_List"), cancellationToken);
+
+    public Task SaveMasterFormAsync(string masterType, string? formCode, CancellationToken cancellationToken) =>
+        sp.ExecuteAsync(new SpCommand("Core.usp_MasterForm_Save", new { MasterType = masterType, FormCode = formCode }), cancellationToken);
+
+    private static string Proc(TreeMaster master, string action) => master switch
+    {
+        TreeMaster.Location => $"Core.usp_Location_{action}",
+        TreeMaster.Department => $"Core.usp_Department_{action}",
+        _ => throw new ArgumentOutOfRangeException(nameof(master)),
+    };
+
+    private sealed class OrganizationRow
+    {
+        public string Code { get; init; } = string.Empty;
+        public string Name { get; init; } = string.Empty;
+        public bool IsActive { get; init; }
+        public string? ExtraJson { get; init; }
+        public int DepartmentCount { get; init; }
+        public int LocationCount { get; init; }
+        public byte[] RowVer { get; init; } = [];
+    }
+
+    private sealed class TreeNodeRow
+    {
+        public string Code { get; init; } = string.Empty;
+        public string Name { get; init; } = string.Empty;
+        public byte Depth { get; init; }
+        public bool IsActive { get; init; }
+        public string? LocationType { get; init; }
+        public string? Address { get; init; }
+        public string? ParentCode { get; init; }
+        public string? ParentName { get; init; }
+        public string? OrganizationCode { get; init; }
+        public string? OrganizationName { get; init; }
+        public string? ExtraJson { get; init; }
+        public bool HasChildren { get; init; }
+        public DateTime CreatedAt { get; init; }
+        public DateTime? ModifiedAt { get; init; }
+        public byte[] RowVer { get; init; } = [];
+    }
+
+    private sealed class ImportSummaryRow
+    {
+        public int Inserted { get; init; }
+        public int Updated { get; init; }
+        public bool Saved { get; init; }
+    }
+}
