@@ -24,6 +24,7 @@ export interface AuthenticatedUser {
   displayName: string;
   tenantCode: string;
   tenantName: string;
+  mustChangePassword?: boolean;
 }
 
 export interface WebSession {

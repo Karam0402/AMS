@@ -151,3 +151,20 @@ Periods come from the tenant settings: API, database and client logs use `ApiLog
 security events `SecurityLogRetentionDays` (365), business audit `AuditRetentionDays` (2,555, about 7 years).
 Logs recorded before sign-in (no tenant) use 90 and 365 days. Settings: `Retention:Enabled`, `StartHour`,
 `WindowHours`, `BatchSize`, `MaxBatchesPerKind`, `CheckIntervalMinutes`.
+
+## Step 4: administration screens
+
+New screens in the web app, each shown only to users with the permission it needs:
+
+- **Users** (`/admin/users`): search, status and role filters; new user with temporary password; edit drawer with
+  Details, Roles, Sessions and History tabs; reset password, unlock, sign out of all devices.
+- **Roles** (`/admin/roles`): permissions grouped by module, members, history. The administrator role is read-only.
+- **Organisation** (`/admin/organisation`): Locations and Departments trees that load one level at a time (100 nodes
+  per "Show more"), prefix search with the full path, edit drawer with History, "Add below", CSV import with a
+  check step before saving; Companies; Extra fields (link a published form to a master). When a form is linked,
+  its fields appear on the edit drawer and required fields are checked before saving.
+- **Organisation settings** (`/admin/settings`), **Logs and audit** (`/admin/logs`: who changed what, API,
+  database and security logs, retention runs, CSV download, trace by reference) and, for the platform operator,
+  **Organisations** (`/system/tenants`).
+- User menu: change password and "Where I'm signed in". After signing in with a temporary password the user sees
+  only the change-password page until they choose their own.

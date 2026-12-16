@@ -98,6 +98,27 @@ export const api = {
   delete: async <T>(path: string) => (await send<T>('DELETE', path)).data as T,
 };
 
+/** Downloads a file (for example a CSV export) with the signed-in user's token and offers it to the browser. */
+export async function download(path: string, fallbackName: string, retry = true): Promise<void> {
+  const headers: Record<string, string> = { 'X-Correlation-Id': newCorrelationId() };
+  if (accessToken) headers.Authorization = `Bearer ${accessToken}`;
+  const response = await fetch(base + path, { headers, credentials: 'same-origin' });
+  if (response.status === 401 && retry && accessToken && (await refreshSession())) return download(path, fallbackName, false);
+  if (!response.ok) {
+    const envelope = await readEnvelope<unknown>(response);
+    throw new ApiError(response.status, envelope?.errors?.length ? envelope.errors : [{ code: `HTTP_${response.status}`, message: `The download failed (${response.status}).` }], envelope?.meta?.correlationId);
+  }
+  const name = /filename="?([^";]+)"?/.exec(response.headers.get('content-disposition') ?? '')?.[1] ?? fallbackName;
+  const url = URL.createObjectURL(await response.blob());
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = name;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  window.setTimeout(() => URL.revokeObjectURL(url), 10_000);
+}
+
 /** Uses the refresh cookie to get a new access token. Concurrent callers share one request, since each cookie works once. */
 export function refreshSession(): Promise<WebSession | null> {
   refreshing ??= (async () => {

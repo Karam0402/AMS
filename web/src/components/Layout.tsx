@@ -1,10 +1,59 @@
+import { useEffect, useRef, useState } from 'react';
 import { NavLink, Outlet } from 'react-router';
 import { useAuth } from '../auth/AuthContext';
+import { ChangePasswordDialog, MySessionsDialog } from './AccountDialogs';
+
+/** The signed-in user's menu: account actions and sign out. */
+function UserMenu() {
+  const { user, roles, logout } = useAuth();
+  const [open, setOpen] = useState(false);
+  const [dialog, setDialog] = useState<'password' | 'sessions' | null>(null);
+  const ref = useRef<HTMLDivElement>(null);
+  const initial = (user?.displayName ?? '?').trim().charAt(0).toUpperCase();
+
+  useEffect(() => {
+    if (!open) return;
+    const close = (e: MouseEvent) => { if (!ref.current?.contains(e.target as Node)) setOpen(false); };
+    const esc = (e: KeyboardEvent) => { if (e.key === 'Escape') setOpen(false); };
+    document.addEventListener('mousedown', close);
+    document.addEventListener('keydown', esc);
+    return () => { document.removeEventListener('mousedown', close); document.removeEventListener('keydown', esc); };
+  }, [open]);
+
+  return (
+    <div className="topbar-user" ref={ref}>
+      <button type="button" className="user-button" aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen(!open)}>
+        <span>{user?.displayName}</span>
+        <span className="avatar" aria-hidden="true">{initial}</span>
+      </button>
+      {open && (
+        <div className="menu" role="menu">
+          <div className="menu-head">
+            <strong>{user?.displayName}</strong>
+            <span className="help">{user?.userName} · {user?.tenantCode}</span>
+            {roles.length > 0 && <span className="help">{roles.join(', ')}</span>}
+          </div>
+          <button type="button" role="menuitem" onClick={() => { setDialog('password'); setOpen(false); }}>Change password</button>
+          <button type="button" role="menuitem" onClick={() => { setDialog('sessions'); setOpen(false); }}>Where I'm signed in</button>
+          <button type="button" role="menuitem" onClick={() => void logout()}>Sign out</button>
+        </div>
+      )}
+      {dialog === 'password' && <ChangePasswordDialog onClose={() => setDialog(null)} />}
+      {dialog === 'sessions' && <MySessionsDialog onClose={() => setDialog(null)} />}
+    </div>
+  );
+}
 
 export function Layout() {
-  const { user, roles, logout, can } = useAuth();
-  const initial = (user?.displayName ?? '?').trim().charAt(0).toUpperCase();
+  const { user, can } = useAuth();
   const link = ({ isActive }: { isActive: boolean }) => (isActive ? 'active' : undefined);
+  const admin = [
+    can('Platform.Users.Read') && <NavLink key="u" to="/admin/users" className={link}>Users</NavLink>,
+    can('Platform.Roles.Read') && <NavLink key="r" to="/admin/roles" className={link}>Roles</NavLink>,
+    can('Platform.Organization.Read') && <NavLink key="o" to="/admin/organisation" className={link}>Organisation</NavLink>,
+    can('Platform.Tenant.Manage') && <NavLink key="s" to="/admin/settings" className={link}>Organisation settings</NavLink>,
+    (can('Platform.Logs.Read') || can('Platform.Audit.Read')) && <NavLink key="l" to="/admin/logs" className={link}>Logs and audit</NavLink>,
+  ].filter(Boolean);
 
   return (
     <div className="shell">
@@ -14,28 +63,19 @@ export function Layout() {
           <span className="brand-name">AMS</span>
         </NavLink>
         <span className="tenant-chip" title={`Organisation code ${user?.tenantCode}`}>{user?.tenantName}</span>
-        <div className="topbar-user">
-          <span>
-            {user?.displayName}
-            {roles.length > 0 && ` (${roles.join(', ')})`}
-          </span>
-          <span className="avatar" aria-hidden="true">{initial}</span>
-          <button type="button" className="link-button" onClick={() => void logout()}>Sign out</button>
-        </div>
+        <UserMenu />
       </header>
       <div className="body">
         <nav className="sidenav" aria-label="Main">
           <p className="group">Workspace</p>
-          <span className="soon">Dashboard <small>Later phase</small></span>
-          <span className="soon">Assets <small>Later phase</small></span>
           <NavLink to="/records" className={link}>Application setting</NavLink>
-          <p className="group">Configuration</p>
+          {(can('Configuration.Forms.View')) && <p className="group">Configuration</p>}
           {can('Configuration.Forms.View') && <NavLink to="/forms" className={link}>Forms</NavLink>}
           {can('Configuration.Forms.View') && <NavLink to="/lists" className={link}>Dropdown lists</NavLink>}
-          <span className="soon">Dynamic API <small>Swagger</small></span>
-          <p className="group">Administration</p>
-          <span className="soon">Users and roles <small>Later phase</small></span>
-          <span className="soon">Logs and audit <small>Later phase</small></span>
+          {admin.length > 0 && <p className="group">Administration</p>}
+          {admin}
+          {can('System.Tenants.Manage') && <p className="group">Platform</p>}
+          {can('System.Tenants.Manage') && <NavLink to="/system/tenants" className={link}>Organisations</NavLink>}
         </nav>
         <main className="main" id="main">
           <Outlet />
