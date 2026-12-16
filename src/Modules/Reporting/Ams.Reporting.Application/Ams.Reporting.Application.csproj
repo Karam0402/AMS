@@ -1,0 +1,15 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <ItemGroup>
+    <ProjectReference Include="..\Ams.Reporting.Domain\Ams.Reporting.Domain.csproj" />
+    <ProjectReference Include="..\..\..\BuildingBlocks\Ams.SharedKernel\Ams.SharedKernel.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+  </ItemGroup>
+
+  <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+  </ItemGroup>
+
+</Project>

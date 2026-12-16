@@ -22,6 +22,7 @@
     <ProjectReference Include="..\..\src\Modules\Asset\Ams.Asset.Api\Ams.Asset.Api.csproj" />
     <ProjectReference Include="..\..\src\Modules\Maintenance\Ams.Maintenance.Api\Ams.Maintenance.Api.csproj" />
     <ProjectReference Include="..\..\src\Modules\Audit\Ams.Audit.Api\Ams.Audit.Api.csproj" />
+    <ProjectReference Include="..\..\src\Modules\Reporting\Ams.Reporting.Api\Ams.Reporting.Api.csproj" />
     <ProjectReference Include="..\..\src\BuildingBlocks\Ams.Infrastructure.Web\Ams.Infrastructure.Web.csproj" />
   </ItemGroup>
 

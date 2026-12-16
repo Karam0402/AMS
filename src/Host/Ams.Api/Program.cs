@@ -1,5 +1,6 @@
 using Ams.Asset.Api;
 using Ams.Audit.Api;
+using Ams.Reporting.Api;
 using Ams.Maintenance.Api;
 using Ams.Infrastructure.Data;
 using Ams.Infrastructure.Logging;
@@ -18,8 +19,8 @@ builder.Services.AddAmsData(builder.Configuration);
 builder.Services.AddAmsExecutionLogging(builder.Configuration);
 builder.Services.AddAmsWeb(builder.Configuration);
 
-// Modules run inside this one host. Phase 7 adds Reporting here.
-builder.Services.AddAmsModules(builder.Configuration, new PlatformModule(), new ConfigurationModule(), new AssetModule(), new MaintenanceModule(), new AuditModule());
+// Modules run inside this one host.
+builder.Services.AddAmsModules(builder.Configuration, new PlatformModule(), new ConfigurationModule(), new AssetModule(), new MaintenanceModule(), new AuditModule(), new ReportingModule());
 
 builder.Services.AddOpenApi();
 builder.Services.AddHealthChecks()

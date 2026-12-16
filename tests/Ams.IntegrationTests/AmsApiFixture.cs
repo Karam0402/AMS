@@ -53,6 +53,9 @@ public sealed class AmsApiFixture : IAsyncLifetime
     /// <summary>Phase 6: asset audit.</summary>
     public (int TenantId, long UserId) AuditTenant { get; private set; }
 
+    /// <summary>Phase 7: reporting.</summary>
+    public (int TenantId, long UserId) Reports { get; private set; }
+
     public long DemoReaderUserId { get; private set; }
 
     /// <summary>Attachments written by the tests; removed at the end.</summary>
@@ -86,6 +89,7 @@ public sealed class AmsApiFixture : IAsyncLifetime
         Assets = migrator.SeedTenant("ASSETS", "Asset Test", "admin", AdminPassword, null);
         Maint = migrator.SeedTenant("MAINT", "Maintenance Test", "admin", AdminPassword, null);
         AuditTenant = migrator.SeedTenant("AUDIT", "Audit Test", "admin", AdminPassword, null);
+        Reports = migrator.SeedTenant("REPORTS", "Reporting Test", "admin", AdminPassword, null);
         DemoReaderUserId = await CreateUserWithoutRolesAsync(Demo.TenantId, "reader", ReaderPassword);
 
         AppConnectionString = new SqlConnectionStringBuilder(OwnerConnectionString)
