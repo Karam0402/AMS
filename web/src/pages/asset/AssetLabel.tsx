@@ -24,7 +24,7 @@ export function AssetLabelDialog({ asset, tenantName, onClose }: { asset: AssetD
   return (
     <Dialog title="Asset label" onClose={onClose} footer={<><button type="button" className="btn" onClick={onClose}>Close</button><button type="button" className="btn primary" disabled={!qr} onClick={print}>Print label</button></>}>
       <div className="label-preview">
-        <div id="asset-label" className="label">
+        <div id="asset-label" className="asset-label">
           {qr && <img src={qr} alt={`QR code for ${asset.assetTag}`} />}
           <div>
             <div className="org">{tenantName}</div>
