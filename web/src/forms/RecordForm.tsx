@@ -1,6 +1,9 @@
 import type { ReactNode } from 'react';
 import type { FormDefinition, FormField, RecordData } from '../api/types';
+import { Link } from 'react-router';
+import { SearchSelect, type SelectItem } from '../components/SearchSelect';
 import { fieldsOf, isRequired, isVisible, orderedSections } from './definition';
+import { MASTER_HOME, useLookupList } from './masters';
 
 interface Props {
   definition: FormDefinition;
@@ -70,6 +73,13 @@ function FieldInput({ field, value, required, error, items, onChange, readOnly }
   const common = { id, 'aria-invalid': !!error, 'aria-describedby': describedBy, disabled: readOnly, 'aria-required': required };
   const text = value === undefined || value === null ? '' : String(value);
   const r = field.rules ?? {};
+  // Dropdowns read the full list (with parent paths for master data); the parent's map is the fallback.
+  const list = useLookupList(field.lookupList);
+  const known = list.data ?? [...(items ?? new Map<string, string>())].map(([code, label]) => ({ code, label, isActive: true }));
+  const saved = Array.isArray(value) ? value.map(String) : text ? [text] : [];
+  const options: SelectItem[] = [...known, ...saved.filter((c) => !known.some((k) => k.code === c)).map((c) => ({ code: c, label: `${c} (no longer in the list)`, isActive: false }))];
+  const home = field.lookupList ? MASTER_HOME[field.lookupList] : undefined;
+  const masterFooter = home ? <>Maintained in <Link to={home.to}>{home.label}</Link></> : undefined;
 
   let control: ReactNode;
   switch (field.type) {
@@ -103,20 +113,16 @@ function FieldInput({ field, value, required, error, items, onChange, readOnly }
       );
     case 'dropdown':
       control = (
-        <select className="select" {...common} value={text} onChange={(e) => onChange(e.target.value || null)}>
-          <option value="">{field.placeholder ?? 'Choose…'}</option>
-          {[...(items ?? new Map<string, string>())].map(([code, label]) => <option key={code} value={code}>{label}</option>)}
-          {text && items && !items.has(text) && <option value={text}>{text} (no longer in the list)</option>}
-        </select>
+        <SearchSelect id={id} items={options} loading={list.isLoading} invalid={!!error} describedBy={describedBy} disabled={readOnly}
+          value={text} onChange={(code) => onChange(code || null)} emptyLabel={required ? undefined : (field.placeholder ?? 'None')}
+          placeholder={field.placeholder ?? 'Choose…'} footer={masterFooter} />
       );
       break;
     case 'multiselect': {
       const selected = Array.isArray(value) ? value.map(String) : [];
       control = (
-        <select className="select" {...common} multiple value={selected}
-          onChange={(e) => onChange([...e.target.selectedOptions].map((o) => o.value))}>
-          {[...(items ?? new Map<string, string>())].map(([code, label]) => <option key={code} value={code}>{label}</option>)}
-        </select>
+        <SearchSelect multiple id={id} items={options} loading={list.isLoading} invalid={!!error} describedBy={describedBy} disabled={readOnly}
+          value={selected} onChange={(codes) => onChange(codes)} placeholder={field.placeholder ?? 'Choose one or more…'} footer={masterFooter} />
       );
       break;
     }

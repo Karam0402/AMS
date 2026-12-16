@@ -15,7 +15,7 @@ internal sealed class LookupRepository(IStoredProcedureExecutor sp) : ILookupRep
             {
                 var list = await grid.ReadSingleOrDefaultAsync<ListRow>().ConfigureAwait(false);
                 var items = (await grid.ReadAsync<LookupItem>().ConfigureAwait(false)).ToList();
-                return list is null ? null : new LookupListDetails(list.Code, list.Name, list.IsActive, items);
+                return list is null ? null : new LookupListDetails(list.Code, list.Name, list.IsActive, items, list.IsSystem);
             },
             cancellationToken);
 
@@ -29,5 +29,7 @@ internal sealed class LookupRepository(IStoredProcedureExecutor sp) : ILookupRep
         public string Code { get; init; } = string.Empty;
         public string Name { get; init; } = string.Empty;
         public bool IsActive { get; init; }
+
+        public bool IsSystem { get; init; }
     }
 }

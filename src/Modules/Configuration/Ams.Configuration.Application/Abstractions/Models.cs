@@ -66,6 +66,9 @@ public sealed class LookupListSummary
     public string Name { get; init; } = string.Empty;
     public bool IsActive { get; init; }
     public int ItemCount { get; init; }
+
+    /// <summary>True for the SYS_ master-data lists (locations, departments, asset categories), which are read-only here.</summary>
+    public bool IsSystem { get; init; }
 }
 
 public sealed class LookupItem
@@ -74,9 +77,12 @@ public sealed class LookupItem
     public string Label { get; init; } = string.Empty;
     public int SortOrder { get; init; }
     public bool IsActive { get; init; } = true;
+
+    /// <summary>Where the item sits in its master tree (parent path), for master-data lists only.</summary>
+    public string? Hint { get; init; }
 }
 
-public sealed record LookupListDetails(string Code, string Name, bool IsActive, IReadOnlyList<LookupItem> Items);
+public sealed record LookupListDetails(string Code, string Name, bool IsActive, IReadOnlyList<LookupItem> Items, bool IsSystem = false);
 
 /// <summary>A record captured through a form. RowVersion (base64) is sent back when updating or deleting.</summary>
 public sealed record FormRecord(

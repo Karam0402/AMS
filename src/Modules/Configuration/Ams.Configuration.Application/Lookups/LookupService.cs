@@ -40,6 +40,11 @@ public sealed partial class LookupService(ILookupRepository lookups) : ILookupSe
             return Error.Validation("INVALID_LIST_CODE", "List code: 2 to 50 upper-case letters, digits or underscores, starting with a letter.", "code");
         }
 
+        if (IsSystemCode(code))
+        {
+            return Error.Validation("RESERVED_LIST_CODE", "Lists starting with SYS_ are master data (locations, departments, asset categories). Change them on their own master screen.", "code");
+        }
+
         var items = request.Items.Select((item, index) => new
         {
             code = item.Code.Trim(),
@@ -50,6 +55,9 @@ public sealed partial class LookupService(ILookupRepository lookups) : ILookupSe
         await lookups.SaveAsync(code, request.Name.Trim(), request.IsActive ?? true, JsonSerializer.Serialize(items), cancellationToken).ConfigureAwait(false);
         return (await lookups.GetAsync(code, cancellationToken).ConfigureAwait(false))!;
     }
+
+    /// <summary>SYS_ codes are reserved for master-data lists served live from their master tables.</summary>
+    public static bool IsSystemCode(string code) => code.StartsWith("SYS_", StringComparison.Ordinal);
 
     private static bool TryNormalize(string? listCode, out string code)
     {

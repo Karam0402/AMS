@@ -7,6 +7,7 @@ import type { FormSummary, PagedList } from '../../api/types';
 import { useAuth } from '../../auth/AuthContext';
 import { HistoryPanel } from '../../components/History';
 import { Tabs } from '../../components/Tabs';
+import { MasterSelect } from '../../components/SearchSelect';
 import { Dialog, ErrorAlert, Pager, SearchBox, useDebounced } from '../../components/ui';
 
 type SetupTab = 'categories' | 'types' | 'vendors';
@@ -105,7 +106,7 @@ function CategoryDialog({ item, all, onClose }: { item: CategoryItem | null; all
       isActive: f.isActive,
       rowVersion: item?.rowVersion ?? null,
     }),
-    onSuccess: async () => { await queryClient.invalidateQueries({ queryKey: ['asset-categories'] }); onClose(); },
+    onSuccess: async () => { await queryClient.invalidateQueries({ queryKey: ['asset-categories'] }); await queryClient.invalidateQueries({ queryKey: ['lookup'] }); onClose(); },
   });
   // A category cannot sit under itself or its own children, and the tree stops at five levels.
   const descendants = new Set<string>();
@@ -117,7 +118,7 @@ function CategoryDialog({ item, all, onClose }: { item: CategoryItem | null; all
       for (const c of all) if (c.parentCode && descendants.has(c.parentCode) && !descendants.has(c.code)) { descendants.add(c.code); grew = true; }
     }
   }
-  const parents = all.filter((c) => !descendants.has(c.code) && c.depth < 5);
+  const notParents = new Set([...descendants, ...all.filter((c) => c.depth >= 5).map((c) => c.code)]);
   return (
     <Dialog title={item ? item.name : 'New category'} onClose={onClose} variant="drawer"
       footer={canManage ? <><button type="button" className="btn" onClick={onClose}>Cancel</button><button type="button" className="btn primary" disabled={save.isPending || !CODE.test(f.code) || !f.name.trim()} onClick={() => save.mutate()}>Save</button></> : undefined}>
@@ -128,13 +129,7 @@ function CategoryDialog({ item, all, onClose }: { item: CategoryItem | null; all
           <div className="row2">
             <CodeField value={f.code} onChange={(code) => setF({ ...f, code })} locked={!!item} />
             <label className="field"><span className="label">Name<span className="req">*</span></span><input className="input" value={f.name} disabled={!canManage} maxLength={200} onChange={(e) => setF({ ...f, name: e.target.value })} /></label>
-            <label className="field">
-              <span className="label">Parent category</span>
-              <select className="select" value={f.parentCode} disabled={!canManage} onChange={(e) => setF({ ...f, parentCode: e.target.value })}>
-                <option value="">None (top level)</option>
-                {parents.map((c) => <option key={c.code} value={c.code}>{'  '.repeat(c.depth - 1)}{c.name}</option>)}
-              </select>
-            </label>
+            <MasterSelect master="categories" label="Parent category" emptyLabel="None (top level)" exclude={notParents} value={f.parentCode} disabled={!canManage} onChange={(v) => setF({ ...f, parentCode: v })} />
             <label className="field"><span className="label">Useful life (months)</span><input className="input" type="number" min={1} max={1200} value={f.usefulLifeMonths} disabled={!canManage} onChange={(e) => setF({ ...f, usefulLifeMonths: e.target.value })} /></label>
           </div>
           <label className="field"><span className="label">Description</span><textarea className="textarea" value={f.description} disabled={!canManage} maxLength={500} onChange={(e) => setF({ ...f, description: e.target.value })} /></label>
@@ -184,7 +179,6 @@ function TypeDialog({ item, onClose }: { item: AssetTypeItem | null; onClose: ()
   const queryClient = useQueryClient();
   const [tab, setTab] = useState<'details' | 'history'>('details');
   const [f, setF] = useState({ code: item?.code ?? '', name: item?.name ?? '', categoryCode: item?.categoryCode ?? '', formCode: item?.formCode ?? '', description: item?.description ?? '', isActive: item?.isActive ?? true });
-  const categories = useQuery({ queryKey: ['asset-categories', false], queryFn: () => api.get<CategoryItem[]>('/asset/categories') });
   const forms = useQuery({ queryKey: ['forms'], queryFn: () => api.get<FormSummary[]>('/forms'), enabled: can('Configuration.Forms.View') });
   const save = useMutation({
     mutationFn: () => api.put(`/asset/types/${encodeURIComponent(f.code)}`, { name: f.name.trim(), categoryCode: f.categoryCode, formCode: f.formCode || null, description: f.description.trim() || null, isActive: f.isActive, rowVersion: item?.rowVersion ?? null }),
@@ -200,13 +194,7 @@ function TypeDialog({ item, onClose }: { item: AssetTypeItem | null; onClose: ()
           <div className="row2">
             <CodeField value={f.code} onChange={(code) => setF({ ...f, code })} locked={!!item} />
             <label className="field"><span className="label">Name<span className="req">*</span></span><input className="input" value={f.name} disabled={!canManage} maxLength={200} onChange={(e) => setF({ ...f, name: e.target.value })} /></label>
-            <label className="field">
-              <span className="label">Category<span className="req">*</span></span>
-              <select className="select" value={f.categoryCode} disabled={!canManage} onChange={(e) => setF({ ...f, categoryCode: e.target.value })}>
-                <option value="">Choose</option>
-                {categories.data?.map((c) => <option key={c.code} value={c.code}>{'  '.repeat(c.depth - 1)}{c.name}</option>)}
-              </select>
-            </label>
+            <MasterSelect master="categories" label="Category" required value={f.categoryCode} disabled={!canManage} onChange={(v) => setF({ ...f, categoryCode: v })} />
             <label className="field">
               <span className="label">Custom fields form</span>
               {forms.data ? (

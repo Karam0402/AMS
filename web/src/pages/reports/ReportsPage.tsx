@@ -2,10 +2,9 @@ import { useEffect, useMemo, useState } from 'react';
 import { keepPreviousData, useMutation, useQuery } from '@tanstack/react-query';
 import { useSearchParams } from 'react-router';
 import { api, download } from '../../api/client';
-import type { CategoryItem } from '../../api/asset';
 import { qs } from '../../api/platform';
 import { formatCell, isNumeric, resolveDate, type ReportData, type ReportInfo, type ReportParameter } from '../../api/reporting';
-import { CodePicker } from '../../components/CodePicker';
+import { MasterSelect } from '../../components/SearchSelect';
 import { Icons } from '../../components/SideNav';
 import { ErrorAlert } from '../../components/ui';
 
@@ -209,23 +208,15 @@ function ReportView({ report }: { report: ReportInfo }) {
 }
 
 function ParameterField({ p, value, onChange }: { p: ReportParameter; value: string; onChange: (v: string) => void }) {
-  const categories = useQuery({ queryKey: ['asset-categories'], queryFn: () => api.get<CategoryItem[]>('/asset/categories'), enabled: p.kind === 'Category' });
   switch (p.kind) {
     case 'Date':
       return <label className="field"><span>{p.label}</span><input className="input" type="date" value={value} onChange={(e) => onChange(e.target.value)} /></label>;
     case 'Location':
-      return <div className="picker-field"><CodePicker master="locations" label={p.label} value={value} onChange={onChange} /></div>;
+      return <div className="picker-field"><MasterSelect master="locations" label={p.label} emptyLabel="All locations" value={value} onChange={onChange} /></div>;
     case 'Department':
-      return <div className="picker-field"><CodePicker master="departments" label={p.label} value={value} onChange={onChange} /></div>;
+      return <div className="picker-field"><MasterSelect master="departments" label={p.label} emptyLabel="All departments" value={value} onChange={onChange} /></div>;
     case 'Category':
-      return (
-        <label className="field"><span>{p.label}</span>
-          <select className="select" value={value} onChange={(e) => onChange(e.target.value)}>
-            <option value="">All categories</option>
-            {(categories.data ?? []).map((c) => <option key={c.code} value={c.code}>{'  '.repeat(c.depth)}{c.name}</option>)}
-          </select>
-        </label>
-      );
+      return <div className="picker-field"><MasterSelect master="categories" label={p.label} emptyLabel="All categories" value={value} onChange={onChange} /></div>;
     case 'Choice':
       return (
         <label className="field"><span>{p.label}</span>

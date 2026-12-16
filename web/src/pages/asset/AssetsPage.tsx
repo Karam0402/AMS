@@ -2,11 +2,11 @@ import { useEffect, useState } from 'react';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { useNavigate, useSearchParams } from 'react-router';
 import { api } from '../../api/client';
-import { STATUSES, StatusChip, dateOnly, money, type AssetListItem, type AssetTypeItem, type CategoryItem } from '../../api/asset';
+import { STATUSES, StatusChip, dateOnly, money, type AssetListItem, type AssetTypeItem } from '../../api/asset';
 import { qs } from '../../api/platform';
 import type { PagedList } from '../../api/types';
 import { useAuth } from '../../auth/AuthContext';
-import { CodePicker } from '../../components/CodePicker';
+import { MasterSelect } from '../../components/SearchSelect';
 import { ErrorAlert, Pager, SearchBox, useDebounced } from '../../components/ui';
 import { AssetForm } from './AssetForm';
 
@@ -38,7 +38,6 @@ export function AssetsPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [term]);
 
-  const categories = useQuery({ queryKey: ['asset-categories'], queryFn: () => api.get<CategoryItem[]>('/asset/categories') });
   const types = useQuery({ queryKey: ['asset-types'], queryFn: () => api.get<AssetTypeItem[]>('/asset/types') });
   const filters = {
     search: get('search'),
@@ -86,13 +85,7 @@ export function AssetsPage() {
 
       {showFilters && (
         <div className="panel filter-panel">
-          <label className="field">
-            <span className="label">Category (includes sub-categories)</span>
-            <select className="select" value={get('category')} onChange={(e) => set({ category: e.target.value })}>
-              <option value="">All categories</option>
-              {categories.data?.map((c) => <option key={c.code} value={c.code}>{'  '.repeat(c.depth - 1)}{c.name}</option>)}
-            </select>
-          </label>
+          <MasterSelect master="categories" label="Category (includes sub-categories)" emptyLabel="All categories" value={get('category')} onChange={(v) => set({ category: v })} />
           <label className="field">
             <span className="label">Asset type</span>
             <select className="select" value={get('type')} onChange={(e) => set({ type: e.target.value })}>
@@ -100,8 +93,8 @@ export function AssetsPage() {
               {types.data?.map((t) => <option key={t.code} value={t.code}>{t.name}</option>)}
             </select>
           </label>
-          <CodePicker master="locations" label="Location (includes everything inside)" value={get('location')} onChange={(v) => set({ location: v })} />
-          <CodePicker master="departments" label="Department (includes sub-departments)" value={get('department')} onChange={(v) => set({ department: v })} />
+          <MasterSelect master="locations" label="Location (includes everything inside)" emptyLabel="All locations" value={get('location')} onChange={(v) => set({ location: v })} />
+          <MasterSelect master="departments" label="Department (includes sub-departments)" emptyLabel="All departments" value={get('department')} onChange={(v) => set({ department: v })} />
           <label className="field">
             <span className="label">Warranty ends within</span>
             <select className="select" value={get('warranty')} onChange={(e) => set({ warranty: e.target.value })}>

@@ -3,7 +3,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, useParams } from 'react-router';
 import { api } from '../../api/client';
 import { CONDITIONS, IssueTags, ProgressBar, auditLabel, parseList, type AuditItem, type CampaignDetails, type ScanOutcome } from '../../api/audit';
-import { CodePicker } from '../../components/CodePicker';
+import { MasterSelect } from '../../components/SearchSelect';
 import { ErrorAlert } from '../../components/ui';
 
 /** Minimal typing for the browser's barcode reader (Chrome on Android and desktop; not every browser has it). */
@@ -100,7 +100,7 @@ export function ScanPage() {
         <div className="note">Scanning is possible only while the campaign is in progress and you are one of its auditors.</div>
       ) : (
         <>
-          <CodePicker master="locations" label="I am counting at" value={location} onChange={setLocation} />
+          <MasterSelect master="locations" label="I am counting at" value={location} onChange={setLocation} />
 
           <form className="scan-box" onSubmit={(e) => { e.preventDefault(); submit(value); }}>
             <label className="field">

@@ -8,7 +8,7 @@ import {
 } from '../../api/audit';
 import { localTime, qs } from '../../api/platform';
 import type { PagedList } from '../../api/types';
-import { CodePicker } from '../../components/CodePicker';
+import { MasterSelect } from '../../components/SearchSelect';
 import { DocumentsPanel } from '../../components/Documents';
 import { HistoryPanel } from '../../components/History';
 import { Tabs } from '../../components/Tabs';
@@ -282,7 +282,7 @@ function ItemDialog({ c, item, onClose, onSaved }: { c: CampaignDetails; item: A
               <div className="segmented" role="radiogroup" aria-label="Condition">
                 {CONDITIONS.map((x) => <button key={x} type="button" role="radio" aria-checked={f.condition === x} className={f.condition === x ? 'on' : undefined} onClick={() => setF({ ...f, condition: x })}>{x}</button>)}
               </div>
-              <CodePicker master="locations" label="Found at" value={f.locationCode} onChange={(v) => setF({ ...f, locationCode: v })} />
+              <MasterSelect master="locations" label="Found at" value={f.locationCode} onChange={(v) => setF({ ...f, locationCode: v })} />
               <UserPicker label="Found with (optional)" value={f.foundUserName} onChange={(v) => setF({ ...f, foundUserName: v })} />
               {questions.map((q, i) => (
                 <label key={q} className="check"><input type="checkbox" checked={f.checks[i] ?? false} onChange={(e) => setF({ ...f, checks: f.checks.map((x, j) => (j === i ? e.target.checked : x)) })} /> {q}</label>

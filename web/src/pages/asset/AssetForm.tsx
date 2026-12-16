@@ -3,7 +3,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ApiError, api } from '../../api/client';
 import { CLASSIFICATIONS, CONDITIONS, dateOnly, type AssetDetails, type AssetTypeItem, type VendorItem } from '../../api/asset';
 import type { FormVersionDefinition, PagedList, RecordData } from '../../api/types';
-import { CodePicker } from '../../components/CodePicker';
+import { MasterSelect } from '../../components/SearchSelect';
 import { Dialog, ErrorAlert } from '../../components/ui';
 import { initialData, missingRequired, toPayload } from '../../forms/definition';
 import { RecordForm } from '../../forms/RecordForm';
@@ -202,8 +202,8 @@ export function AssetForm({ asset, onClose, onSaved }: { asset?: AssetDetails; o
         <>
           <h3 className="panel-title">Where it is</h3>
           <div className="row3">
-            <CodePicker master="locations" label="Location" value={f.locationCode} onChange={(v) => set({ locationCode: v })} />
-            <CodePicker master="departments" label="Department" value={f.departmentCode} onChange={(v) => set({ departmentCode: v })} />
+            <MasterSelect master="locations" label="Location" value={f.locationCode} onChange={(v) => set({ locationCode: v })} />
+            <MasterSelect master="departments" label="Department" value={f.departmentCode} onChange={(v) => set({ departmentCode: v })} />
           </div>
           <p className="help">New assets start in store. Use Allocate on the asset page to give it to someone.</p>
         </>

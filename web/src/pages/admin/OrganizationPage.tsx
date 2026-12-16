@@ -1,10 +1,11 @@
+import { useSearchParams } from 'react-router';
 import { useState, type ChangeEvent } from 'react';
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api } from '../../api/client';
 import type { FormSummary, FormVersionDefinition, PagedList, RecordData } from '../../api/types';
 import { qs, type ImportResult, type MasterFormLink, type OrganizationItem, type TreeMasterRoute, type TreeNode, type TreeNodeDetails } from '../../api/platform';
 import { useAuth } from '../../auth/AuthContext';
-import { CodePicker } from '../../components/CodePicker';
+import { MasterSelect } from '../../components/SearchSelect';
 import { HistoryPanel } from '../../components/History';
 import { Tabs } from '../../components/Tabs';
 import { Dialog, ErrorAlert, SearchBox, useDebounced } from '../../components/ui';
@@ -18,7 +19,8 @@ const CODE = /^[A-Z0-9][A-Z0-9._/-]{0,49}$/;
 const LOCATION_TYPES = ['Country', 'State', 'District', 'SubDistrict', 'City', 'Town', 'Village', 'Site', 'Building', 'Floor', 'Room', 'Area'];
 
 export function OrganizationPage() {
-  const [tab, setTab] = useState<OrgTab>('locations');
+  const [params] = useSearchParams();
+  const [tab, setTab] = useState<OrgTab>(() => (['locations', 'departments', 'organizations', 'forms'] as const).find((t) => t === params.get('tab')) ?? 'locations');
   return (
     <>
       <div className="page-head">
@@ -191,6 +193,7 @@ function NodeDrawer({ master, code, parent, canManage, onClose }: { master: Tree
       await queryClient.invalidateQueries({ queryKey: ['tree', master] });
       await queryClient.invalidateQueries({ queryKey: ['tree-node', master] });
       await queryClient.invalidateQueries({ queryKey: ['tree-search', master] });
+      await queryClient.invalidateQueries({ queryKey: ['lookup'] });
       onClose();
     },
   });
@@ -225,7 +228,7 @@ function NodeDrawer({ master, code, parent, canManage, onClose }: { master: Tree
               {codeInvalid && <span className="error-text">Letters, digits and . _ / - (up to 50).</span>}
             </label>
             <label className="field"><span className="label">Name<span className="req">*</span></span><input className="input" value={f.name} disabled={!canManage} onChange={(e) => setF({ ...f, name: e.target.value })} maxLength={200} /></label>
-            <CodePicker master={master} label={`Parent ${noun}`} value={f.parentCode} disabled={!canManage} onChange={(v) => setF({ ...f, parentCode: v })} />
+            <MasterSelect master={master} label={`Parent ${noun}`} emptyLabel="None (top level)" exclude={code ? new Set([code]) : undefined} value={f.parentCode} disabled={!canManage} onChange={(v) => setF({ ...f, parentCode: v })} />
             <label className="field"><span className="label">Company code</span><input className="input mono" value={f.organizationCode} disabled={!canManage} onChange={(e) => setF({ ...f, organizationCode: e.target.value.toUpperCase() })} /></label>
             {master === 'locations' && (
               <label className="field">
@@ -266,6 +269,7 @@ function ImportDialog({ master, onClose }: { master: TreeMasterRoute; onClose: (
       else {
         setDone(r);
         await queryClient.invalidateQueries({ queryKey: ['tree', master] });
+        await queryClient.invalidateQueries({ queryKey: ['lookup'] });
       }
     },
   });

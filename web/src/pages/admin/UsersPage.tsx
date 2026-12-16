@@ -5,7 +5,7 @@ import type { PagedList } from '../../api/types';
 import { localTime, qs, type RoleListItem, type UserDetails, type UserListItem } from '../../api/platform';
 import { useAuth } from '../../auth/AuthContext';
 import { SessionsList } from '../../components/AccountDialogs';
-import { CodePicker } from '../../components/CodePicker';
+import { MasterSelect } from '../../components/SearchSelect';
 import { HistoryPanel } from '../../components/History';
 import { Tabs } from '../../components/Tabs';
 import { Dialog, ErrorAlert, Pager, SearchBox, useDebounced } from '../../components/ui';
@@ -132,8 +132,8 @@ function NewUserDialog({ roles, onClose, onCreated }: { roles: RoleListItem[]; o
           <label className="field"><span className="label">Full name<span className="req">*</span></span><input className="input" value={f.displayName} onChange={(e) => set({ displayName: e.target.value })} required maxLength={200} /></label>
           <label className="field"><span className="label">Email</span><input className="input" type="email" value={f.email} onChange={(e) => set({ email: e.target.value })} maxLength={256} /></label>
           <label className="field"><span className="label">Phone</span><input className="input" value={f.phone} onChange={(e) => set({ phone: e.target.value })} maxLength={50} /></label>
-          <CodePicker master="departments" label="Department" value={f.departmentCode} onChange={(v) => set({ departmentCode: v })} />
-          <CodePicker master="locations" label="Location" value={f.locationCode} onChange={(v) => set({ locationCode: v })} />
+          <MasterSelect master="departments" label="Department" value={f.departmentCode} onChange={(v) => set({ departmentCode: v })} />
+          <MasterSelect master="locations" label="Location" value={f.locationCode} onChange={(v) => set({ locationCode: v })} />
         </div>
         <label className="field">
           <span className="label">Temporary password<span className="req">*</span></span>
@@ -200,8 +200,8 @@ function UserDrawer({ id, roles, canManage, onClose }: { id: string; roles: Role
             <label className="field"><span className="label">Email</span><input className="input" type="email" value={form.email} disabled={!canManage} onChange={(e) => setForm({ ...form, email: e.target.value })} /></label>
             <label className="field"><span className="label">Phone</span><input className="input" value={form.phone} disabled={!canManage} onChange={(e) => setForm({ ...form, phone: e.target.value })} /></label>
             <div />
-            <CodePicker master="departments" label="Department" value={form.departmentCode} disabled={!canManage} onChange={(v) => setForm({ ...form, departmentCode: v })} />
-            <CodePicker master="locations" label="Location" value={form.locationCode} disabled={!canManage} onChange={(v) => setForm({ ...form, locationCode: v })} />
+            <MasterSelect master="departments" label="Department" value={form.departmentCode} disabled={!canManage} onChange={(v) => setForm({ ...form, departmentCode: v })} />
+            <MasterSelect master="locations" label="Location" value={form.locationCode} disabled={!canManage} onChange={(v) => setForm({ ...form, locationCode: v })} />
           </div>
           <label className="check"><input type="checkbox" checked={form.isActive} disabled={!canManage} onChange={(e) => setForm({ ...form, isActive: e.target.checked })} /> Active (inactive users cannot sign in)</label>
           {canManage && <div className="actions"><button type="button" className="btn primary" disabled={save.isPending} onClick={() => save.mutate()}>Save changes</button></div>}

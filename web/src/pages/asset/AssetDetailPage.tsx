@@ -6,7 +6,7 @@ import { CONDITIONS, DISPOSAL_METHODS, StatusChip, dateOnly, money, statusLabel,
 import { localTime } from '../../api/platform';
 import type { FormVersionDefinition } from '../../api/types';
 import { useAuth } from '../../auth/AuthContext';
-import { CodePicker } from '../../components/CodePicker';
+import { MasterSelect } from '../../components/SearchSelect';
 import { DocumentsPanel } from '../../components/Documents';
 import { HistoryPanel } from '../../components/History';
 import { Tabs } from '../../components/Tabs';
@@ -247,8 +247,8 @@ function MoveDialog({ asset, action, onClose, onDone }: { asset: AssetDetails; a
       {(action === 'Allocate' || action === 'Transfer') && <UserPicker label="Person" value={userName} onChange={setUserName}  />}
       {(action === 'Allocate' || action === 'Transfer' || action === 'Return') && (
         <div className="row2">
-          <CodePicker master="locations" label={action === 'Return' ? 'Store location' : 'Location'} value={locationCode} onChange={setLocationCode} />
-          {action !== 'Return' && <CodePicker master="departments" label="Department" value={departmentCode} onChange={setDepartmentCode} />}
+          <MasterSelect master="locations" label={action === 'Return' ? 'Store location' : 'Location'} value={locationCode} onChange={setLocationCode} />
+          {action !== 'Return' && <MasterSelect master="departments" label="Department" value={departmentCode} onChange={setDepartmentCode} />}
         </div>
       )}
       {action === 'StatusChange' && (
