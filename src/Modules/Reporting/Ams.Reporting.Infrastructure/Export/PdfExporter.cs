@@ -30,15 +30,27 @@ internal sealed class PdfExporter : IReportExporter
         _ => 2.6f,
     };
 
+    /// <summary>Wide enough for the longest word of the header, so headers never break mid-word.</summary>
+    /// <summary>Codes such as AST-2026-00001 or WO-2026-00003 get room for the whole code on one line.</summary>
+    private static float Weight(ReportColumn c) =>
+        Math.Max(
+            IsCode(c.Key) ? 3.2f : Weight(c.Kind),
+            c.Header.Split(' ').Max(w => w.Length) * 0.22f + 0.4f);
+
+    private static bool IsCode(string key) =>
+        key.EndsWith("Tag", StringComparison.Ordinal) || key.EndsWith("No", StringComparison.Ordinal) || key.EndsWith("Code", StringComparison.Ordinal) || key == "SerialNumber";
+
     public byte[] Render(ReportDocument d)
     {
         var totals = Cells.Totals(d);
         var accent = Color.FromHex("#0F766E");
         return Document.Create(doc => doc.Page(page =>
         {
-            page.Size(d.Landscape ? PageSizes.A4.Landscape() : PageSizes.A4);
+            // Very wide reports go on A3 so the text stays readable; A3 prints scaled to A4 if needed.
+            var wide = d.Columns.Count > 14;
+            page.Size(wide ? PageSizes.A3.Landscape() : d.Landscape ? PageSizes.A4.Landscape() : PageSizes.A4);
             page.Margin(24);
-            page.DefaultTextStyle(t => t.FontSize(d.Columns.Count > 14 ? 6.5f : d.Columns.Count > 9 ? 7.5f : 8.5f));
+            page.DefaultTextStyle(t => t.FontSize(wide ? 7.5f : d.Columns.Count > 9 ? 7.5f : 8.5f));
 
             page.Header().PaddingBottom(8).Column(col =>
             {
@@ -57,7 +69,7 @@ internal sealed class PdfExporter : IReportExporter
                 {
                     foreach (var c in d.Columns)
                     {
-                        cols.RelativeColumn(Weight(c.Kind));
+                        cols.RelativeColumn(Weight(c));
                     }
                 });
 

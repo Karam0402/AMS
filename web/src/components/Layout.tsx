@@ -70,6 +70,7 @@ export function Layout() {
       </header>
       <div className="body">
         <nav className="sidenav" aria-label="Main">
+          {can('Reporting.Reports.View') && <NavLink to="/dashboard" className={link}>Dashboard</NavLink>}
           {can('Asset.Assets.Read') && <p className="group">Assets</p>}
           {can('Asset.Assets.Read') && <NavLink to="/assets" end className={link}>Asset register</NavLink>}
           {can('Asset.Assets.Read') && <NavLink to="/assets/setup" className={link}>Asset setup</NavLink>}
@@ -81,6 +82,8 @@ export function Layout() {
           {can('Ticket.Settings.Manage') && <NavLink to="/tickets/settings" className={link}>Desk settings</NavLink>}
           {audit && <p className="group">Asset audit</p>}
           {audit && <NavLink to="/audits" className={link}>Audit campaigns</NavLink>}
+          {can('Reporting.Reports.View') && <p className="group">Insights</p>}
+          {can('Reporting.Reports.View') && <NavLink to="/reports" className={link}>Reports</NavLink>}
           <p className="group">Workspace</p>
           <NavLink to="/records" className={link}>Application setting</NavLink>
           {(can('Configuration.Forms.View')) && <p className="group">Configuration</p>}

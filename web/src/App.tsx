@@ -1,3 +1,5 @@
+import { DashboardPage } from './pages/DashboardPage';
+import { ReportsPage } from './pages/reports/ReportsPage';
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router';
 import { useAuth } from './auth/AuthContext';
 import { Layout } from './components/Layout';
@@ -39,6 +41,7 @@ function Guard({ permission, children }: { permission: string | string[]; childr
 
 function Home() {
   const { can } = useAuth();
+  if (can('Reporting.Reports.View')) return <Navigate to="/dashboard" replace />;
   if (can('Asset.Assets.Read')) return <Navigate to="/assets" replace />;
   if (can('Audit.Campaigns.Conduct')) return <Navigate to="/audits" replace />;
   if (can('Ticket.Tickets.Raise')) return <Navigate to="/tickets" replace />;
@@ -74,6 +77,8 @@ export function App() {
           <Route path="tickets" element={<Guard permission={TICKET_ANY}><TicketsPage /></Guard>} />
           <Route path="tickets/settings" element={<Guard permission={['Ticket.Settings.Manage', 'Ticket.Tickets.Read']}><TicketSettingsPage /></Guard>} />
           <Route path="tickets/:no" element={<Guard permission={TICKET_ANY}><TicketPage /></Guard>} />
+          <Route path="dashboard" element={<Guard permission="Reporting.Reports.View"><DashboardPage /></Guard>} />
+          <Route path="reports" element={<Guard permission="Reporting.Reports.View"><ReportsPage /></Guard>} />
           <Route path="audits" element={<Guard permission={AUDIT_ANY}><AuditsPage /></Guard>} />
           <Route path="audits/:code" element={<Guard permission={AUDIT_ANY}><CampaignPage /></Guard>} />
           <Route path="admin/users" element={<Guard permission="Platform.Users.Read"><UsersPage /></Guard>} />
