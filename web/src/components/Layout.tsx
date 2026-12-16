@@ -3,6 +3,7 @@ import { NavLink, Outlet, useLocation } from 'react-router';
 import { useIsFetching, useIsMutating } from '@tanstack/react-query';
 import { useAuth } from '../auth/AuthContext';
 import { ChangePasswordDialog, MySessionsDialog } from './AccountDialogs';
+import { SideNav } from './SideNav';
 
 /**
   A thin bar under the top bar that runs while anything is loading or saving. It waits 150 ms before showing, so quick
@@ -60,18 +61,11 @@ function UserMenu() {
 }
 
 export function Layout() {
-  const { user, can } = useAuth();
-  const link = ({ isActive }: { isActive: boolean }) => (isActive ? 'active' : undefined);
-  const admin = [
-    can('Platform.Users.Read') && <NavLink key="u" to="/admin/users" className={link}>Users</NavLink>,
-    can('Platform.Roles.Read') && <NavLink key="r" to="/admin/roles" className={link}>Roles</NavLink>,
-    can('Platform.Organization.Read') && <NavLink key="o" to="/admin/organisation" className={link}>Organisation</NavLink>,
-    can('Platform.Tenant.Manage') && <NavLink key="s" to="/admin/settings" className={link}>Organisation settings</NavLink>,
-    (can('Platform.Logs.Read') || can('Platform.Audit.Read')) && <NavLink key="l" to="/admin/logs" className={link}>Logs and audit</NavLink>,
-  ].filter(Boolean);
-  const wo = can('Maintenance.WorkOrders.Read') || can('Maintenance.WorkOrders.Manage') || can('Maintenance.WorkOrders.Execute');
-  const audit = can('Audit.Campaigns.Read') || can('Audit.Campaigns.Manage') || can('Audit.Campaigns.Conduct') || can('Audit.Campaigns.Approve');
-  const tickets = can('Ticket.Tickets.Read') || can('Ticket.Tickets.Work') || can('Ticket.Tickets.Raise');
+  const { user } = useAuth();
+  // On wide screens the menu folds to a strip of icons; the choice is remembered on this device.
+  const [collapsed, setCollapsed] = useState(() => localStorage.getItem('ams.nav.collapsed') === '1');
+  useEffect(() => { localStorage.setItem('ams.nav.collapsed', collapsed ? '1' : '0'); }, [collapsed]);
+  const narrow = () => window.matchMedia('(max-width: 860px)').matches;
 
   // Below 860px the menu becomes a drawer opened from the top bar; it closes on every page change.
   const [menuOpen, setMenuOpen] = useState(false);
@@ -85,9 +79,12 @@ export function Layout() {
   }, [menuOpen]);
 
   return (
-    <div className={menuOpen ? 'shell menu-open' : 'shell'}>
+    <div className={`shell${menuOpen ? ' menu-open' : ''}${collapsed ? ' nav-collapsed' : ''}`}>
       <header className="topbar">
-        <button type="button" className="menu-toggle" aria-label={menuOpen ? 'Close menu' : 'Open menu'} aria-expanded={menuOpen} aria-controls="sidenav" onClick={() => setMenuOpen(!menuOpen)}>
+        <button type="button" className="menu-toggle" aria-controls="sidenav"
+          aria-label={narrow() ? (menuOpen ? 'Close menu' : 'Open menu') : (collapsed ? 'Expand menu' : 'Collapse menu')}
+          aria-expanded={narrow() ? menuOpen : !collapsed} title={collapsed ? 'Expand menu' : 'Collapse menu'}
+          onClick={() => (narrow() ? setMenuOpen(!menuOpen) : setCollapsed(!collapsed))}>
           <span aria-hidden="true" />
         </button>
         <NavLink to="/" className="brand" aria-label="AMS home">
@@ -99,29 +96,11 @@ export function Layout() {
       </header>
       <div className="body">
         <nav className="sidenav" id="sidenav" aria-label="Main">
-          {can('Reporting.Reports.View') && <NavLink to="/dashboard" className={link}>Dashboard</NavLink>}
-          {can('Asset.Assets.Read') && <p className="group">Assets</p>}
-          {can('Asset.Assets.Read') && <NavLink to="/assets" end className={link}>Asset register</NavLink>}
-          {can('Asset.Assets.Read') && <NavLink to="/assets/setup" className={link}>Asset setup</NavLink>}
-          {wo && <p className="group">Maintenance</p>}
-          {wo && <NavLink to="/maintenance/work-orders" className={link}>Work orders</NavLink>}
-          {wo && <NavLink to="/maintenance/plans" className={link}>Maintenance plans</NavLink>}
-          {tickets && <p className="group">Service desk</p>}
-          {tickets && <NavLink to="/tickets" end className={link}>Tickets</NavLink>}
-          {can('Ticket.Settings.Manage') && <NavLink to="/tickets/settings" className={link}>Desk settings</NavLink>}
-          {audit && <p className="group">Asset audit</p>}
-          {audit && <NavLink to="/audits" className={link}>Audit campaigns</NavLink>}
-          {can('Reporting.Reports.View') && <p className="group">Insights</p>}
-          {can('Reporting.Reports.View') && <NavLink to="/reports" className={link}>Reports</NavLink>}
-          <p className="group">Workspace</p>
-          <NavLink to="/records" className={link}>Application setting</NavLink>
-          {(can('Configuration.Forms.View')) && <p className="group">Configuration</p>}
-          {can('Configuration.Forms.View') && <NavLink to="/forms" className={link}>Forms</NavLink>}
-          {can('Configuration.Forms.View') && <NavLink to="/lists" className={link}>Dropdown lists</NavLink>}
-          {admin.length > 0 && <p className="group">Administration</p>}
-          {admin}
-          {can('System.Tenants.Manage') && <p className="group">Platform</p>}
-          {can('System.Tenants.Manage') && <NavLink to="/system/tenants" className={link}>Organisations</NavLink>}
+          <SideNav collapsed={collapsed && !menuOpen} onExpand={() => setCollapsed(false)} />
+          <button type="button" className="nav-collapse" onClick={() => setCollapsed(!collapsed)} aria-label={collapsed ? 'Expand menu' : 'Collapse menu'} title={collapsed ? 'Expand menu' : 'Collapse menu'}>
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m15 6-6 6 6 6" /></svg>
+            <span>Collapse menu</span>
+          </button>
         </nav>
         {menuOpen && <div className="scrim" aria-hidden="true" onClick={() => setMenuOpen(false)} />}
         <main className="main" id="main">
