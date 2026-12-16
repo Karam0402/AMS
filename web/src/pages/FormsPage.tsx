@@ -38,7 +38,7 @@ export function FormsPage() {
       </div>
 
       <div className="actions">
-        <SearchBox value={search} onChange={(v) => { setSearch(v); setPage(1); }} placeholder="Search by name or code" label="Search forms" />
+        <SearchBox busy={forms.isFetching} value={search} onChange={(v) => { setSearch(v); setPage(1); }} placeholder="Search by name or code" label="Search forms" />
       </div>
 
       <ErrorAlert error={forms.error} />
@@ -75,7 +75,7 @@ export function FormsPage() {
         {forms.data && forms.data.items.length === 0 && (
           <div className="empty">{term ? 'No forms match your search.' : 'No forms yet. Choose New form to design the first one.'}</div>
         )}
-        {forms.data && forms.data.total > 0 && <Pager page={page} pageSize={PAGE_SIZE} total={forms.data.total} onPage={setPage} />}
+        {forms.data && forms.data.total > 0 && <Pager busy={forms.isFetching} page={page} pageSize={PAGE_SIZE} total={forms.data.total} onPage={setPage} />}
       </div>
 
       {creating && <NewFormDialog onClose={() => setCreating(false)} />}

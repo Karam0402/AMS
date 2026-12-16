@@ -98,7 +98,7 @@ export function TicketsPage() {
 
       {views.length > 1 && <Tabs tabs={views} value={view} onChange={go} label="Ticket views" />}
       <div className="toolbar">
-        <SearchBox value={search} onChange={(v) => { setSearch(v); setPage(1); }} placeholder="Search number, title or asset tag" label="Search tickets" />
+        <SearchBox busy={list.isFetching} value={search} onChange={(v) => { setSearch(v); setPage(1); }} placeholder="Search number, title or asset tag" label="Search tickets" />
         {view === 'all' && (
           <select className="select" aria-label="Status" value={status} onChange={(e) => { setStatus(e.target.value); setPage(1); }} style={{ width: 150 }}>
             <option value="">All statuses</option>
@@ -136,7 +136,7 @@ export function TicketsPage() {
         </table>
         {list.data?.items.length === 0 && <div className="empty">{view === 'mine' ? 'Nothing assigned to you.' : view === 'breached' ? 'No open ticket has missed its SLA.' : 'No tickets here.'}</div>}
       </div>
-      {list.data && <Pager page={page} pageSize={PAGE_SIZE} total={list.data.total} onPage={setPage} />}
+      {list.data && <Pager busy={list.isFetching} page={page} pageSize={PAGE_SIZE} total={list.data.total} onPage={setPage} />}
       {raising && <RaiseTicketDialog onClose={() => setRaising(false)} onCreated={(r) => open(r.ticketNo)} />}
     </>
   );

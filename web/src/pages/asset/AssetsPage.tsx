@@ -69,7 +69,7 @@ export function AssetsPage() {
       </div>
 
       <div className="toolbar">
-        <SearchBox value={search} onChange={setSearch} placeholder="Search tag, name, serial number or model" label="Search assets" />
+        <SearchBox busy={assets.isFetching} value={search} onChange={setSearch} placeholder="Search tag, name, serial number or model" label="Search assets" />
         <select className="select" aria-label="Status" value={get('status')} onChange={(e) => set({ status: e.target.value })} style={{ width: 150 }}>
           <option value="">All statuses</option>
           {STATUSES.map((s) => <option key={s.code} value={s.code}>{s.label}</option>)}
@@ -140,7 +140,7 @@ export function AssetsPage() {
         )}
         {assets.isLoading && <div className="empty">Loading assets…</div>}
       </div>
-      {assets.data && <Pager page={page} pageSize={PAGE_SIZE} total={assets.data.total} onPage={(p) => set({ page: String(p) })} />}
+      {assets.data && <Pager busy={assets.isFetching} page={page} pageSize={PAGE_SIZE} total={assets.data.total} onPage={(p) => set({ page: String(p) })} />}
 
       {registering && <AssetForm onClose={() => setRegistering(false)} onSaved={(a) => navigate(`/assets/${encodeURIComponent(a.assetTag)}`)} />}
     </>

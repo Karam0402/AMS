@@ -71,25 +71,44 @@ export function Dialog({ title, onClose, children, footer, variant = 'dialog' }:
   );
 }
 
-export function SearchBox({ value, onChange, placeholder, label }: { value: string; onChange: (v: string) => void; placeholder: string; label: string }) {
+/** A small spinning ring. Decorative: pair it with text or an aria-live status. */
+export function Spinner({ size = 16 }: { size?: number }) {
+  return <span className="spinner" style={{ width: size, height: size }} aria-hidden="true" />;
+}
+
+/**
+  Search input. While the person is typing (before the debounced search fires) or while results load, the magnifier
+  turns into a spinner, so it is clear the list is about to change.
+*/
+export function SearchBox({ value, onChange, placeholder, label, busy = false }: { value: string; onChange: (v: string) => void; placeholder: string; label: string; busy?: boolean }) {
+  const [typing, setTyping] = useState(false);
+  useEffect(() => {
+    if (!typing) return;
+    const t = setTimeout(() => setTyping(false), 400);
+    return () => clearTimeout(t);
+  }, [typing, value]);
+  const loading = busy || typing;
   return (
-    <label className="search">
-      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" /></svg>
-      <input type="search" value={value} placeholder={placeholder} aria-label={label} onChange={(e) => onChange(e.target.value)} />
+    <label className={loading ? 'search busy' : 'search'}>
+      {loading
+        ? <Spinner />
+        : <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" /></svg>}
+      <input type="search" value={value} placeholder={placeholder} aria-label={label} aria-busy={loading} onChange={(e) => { setTyping(true); onChange(e.target.value); }} />
+      <span className="sr-only" aria-live="polite">{busy ? 'Searching' : ''}</span>
     </label>
   );
 }
 
-export function Pager({ page, pageSize, total, onPage }: { page: number; pageSize: number; total: number; onPage: (p: number) => void }) {
+export function Pager({ page, pageSize, total, onPage, busy = false }: { page: number; pageSize: number; total: number; onPage: (p: number) => void; busy?: boolean }) {
   const pages = Math.max(1, Math.ceil(total / pageSize));
   const from = total === 0 ? 0 : (page - 1) * pageSize + 1;
   const to = Math.min(total, page * pageSize);
   return (
-    <div className="pager">
+    <div className={busy ? 'pager busy' : 'pager'}>
       <span>{total === 0 ? 'No items' : `Showing ${from} to ${to} of ${total}`}</span>
       <div className="actions">
         <button type="button" className="btn small" disabled={page <= 1} onClick={() => onPage(page - 1)}>Previous</button>
-        <span style={{ alignSelf: 'center' }}>Page {page} of {pages}</span>
+        <span className="pager-page" aria-live="polite">{busy && <Spinner size={14} />}{busy ? `Loading page ${page}…` : `Page ${page} of ${pages}`}</span>
         <button type="button" className="btn small" disabled={page >= pages} onClick={() => onPage(page + 1)}>Next</button>
       </div>
     </div>

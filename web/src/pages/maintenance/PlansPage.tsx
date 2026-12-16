@@ -38,7 +38,7 @@ export function PlansPage() {
         {can('Maintenance.Plans.Manage') && <div className="actions"><button type="button" className="btn primary" onClick={() => setOpen('new')}>New plan</button></div>}
       </div>
       <div className="toolbar">
-        <SearchBox value={search} onChange={(v) => { setSearch(v); setPage(1); }} placeholder="Search plan code, name or asset tag" label="Search plans" />
+        <SearchBox busy={list.isFetching} value={search} onChange={(v) => { setSearch(v); setPage(1); }} placeholder="Search plan code, name or asset tag" label="Search plans" />
         <label className="check"><input type="checkbox" checked={inactive} onChange={(e) => setInactive(e.target.checked)} /> Show inactive</label>
       </div>
       <ErrorAlert error={list.error} />
@@ -61,7 +61,7 @@ export function PlansPage() {
         </table>
         {list.data?.items.length === 0 && <div className="empty">{term ? 'No plans match.' : 'No maintenance plans yet.'}</div>}
       </div>
-      {list.data && <Pager page={page} pageSize={25} total={list.data.total} onPage={setPage} />}
+      {list.data && <Pager busy={list.isFetching} page={page} pageSize={25} total={list.data.total} onPage={setPage} />}
       {open && <PlanDialog code={open === 'new' ? null : open} onClose={() => setOpen(null)} />}
     </>
   );

@@ -97,7 +97,7 @@ function FormRecords({ code }: { code: string }) {
       </div>
 
       <div className="actions">
-        <SearchBox value={search} onChange={(v) => { setSearch(v); setPage(1); }} label="Search records"
+        <SearchBox busy={records.isFetching} value={search} onChange={(v) => { setSearch(v); setPage(1); }} label="Search records"
           placeholder={searchable ? 'Search by record number or searchable fields' : 'Search by record number'} />
       </div>
 
@@ -128,7 +128,7 @@ function FormRecords({ code }: { code: string }) {
         {records.data && records.data.items.length === 0 && (
           <div className="empty">{term ? 'No records match your search.' : 'No records yet. Choose New record to add the first one.'}</div>
         )}
-        {records.data && records.data.total > 0 && <Pager page={page} pageSize={PAGE_SIZE} total={records.data.total} onPage={setPage} />}
+        {records.data && records.data.total > 0 && <Pager busy={records.isFetching} page={page} pageSize={PAGE_SIZE} total={records.data.total} onPage={setPage} />}
       </div>
 
       {open && definition.data && (
