@@ -55,6 +55,7 @@ export function Layout() {
     (can('Platform.Logs.Read') || can('Platform.Audit.Read')) && <NavLink key="l" to="/admin/logs" className={link}>Logs and audit</NavLink>,
   ].filter(Boolean);
   const wo = can('Maintenance.WorkOrders.Read') || can('Maintenance.WorkOrders.Manage') || can('Maintenance.WorkOrders.Execute');
+  const audit = can('Audit.Campaigns.Read') || can('Audit.Campaigns.Manage') || can('Audit.Campaigns.Conduct') || can('Audit.Campaigns.Approve');
   const tickets = can('Ticket.Tickets.Read') || can('Ticket.Tickets.Work') || can('Ticket.Tickets.Raise');
 
   return (
@@ -78,6 +79,8 @@ export function Layout() {
           {tickets && <p className="group">Service desk</p>}
           {tickets && <NavLink to="/tickets" end className={link}>Tickets</NavLink>}
           {can('Ticket.Settings.Manage') && <NavLink to="/tickets/settings" className={link}>Desk settings</NavLink>}
+          {audit && <p className="group">Asset audit</p>}
+          {audit && <NavLink to="/audits" className={link}>Audit campaigns</NavLink>}
           <p className="group">Workspace</p>
           <NavLink to="/records" className={link}>Application setting</NavLink>
           {(can('Configuration.Forms.View')) && <p className="group">Configuration</p>}

@@ -22,9 +22,13 @@ import { PlansPage } from './pages/maintenance/PlansPage';
 import { TicketsPage } from './pages/tickets/TicketsPage';
 import { TicketPage } from './pages/tickets/TicketPage';
 import { TicketSettingsPage } from './pages/tickets/TicketSettingsPage';
+import { AuditsPage } from './pages/audit/AuditsPage';
+import { CampaignPage } from './pages/audit/CampaignPage';
+import { ScanPage } from './pages/audit/ScanPage';
 
 const WO_ANY = ['Maintenance.WorkOrders.Read', 'Maintenance.WorkOrders.Manage', 'Maintenance.WorkOrders.Execute'];
 const TICKET_ANY = ['Ticket.Tickets.Read', 'Ticket.Tickets.Work', 'Ticket.Tickets.Raise'];
+const AUDIT_ANY = ['Audit.Campaigns.Read', 'Audit.Campaigns.Manage', 'Audit.Campaigns.Conduct', 'Audit.Campaigns.Approve'];
 
 /** Shows the page only when the user has the permission; otherwise a short explanation. */
 function Guard({ permission, children }: { permission: string | string[]; children: React.ReactElement }) {
@@ -36,6 +40,7 @@ function Guard({ permission, children }: { permission: string | string[]; childr
 function Home() {
   const { can } = useAuth();
   if (can('Asset.Assets.Read')) return <Navigate to="/assets" replace />;
+  if (can('Audit.Campaigns.Conduct')) return <Navigate to="/audits" replace />;
   if (can('Ticket.Tickets.Raise')) return <Navigate to="/tickets" replace />;
   if (can('Configuration.Forms.View')) return <Navigate to="/forms" replace />;
   if (can('System.Tenants.Manage')) return <Navigate to="/system/tenants" replace />;
@@ -51,6 +56,7 @@ export function App() {
   return (
     <BrowserRouter>
       <Routes>
+        <Route path="audits/:code/scan" element={<Guard permission={AUDIT_ANY}><ScanPage /></Guard>} />
         <Route element={<Layout />}>
           <Route index element={<Home />} />
           <Route path="forms" element={<FormsPage />} />
@@ -68,6 +74,8 @@ export function App() {
           <Route path="tickets" element={<Guard permission={TICKET_ANY}><TicketsPage /></Guard>} />
           <Route path="tickets/settings" element={<Guard permission={['Ticket.Settings.Manage', 'Ticket.Tickets.Read']}><TicketSettingsPage /></Guard>} />
           <Route path="tickets/:no" element={<Guard permission={TICKET_ANY}><TicketPage /></Guard>} />
+          <Route path="audits" element={<Guard permission={AUDIT_ANY}><AuditsPage /></Guard>} />
+          <Route path="audits/:code" element={<Guard permission={AUDIT_ANY}><CampaignPage /></Guard>} />
           <Route path="admin/users" element={<Guard permission="Platform.Users.Read"><UsersPage /></Guard>} />
           <Route path="admin/roles" element={<Guard permission="Platform.Roles.Read"><RolesPage /></Guard>} />
           <Route path="admin/organisation" element={<Guard permission="Platform.Organization.Read"><OrganizationPage /></Guard>} />

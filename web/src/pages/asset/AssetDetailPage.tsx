@@ -17,8 +17,9 @@ import { useLookups } from '../../forms/useLookups';
 import { AssetForm } from './AssetForm';
 import { AssetLabelDialog } from './AssetLabel';
 import { AssetMaintenance } from '../maintenance/AssetMaintenance';
+import { AssetAudits } from '../audit/AssetAudits';
 
-type DetailTab = 'overview' | 'movements' | 'maintenance' | 'files' | 'changes';
+type DetailTab = 'overview' | 'movements' | 'maintenance' | 'audits' | 'files' | 'changes';
 
 const ACTIONS: { id: AssetActionName; label: string; route: string; permission: string }[] = [
   { id: 'Allocate', label: 'Allocate', route: 'allocate', permission: 'Asset.Assets.Move' },
@@ -33,6 +34,7 @@ export function AssetDetailPage() {
   const { can, user } = useAuth();
   const navigate = useNavigate();
   const [tab, setTab] = useState<DetailTab>('overview');
+  const canAudit = ['Audit.Campaigns.Read', 'Audit.Campaigns.Manage', 'Audit.Campaigns.Conduct', 'Audit.Campaigns.Approve'].some(can);
   const [editing, setEditing] = useState(false);
   const [label, setLabel] = useState(false);
   const [action, setAction] = useState<AssetActionName | null>(null);
@@ -63,9 +65,10 @@ export function AssetDetailPage() {
         </div>
       </div>
 
-      <Tabs tabs={[{ id: 'overview', label: 'Overview' }, { id: 'movements', label: 'Movements' }, { id: 'maintenance', label: 'Maintenance and tickets' }, { id: 'files', label: 'Files' }, { id: 'changes', label: 'Change history' }]} value={tab} onChange={setTab} label="Asset sections" />
+      <Tabs tabs={[{ id: 'overview', label: 'Overview' }, { id: 'movements', label: 'Movements' }, { id: 'maintenance', label: 'Maintenance and tickets' }, ...(canAudit ? [{ id: 'audits' as DetailTab, label: 'Audits' }] : []), { id: 'files', label: 'Files' }, { id: 'changes', label: 'Change history' }]} value={tab} onChange={setTab} label="Asset sections" />
       {tab === 'overview' && <Overview a={a} />}
       {tab === 'movements' && <Movements tag={a.assetTag} />}
+      {tab === 'audits' && <AssetAudits tag={a.assetTag} />}
       {tab === 'maintenance' && <AssetMaintenance tag={a.assetTag} editable={a.status !== 'Disposed'} />}
       {tab === 'files' && <div className="panel"><DocumentsPanel basePath={`/asset/assets/${encodeURIComponent(a.assetTag)}`} canManage={can('Asset.Assets.Manage') && a.status !== 'Disposed'} /></div>}
       {tab === 'changes' && <div className="panel"><HistoryPanel module="Asset" entityType="Asset" entityId={a.assetTag} /></div>}
