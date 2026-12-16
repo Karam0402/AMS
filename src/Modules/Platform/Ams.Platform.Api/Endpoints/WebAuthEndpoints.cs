@@ -29,16 +29,19 @@ internal static class WebAuthEndpoints
 
     public static void MapWebAuthEndpoints(this IEndpointRouteBuilder api)
     {
-        var web = api.MapGroup("/auth/web").AllowAnonymous().AllowWhilePasswordChangeRequired().RequireRateLimiting(WebServiceCollectionExtensions.LoginRateLimitPolicy);
+        var web = api.MapGroup("/auth/web").AllowAnonymous().AllowWhilePasswordChangeRequired();
 
         web.MapPost("/login", async (LoginRequest request, IAuthService service, HttpContext http, IRequestContext ctx, CancellationToken ct) =>
                 ToWebSession(await service.LoginAsync(request, ct), http, ctx))
             .Validate<LoginRequest>()
+            .RequireRateLimiting(WebServiceCollectionExtensions.LoginRateLimitPolicy)
             .WithName("Platform.Auth.WebLogin")
             .WithSummary("Browser sign-in: returns an access token and sets the refresh cookie.")
             .Produces<ApiResponse<WebSessionResponse>>()
             .Produces<ApiResponse<object>>(StatusCodes.Status401Unauthorized);
 
+        // Refresh and sign-out run under the general request limit: the strict sign-in limit is per network address, and offices
+        // often share one, so counting page reloads against it would lock everyone out.
         web.MapPost("/refresh", async (IAuthService service, HttpContext http, IRequestContext ctx, CancellationToken ct) =>
             {
                 if (ReadCookie(http) is not { } token)

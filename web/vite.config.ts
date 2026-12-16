@@ -8,6 +8,8 @@ const apiUrl = process.env.AMS_API_URL ?? 'http://localhost:5180';
 
 export default defineConfig({
   plugins: [react()],
+  // Bundles go under /static (cached for a year by the API); /assets is an app route, the asset register.
+  build: { assetsDir: 'static' },
   server: {
     port: 5173,
     strictPort: true,

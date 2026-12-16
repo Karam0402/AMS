@@ -1,5 +1,5 @@
-import { useEffect, useRef, useState } from 'react';
-import { NavLink, Outlet } from 'react-router';
+import { Suspense, useEffect, useRef, useState } from 'react';
+import { NavLink, Outlet, useLocation } from 'react-router';
 import { useAuth } from '../auth/AuthContext';
 import { ChangePasswordDialog, MySessionsDialog } from './AccountDialogs';
 
@@ -58,9 +58,23 @@ export function Layout() {
   const audit = can('Audit.Campaigns.Read') || can('Audit.Campaigns.Manage') || can('Audit.Campaigns.Conduct') || can('Audit.Campaigns.Approve');
   const tickets = can('Ticket.Tickets.Read') || can('Ticket.Tickets.Work') || can('Ticket.Tickets.Raise');
 
+  // Below 860px the menu becomes a drawer opened from the top bar; it closes on every page change.
+  const [menuOpen, setMenuOpen] = useState(false);
+  const location = useLocation();
+  useEffect(() => setMenuOpen(false), [location.pathname, location.search]);
+  useEffect(() => {
+    if (!menuOpen) return;
+    const esc = (e: KeyboardEvent) => { if (e.key === 'Escape') setMenuOpen(false); };
+    document.addEventListener('keydown', esc);
+    return () => document.removeEventListener('keydown', esc);
+  }, [menuOpen]);
+
   return (
-    <div className="shell">
+    <div className={menuOpen ? 'shell menu-open' : 'shell'}>
       <header className="topbar">
+        <button type="button" className="menu-toggle" aria-label={menuOpen ? 'Close menu' : 'Open menu'} aria-expanded={menuOpen} aria-controls="sidenav" onClick={() => setMenuOpen(!menuOpen)}>
+          <span aria-hidden="true" />
+        </button>
         <NavLink to="/" className="brand" aria-label="AMS home">
           <span className="brand-mark" aria-hidden="true">A</span>
           <span className="brand-name">AMS</span>
@@ -69,7 +83,7 @@ export function Layout() {
         <UserMenu />
       </header>
       <div className="body">
-        <nav className="sidenav" aria-label="Main">
+        <nav className="sidenav" id="sidenav" aria-label="Main">
           {can('Reporting.Reports.View') && <NavLink to="/dashboard" className={link}>Dashboard</NavLink>}
           {can('Asset.Assets.Read') && <p className="group">Assets</p>}
           {can('Asset.Assets.Read') && <NavLink to="/assets" end className={link}>Asset register</NavLink>}
@@ -94,8 +108,11 @@ export function Layout() {
           {can('System.Tenants.Manage') && <p className="group">Platform</p>}
           {can('System.Tenants.Manage') && <NavLink to="/system/tenants" className={link}>Organisations</NavLink>}
         </nav>
+        {menuOpen && <div className="scrim" aria-hidden="true" onClick={() => setMenuOpen(false)} />}
         <main className="main" id="main">
-          <Outlet />
+          <Suspense fallback={<p className="help">Loading…</p>}>
+            <Outlet />
+          </Suspense>
         </main>
       </div>
     </div>

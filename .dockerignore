@@ -1,6 +1,12 @@
-**/bin
-**/obj
-**/.vs
-**/TestResults
+**/bin/
+**/obj/
+**/node_modules/
+web/dist/
+**/TestResults/
+.git/
+**/.vs/
+.idea/
+.vscode/
 deploy/.env
-.git
+publish/
+**/App_Data/

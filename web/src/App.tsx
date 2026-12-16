@@ -1,32 +1,35 @@
-import { DashboardPage } from './pages/DashboardPage';
-import { ReportsPage } from './pages/reports/ReportsPage';
+import { Suspense, lazy } from 'react';
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router';
 import { useAuth } from './auth/AuthContext';
 import { Layout } from './components/Layout';
 import { LoginPage } from './pages/LoginPage';
 import { ChangePasswordPage } from './pages/ChangePasswordPage';
-import { FormsPage } from './pages/FormsPage';
-import { FormBuilderPage } from './pages/FormBuilderPage';
-import { RecordsPage } from './pages/RecordsPage';
-import { ListsPage } from './pages/ListsPage';
-import { UsersPage } from './pages/admin/UsersPage';
-import { RolesPage } from './pages/admin/RolesPage';
-import { SettingsPage } from './pages/admin/SettingsPage';
-import { OrganizationPage } from './pages/admin/OrganizationPage';
-import { LogsPage } from './pages/admin/LogsPage';
-import { TenantsPage } from './pages/admin/TenantsPage';
-import { AssetsPage } from './pages/asset/AssetsPage';
-import { AssetDetailPage } from './pages/asset/AssetDetailPage';
-import { AssetSetupPage } from './pages/asset/AssetSetupPage';
-import { WorkOrdersPage } from './pages/maintenance/WorkOrdersPage';
-import { WorkOrderPage } from './pages/maintenance/WorkOrderPage';
-import { PlansPage } from './pages/maintenance/PlansPage';
-import { TicketsPage } from './pages/tickets/TicketsPage';
-import { TicketPage } from './pages/tickets/TicketPage';
-import { TicketSettingsPage } from './pages/tickets/TicketSettingsPage';
-import { AuditsPage } from './pages/audit/AuditsPage';
-import { CampaignPage } from './pages/audit/CampaignPage';
-import { ScanPage } from './pages/audit/ScanPage';
+
+// Each page is its own download, fetched the first time it is opened.
+const DashboardPage = lazy(() => import('./pages/DashboardPage').then((m) => ({ default: m.DashboardPage })));
+const ReportsPage = lazy(() => import('./pages/reports/ReportsPage').then((m) => ({ default: m.ReportsPage })));
+const FormsPage = lazy(() => import('./pages/FormsPage').then((m) => ({ default: m.FormsPage })));
+const FormBuilderPage = lazy(() => import('./pages/FormBuilderPage').then((m) => ({ default: m.FormBuilderPage })));
+const RecordsPage = lazy(() => import('./pages/RecordsPage').then((m) => ({ default: m.RecordsPage })));
+const ListsPage = lazy(() => import('./pages/ListsPage').then((m) => ({ default: m.ListsPage })));
+const UsersPage = lazy(() => import('./pages/admin/UsersPage').then((m) => ({ default: m.UsersPage })));
+const RolesPage = lazy(() => import('./pages/admin/RolesPage').then((m) => ({ default: m.RolesPage })));
+const SettingsPage = lazy(() => import('./pages/admin/SettingsPage').then((m) => ({ default: m.SettingsPage })));
+const OrganizationPage = lazy(() => import('./pages/admin/OrganizationPage').then((m) => ({ default: m.OrganizationPage })));
+const LogsPage = lazy(() => import('./pages/admin/LogsPage').then((m) => ({ default: m.LogsPage })));
+const TenantsPage = lazy(() => import('./pages/admin/TenantsPage').then((m) => ({ default: m.TenantsPage })));
+const AssetsPage = lazy(() => import('./pages/asset/AssetsPage').then((m) => ({ default: m.AssetsPage })));
+const AssetDetailPage = lazy(() => import('./pages/asset/AssetDetailPage').then((m) => ({ default: m.AssetDetailPage })));
+const AssetSetupPage = lazy(() => import('./pages/asset/AssetSetupPage').then((m) => ({ default: m.AssetSetupPage })));
+const WorkOrdersPage = lazy(() => import('./pages/maintenance/WorkOrdersPage').then((m) => ({ default: m.WorkOrdersPage })));
+const WorkOrderPage = lazy(() => import('./pages/maintenance/WorkOrderPage').then((m) => ({ default: m.WorkOrderPage })));
+const PlansPage = lazy(() => import('./pages/maintenance/PlansPage').then((m) => ({ default: m.PlansPage })));
+const TicketsPage = lazy(() => import('./pages/tickets/TicketsPage').then((m) => ({ default: m.TicketsPage })));
+const TicketPage = lazy(() => import('./pages/tickets/TicketPage').then((m) => ({ default: m.TicketPage })));
+const TicketSettingsPage = lazy(() => import('./pages/tickets/TicketSettingsPage').then((m) => ({ default: m.TicketSettingsPage })));
+const AuditsPage = lazy(() => import('./pages/audit/AuditsPage').then((m) => ({ default: m.AuditsPage })));
+const CampaignPage = lazy(() => import('./pages/audit/CampaignPage').then((m) => ({ default: m.CampaignPage })));
+const ScanPage = lazy(() => import('./pages/audit/ScanPage').then((m) => ({ default: m.ScanPage })));
 
 const WO_ANY = ['Maintenance.WorkOrders.Read', 'Maintenance.WorkOrders.Manage', 'Maintenance.WorkOrders.Execute'];
 const TICKET_ANY = ['Ticket.Tickets.Read', 'Ticket.Tickets.Work', 'Ticket.Tickets.Raise'];
@@ -59,7 +62,7 @@ export function App() {
   return (
     <BrowserRouter>
       <Routes>
-        <Route path="audits/:code/scan" element={<Guard permission={AUDIT_ANY}><ScanPage /></Guard>} />
+        <Route path="audits/:code/scan" element={<Guard permission={AUDIT_ANY}><Suspense fallback={<div className="center-page">Loading…</div>}><ScanPage /></Suspense></Guard>} />
         <Route element={<Layout />}>
           <Route index element={<Home />} />
           <Route path="forms" element={<FormsPage />} />

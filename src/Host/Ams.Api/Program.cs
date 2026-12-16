@@ -1,3 +1,4 @@
+using Ams.Api;
 using Ams.Asset.Api;
 using Ams.Audit.Api;
 using Ams.Reporting.Api;
@@ -33,6 +34,9 @@ builder.Services.AddCors(options => options.AddDefaultPolicy(policy => policy
     .WithExposedHeaders("X-Correlation-Id")));
 
 var app = builder.Build();
+var hasWebApp = app.Environment.HasWebApp();
+
+app.UseAmsSecurityHeaders();
 
 if (app.Environment.IsDevelopment())
 {
@@ -47,6 +51,12 @@ if (app.Environment.IsDevelopment())
 else
 {
     app.UseHsts();
+}
+
+// The built web app is served before authentication: its files are public, and the API checks every data request.
+if (hasWebApp)
+{
+    app.UseAmsWebAppFiles();
 }
 
 app.UseAmsPipeline();
@@ -65,6 +75,11 @@ app.MapHealthChecks("/health/ready", new HealthCheckOptions
 }).AllowAnonymous();
 
 app.MapAmsModules();
+
+if (hasWebApp)
+{
+    app.MapAmsWebAppFallback();
+}
 
 try
 {
