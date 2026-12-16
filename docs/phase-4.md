@@ -10,7 +10,7 @@ Karam asked for all remaining phases to be built in one go and reviewed at the e
 | --- | --- | --- |
 | 1 | Asset tags come from the tenant's `ASSET` number sequence, seeded at provisioning as `AST-{YYYY}-{N}` (for example `AST-2026-00001`). A tag can also be typed in at registration. | Uses the number sequence built in Phase 1, so an organisation can change the pattern without code. |
 | 2 | Codes and tags allow letters, digits and `. _ -`, no slash. | They appear in URLs such as `/asset/assets/{tag}`. |
-| 3 | Serial numbers are unique within an organisation (`SERIAL_EXISTS`). Empty serials are allowed. | Duplicate serials are the most common data-entry error. |
+| 3 | Serial numbers are unique within an organisation (`DUPLICATE_SERIAL`). Empty serials are allowed. | Duplicate serials are the most common data-entry error. |
 | 4 | Categories form a tree up to 5 levels. Each type belongs to one category and can link a published form for its custom fields (stored as JSON on the asset). | Same metadata approach as the organisation masters. |
 | 5 | Custom fields are checked in the browser against the type's form; server validation against the form is a follow-up. | Keeps registration fast; the same follow-up exists for organisation masters. |
 | 6 | Lifecycle: In store → Allocated → (Return) In store. In store or Allocated → In repair or Lost. In store → Retired. In repair, Retired, Lost → In store. Dispose only from In store, In repair, Retired or Lost, and it is final. | Matches common ITAM practice; the database enforces the same rules as the API. |
