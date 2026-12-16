@@ -1,0 +1,12 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <ItemGroup>
+    <ProjectReference Include="..\Ams.Asset.Application\Ams.Asset.Application.csproj" />
+    <ProjectReference Include="..\..\..\BuildingBlocks\Ams.Infrastructure.Data\Ams.Infrastructure.Data.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+  </ItemGroup>
+
+</Project>

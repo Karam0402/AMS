@@ -1,0 +1,35 @@
+using Ams.SharedKernel.Api;
+
+namespace Ams.Asset.Application.Abstractions;
+
+public interface IAssetMasterRepository
+{
+    Task<IReadOnlyList<CategoryItem>> ListCategoriesAsync(bool includeInactive, CancellationToken cancellationToken);
+
+    Task<bool> SaveCategoryAsync(string code, string name, string? parentCode, int? usefulLifeMonths, string? description, bool isActive, byte[]? expectedRowVersion, CancellationToken cancellationToken);
+
+    Task<IReadOnlyList<AssetTypeItem>> ListTypesAsync(bool includeInactive, CancellationToken cancellationToken);
+
+    Task<bool> SaveTypeAsync(string code, string name, string categoryCode, string? formCode, string? description, bool isActive, byte[]? expectedRowVersion, CancellationToken cancellationToken);
+
+    Task<PagedList<VendorItem>> ListVendorsAsync(string? search, bool includeInactive, int page, int pageSize, CancellationToken cancellationToken);
+
+    Task<bool> SaveVendorAsync(string code, VendorFields fields, byte[]? expectedRowVersion, CancellationToken cancellationToken);
+}
+
+public sealed record VendorFields(string Name, string? ContactName, string? Email, string? Phone, string? TaxNumber, string? Address, bool IsActive);
+
+public interface IAssetRepository
+{
+    Task<PagedList<AssetListItem>> SearchAsync(AssetSearch search, int page, int pageSize, CancellationToken cancellationToken);
+
+    Task<AssetDetails?> GetAsync(string assetTag, CancellationToken cancellationToken);
+
+    Task<string> RegisterAsync(string? assetTag, AssetFields fields, string? locationCode, string? departmentCode, CancellationToken cancellationToken);
+
+    Task UpdateAsync(string assetTag, AssetFields fields, byte[]? expectedRowVersion, CancellationToken cancellationToken);
+
+    Task<string> MoveAsync(string assetTag, AssetMove move, byte[]? expectedRowVersion, CancellationToken cancellationToken);
+
+    Task<IReadOnlyList<MovementItem>> HistoryAsync(string assetTag, CancellationToken cancellationToken);
+}

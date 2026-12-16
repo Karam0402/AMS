@@ -44,7 +44,13 @@ public sealed class AmsApiFixture : IAsyncLifetime
     /// <summary>Phase 3 step 3: logs, audit and retention.</summary>
     public (int TenantId, long UserId) Logs { get; private set; }
 
+    /// <summary>Phase 4: the asset register.</summary>
+    public (int TenantId, long UserId) Assets { get; private set; }
+
     public long DemoReaderUserId { get; private set; }
+
+    /// <summary>Attachments written by the tests; removed at the end.</summary>
+    public string DocumentRoot { get; } = Path.Combine(Path.GetTempPath(), "ams-it-docs-" + Guid.NewGuid().ToString("N")[..8]);
 
     public async Task InitializeAsync()
     {
@@ -71,6 +77,7 @@ public sealed class AmsApiFixture : IAsyncLifetime
         SystemTenant = migrator.SeedTenant("SYSTEM", "AMS Platform", "operator", AdminPassword, null);
         Orgs = migrator.SeedTenant("ORGS", "Organisation Test", "admin", AdminPassword, null);
         Logs = migrator.SeedTenant("LOGS", "Logs Test", "admin", AdminPassword, null);
+        Assets = migrator.SeedTenant("ASSETS", "Asset Test", "admin", AdminPassword, null);
         DemoReaderUserId = await CreateUserWithoutRolesAsync(Demo.TenantId, "reader", ReaderPassword);
 
         AppConnectionString = new SqlConnectionStringBuilder(OwnerConnectionString)
@@ -88,12 +95,17 @@ public sealed class AmsApiFixture : IAsyncLifetime
             builder.UseSetting("AmsLogging:FlushIntervalMilliseconds", "60000");
             builder.UseSetting("RateLimiting:LoginPerMinute", "1000");
             builder.UseSetting("Retention:Enabled", "false");
+            builder.UseSetting("Documents:RootPath", DocumentRoot);
         });
     }
 
     public async Task DisposeAsync()
     {
         await Factory.DisposeAsync();
+        if (Directory.Exists(DocumentRoot))
+        {
+            Directory.Delete(DocumentRoot, recursive: true);
+        }
         if (_container is not null)
         {
             await _container.DisposeAsync();

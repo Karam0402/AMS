@@ -14,6 +14,7 @@
   <ItemGroup>
     <ProjectReference Include="..\..\Modules\Platform\Ams.Platform.Api\Ams.Platform.Api.csproj" />
     <ProjectReference Include="..\..\Modules\Configuration\Ams.Configuration.Api\Ams.Configuration.Api.csproj" />
+    <ProjectReference Include="..\..\Modules\Asset\Ams.Asset.Api\Ams.Asset.Api.csproj" />
     <ProjectReference Include="..\..\BuildingBlocks\Ams.Infrastructure.Web\Ams.Infrastructure.Web.csproj" />
   </ItemGroup>
 

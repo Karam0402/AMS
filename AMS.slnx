@@ -11,6 +11,12 @@
     <Project Path="src/Host/Ams.DbMigrator/Ams.DbMigrator.csproj" />
   </Folder>
   <Folder Name="/src/Modules/" />
+  <Folder Name="/src/Modules/Asset/">
+    <Project Path="src/Modules/Asset/Ams.Asset.Api/Ams.Asset.Api.csproj" />
+    <Project Path="src/Modules/Asset/Ams.Asset.Application/Ams.Asset.Application.csproj" />
+    <Project Path="src/Modules/Asset/Ams.Asset.Domain/Ams.Asset.Domain.csproj" />
+    <Project Path="src/Modules/Asset/Ams.Asset.Infrastructure/Ams.Asset.Infrastructure.csproj" />
+  </Folder>
   <Folder Name="/src/Modules/Configuration/">
     <Project Path="src/Modules/Configuration/Ams.Configuration.Api/Ams.Configuration.Api.csproj" />
     <Project Path="src/Modules/Configuration/Ams.Configuration.Application/Ams.Configuration.Application.csproj" />
