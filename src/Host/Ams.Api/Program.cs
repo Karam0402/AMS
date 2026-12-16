@@ -1,4 +1,5 @@
 using Ams.Asset.Api;
+using Ams.Maintenance.Api;
 using Ams.Infrastructure.Data;
 using Ams.Infrastructure.Logging;
 using Ams.Infrastructure.Web;
@@ -17,7 +18,7 @@ builder.Services.AddAmsExecutionLogging(builder.Configuration);
 builder.Services.AddAmsWeb(builder.Configuration);
 
 // Modules run inside this one host. Later phases add Asset, Maintenance, AssetAudit and Reporting here.
-builder.Services.AddAmsModules(builder.Configuration, new PlatformModule(), new ConfigurationModule(), new AssetModule());
+builder.Services.AddAmsModules(builder.Configuration, new PlatformModule(), new ConfigurationModule(), new AssetModule(), new MaintenanceModule());
 
 builder.Services.AddOpenApi();
 builder.Services.AddHealthChecks()
