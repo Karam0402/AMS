@@ -13,6 +13,9 @@ import { SettingsPage } from './pages/admin/SettingsPage';
 import { OrganizationPage } from './pages/admin/OrganizationPage';
 import { LogsPage } from './pages/admin/LogsPage';
 import { TenantsPage } from './pages/admin/TenantsPage';
+import { AssetsPage } from './pages/asset/AssetsPage';
+import { AssetDetailPage } from './pages/asset/AssetDetailPage';
+import { AssetSetupPage } from './pages/asset/AssetSetupPage';
 
 /** Shows the page only when the user has the permission; otherwise a short explanation. */
 function Guard({ permission, children }: { permission: string | string[]; children: React.ReactElement }) {
@@ -23,6 +26,7 @@ function Guard({ permission, children }: { permission: string | string[]; childr
 
 function Home() {
   const { can } = useAuth();
+  if (can('Asset.Assets.Read')) return <Navigate to="/assets" replace />;
   if (can('Configuration.Forms.View')) return <Navigate to="/forms" replace />;
   if (can('System.Tenants.Manage')) return <Navigate to="/system/tenants" replace />;
   return <Navigate to="/records" replace />;
@@ -45,6 +49,9 @@ export function App() {
           <Route path="lists/:code" element={<ListsPage />} />
           <Route path="records" element={<RecordsPage />} />
           <Route path="records/:code" element={<RecordsPage />} />
+          <Route path="assets" element={<Guard permission="Asset.Assets.Read"><AssetsPage /></Guard>} />
+          <Route path="assets/setup" element={<Guard permission="Asset.Assets.Read"><AssetSetupPage /></Guard>} />
+          <Route path="assets/:tag" element={<Guard permission="Asset.Assets.Read"><AssetDetailPage /></Guard>} />
           <Route path="admin/users" element={<Guard permission="Platform.Users.Read"><UsersPage /></Guard>} />
           <Route path="admin/roles" element={<Guard permission="Platform.Roles.Read"><RolesPage /></Guard>} />
           <Route path="admin/organisation" element={<Guard permission="Platform.Organization.Read"><OrganizationPage /></Guard>} />
