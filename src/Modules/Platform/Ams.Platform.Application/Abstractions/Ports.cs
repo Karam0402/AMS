@@ -140,6 +140,32 @@ public interface ISecurityEventLogger
 public interface ILogQueryRepository
 {
     Task<RequestTrace> GetTraceAsync(string correlationId, CancellationToken cancellationToken);
+
+    Task<IReadOnlyList<ApiLogRow>> ListApiLogsAsync(ApiLogFilter filter, DateTime fromUtc, DateTime toUtc, long? beforeId, int take, CancellationToken cancellationToken);
+
+    Task<IReadOnlyList<DbLogRow>> ListDbLogsAsync(DbLogFilter filter, DateTime fromUtc, DateTime toUtc, long? beforeId, int take, CancellationToken cancellationToken);
+
+    Task<IReadOnlyList<SecurityEventRow>> ListSecurityEventsAsync(SecurityEventFilter filter, DateTime fromUtc, DateTime toUtc, long? beforeId, int take, CancellationToken cancellationToken);
+
+    Task<IReadOnlyList<AuditRow>> ListAuditAsync(AuditFilter filter, DateTime fromUtc, DateTime toUtc, long? beforeId, int take, CancellationToken cancellationToken);
+
+    Task<IReadOnlyList<AuditRow>> EntityHistoryAsync(string module, string entityType, string entityId, long? beforeId, int take, CancellationToken cancellationToken);
+
+    Task<RetentionStatus> GetRetentionStatusAsync(CancellationToken cancellationToken);
+}
+
+/// <summary>Runs the nightly log clean-up. Every call is bound to one tenant's connection, except the unassigned ones.</summary>
+public interface IRetentionRepository
+{
+    Task<IReadOnlyList<RetentionTenant>> ListTenantsAsync(CancellationToken cancellationToken);
+
+    Task<RetentionSettings> GetSettingsAsync(int tenantId, CancellationToken cancellationToken);
+
+    Task<int> PurgeBatchAsync(int tenantId, string kind, DateOnly runDate, int batchSize, CancellationToken cancellationToken);
+
+    Task FinishAsync(int tenantId, DateOnly runDate, bool succeeded, string? errorMessage, CancellationToken cancellationToken);
+
+    Task<int> PurgeUnassignedBatchAsync(string kind, int batchSize, CancellationToken cancellationToken);
 }
 
 public sealed record LoginAttemptOutcome(int AccessFailedCount, DateTime? LockoutEndUtc);
@@ -192,4 +218,5 @@ public static class SecurityEventTypes
     public const string TenantCreated = "TenantCreated";
     public const string TenantSuspended = "TenantSuspended";
     public const string TenantReactivated = "TenantReactivated";
+    public const string LogsExported = "LogsExported";
 }

@@ -2,6 +2,7 @@ using Ams.Platform.Application.Account;
 using Ams.Platform.Application.Auth;
 using Ams.Platform.Application.Logs;
 using Ams.Platform.Application.Organization;
+using Ams.Platform.Application.Retention;
 using Ams.Platform.Application.Roles;
 using Ams.Platform.Application.Settings;
 using Ams.Platform.Application.Tenants;
@@ -27,6 +28,8 @@ public static class PlatformApplicationServiceCollectionExtensions
         services.AddScoped<ITenantSettingsService, TenantSettingsService>();
         services.AddScoped<IOrganizationService, OrganizationService>();
         services.AddScoped<ITenantAdminService, TenantAdminService>();
+        services.AddOptions<RetentionOptions>().Bind(configuration.GetSection(RetentionOptions.SectionName));
+        services.AddScoped<RetentionCleanup>();
         return services;
     }
 }
