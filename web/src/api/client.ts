@@ -154,3 +154,25 @@ export async function signOut(): Promise<void> {
     setAccessToken(null);
   }
 }
+
+/** Uploads a file as multipart form data with the signed-in user's token. */
+export async function upload<T>(path: string, file: File, fields: Record<string, string> = {}, retry = true): Promise<T> {
+  const form = new FormData();
+  form.append('file', file);
+  for (const [k, v] of Object.entries(fields)) form.append(k, v);
+  const headers: Record<string, string> = { Accept: 'application/json', 'X-Correlation-Id': newCorrelationId() };
+  if (accessToken) headers.Authorization = `Bearer ${accessToken}`;
+  let response: Response;
+  try {
+    response = await fetch(base + path, { method: 'POST', headers, body: form, credentials: 'same-origin' });
+  } catch {
+    throw new ApiError(0, [{ code: 'NETWORK_ERROR', message: 'Cannot reach the AMS server. Check that it is running.' }]);
+  }
+  if (response.status === 401 && retry && accessToken && (await refreshSession())) return upload<T>(path, file, fields, false);
+  const envelope = await readEnvelope<T>(response);
+  if (!response.ok || !envelope?.success) {
+    const errors = envelope?.errors?.length ? envelope.errors : [{ code: `HTTP_${response.status}`, message: `The upload failed (${response.status}).` }];
+    throw new ApiError(response.status, errors, envelope?.meta?.correlationId);
+  }
+  return envelope.data as T;
+}

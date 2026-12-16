@@ -18,6 +18,8 @@ public static class DataServiceCollectionExtensions
         services.AddScoped<IDbSession>(sp => sp.GetRequiredService<DbSession>());
         services.AddScoped<IUnitOfWork>(sp => sp.GetRequiredService<DbSession>());
         services.AddScoped<IStoredProcedureExecutor, StoredProcedureExecutor>();
+        services.AddOptions<Documents.DocumentOptions>().Bind(configuration.GetSection(Documents.DocumentOptions.SectionName));
+        services.AddScoped<Ams.SharedKernel.Documents.IDocumentStore, Documents.FileSystemDocumentStore>();
         return services;
     }
 }

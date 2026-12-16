@@ -67,6 +67,9 @@ export function Layout() {
       </header>
       <div className="body">
         <nav className="sidenav" aria-label="Main">
+          {can('Asset.Assets.Read') && <p className="group">Assets</p>}
+          {can('Asset.Assets.Read') && <NavLink to="/assets" end className={link}>Asset register</NavLink>}
+          {can('Asset.Assets.Read') && <NavLink to="/assets/setup" className={link}>Asset setup</NavLink>}
           <p className="group">Workspace</p>
           <NavLink to="/records" className={link}>Application setting</NavLink>
           {(can('Configuration.Forms.View')) && <p className="group">Configuration</p>}
