@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { keepPreviousData, useMutation, useQuery } from '@tanstack/react-query';
 import { useSearchParams } from 'react-router';
 import { api, download } from '../../api/client';
@@ -6,6 +6,7 @@ import type { CategoryItem } from '../../api/asset';
 import { qs } from '../../api/platform';
 import { formatCell, isNumeric, resolveDate, type ReportData, type ReportInfo, type ReportParameter } from '../../api/reporting';
 import { CodePicker } from '../../components/CodePicker';
+import { Icons } from '../../components/SideNav';
 import { ErrorAlert } from '../../components/ui';
 
 const FORMATS = [
@@ -45,22 +46,73 @@ export function ReportsPage() {
       {catalog.data && reports.length === 0 && <div className="empty">There are no reports you can run. Ask your administrator for read access to assets, maintenance, tickets or audits.</div>}
       {reports.length > 0 && (
         <div className="reports-layout">
-          <nav className="panel report-nav" aria-label="Reports">
-            {groups.map(([module, items]) => (
-              <div key={module}>
-                <p className="group">{module}</p>
-                {items.map((r) => (
-                  <button key={r.key} type="button" className={r.key === key ? 'report-link active' : 'report-link'} aria-current={r.key === key ? 'page' : undefined} onClick={() => pick(r.key)}>
-                    {r.title}
-                  </button>
-                ))}
-              </div>
-            ))}
-          </nav>
+          <ReportNav groups={groups} current={key} onPick={pick} />
           {report ? <ReportView key={report.key} report={report} /> : <div className="empty">This report does not exist or you cannot run it.</div>}
         </div>
       )}
     </>
+  );
+}
+
+// Report groups use the same names and icons as the side menu.
+const GROUPS: Record<string, { label: string; icon: React.ReactNode }> = {
+  Assets: { label: 'Asset management', icon: Icons.laptop },
+  Maintenance: { label: 'Schedules & maintenance', icon: Icons.wrench },
+  'Service desk': { label: 'Help desk', icon: Icons.help },
+  'Asset audit': { label: 'Asset audit', icon: Icons.scan },
+};
+const groupOf = (module: string) => GROUPS[module] ?? { label: module, icon: Icons.report };
+const OPEN_KEY = 'ams.reports.open';
+
+/** Report list: a search box and folding groups. The group holding the open report opens by itself; open groups are remembered. */
+function ReportNav({ groups, current, onPick }: { groups: [string, ReportInfo[]][]; current: string; onPick: (key: string) => void }) {
+  const [open, setOpen] = useState<Record<string, boolean>>(() => {
+    try { return JSON.parse(localStorage.getItem(OPEN_KEY) ?? '{}') as Record<string, boolean>; } catch { return {}; }
+  });
+  const [query, setQuery] = useState('');
+  const term = query.trim().toLowerCase();
+  const currentGroup = groups.find(([, items]) => items.some((r) => r.key === current))?.[0];
+  useEffect(() => {
+    if (currentGroup && open[currentGroup] === undefined) setOpen((o) => ({ ...o, [currentGroup]: true }));
+  }, [currentGroup, open]);
+  useEffect(() => { localStorage.setItem(OPEN_KEY, JSON.stringify(open)); }, [open]);
+
+  const item = (r: ReportInfo, sub?: string) => (
+    <button key={r.key} type="button" className={r.key === current ? 'nav-item active' : 'nav-item'} aria-current={r.key === current ? 'page' : undefined}
+      onClick={() => { onPick(r.key); setQuery(''); }} title={r.description}>
+      {sub ? <span>{r.title}<small>{sub}</small></span> : r.title}
+    </button>
+  );
+  const matches = term
+    ? groups.flatMap(([m, items]) => items.filter((r) => `${r.title} ${r.description} ${groupOf(m).label}`.toLowerCase().includes(term)).map((r) => ({ r, m })))
+    : [];
+
+  return (
+    <nav className="panel report-nav" aria-label="Reports">
+      <label className="nav-search">
+        {Icons.search}
+        <input type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search reports" aria-label="Search reports"
+          onKeyDown={(e) => { if (e.key === 'Escape') setQuery(''); }} />
+      </label>
+      {term ? (
+        <div className="nav-results">
+          {matches.length === 0 && <p className="nav-empty">No report matches “{query.trim()}”.</p>}
+          {matches.map(({ r, m }) => item(r, groupOf(m).label))}
+        </div>
+      ) : groups.map(([module, items]) => {
+        const g = groupOf(module);
+        const isOpen = open[module] ?? false;
+        const id = `report-group-${module.replace(/\W+/g, '-')}`;
+        return (
+          <div key={module} className={module === currentGroup ? 'nav-section current' : 'nav-section'}>
+            <button type="button" className="nav-head" aria-expanded={isOpen} aria-controls={id} onClick={() => setOpen((o) => ({ ...o, [module]: !isOpen }))}>
+              {g.icon}<span>{g.label}</span><small className="nav-count">{items.length}</small>{Icons.chevron}
+            </button>
+            {isOpen && <div className="nav-items" id={id}>{items.map((r) => item(r))}</div>}
+          </div>
+        );
+      })}
+    </nav>
   );
 }
 
