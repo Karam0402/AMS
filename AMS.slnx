@@ -23,6 +23,12 @@
     <Project Path="src/Modules/Configuration/Ams.Configuration.Domain/Ams.Configuration.Domain.csproj" />
     <Project Path="src/Modules/Configuration/Ams.Configuration.Infrastructure/Ams.Configuration.Infrastructure.csproj" />
   </Folder>
+  <Folder Name="/src/Modules/Audit/">
+    <Project Path="src/Modules/Audit/Ams.Audit.Api/Ams.Audit.Api.csproj" />
+    <Project Path="src/Modules/Audit/Ams.Audit.Application/Ams.Audit.Application.csproj" />
+    <Project Path="src/Modules/Audit/Ams.Audit.Domain/Ams.Audit.Domain.csproj" />
+    <Project Path="src/Modules/Audit/Ams.Audit.Infrastructure/Ams.Audit.Infrastructure.csproj" />
+  </Folder>
   <Folder Name="/src/Modules/Maintenance/">
     <Project Path="src/Modules/Maintenance/Ams.Maintenance.Api/Ams.Maintenance.Api.csproj" />
     <Project Path="src/Modules/Maintenance/Ams.Maintenance.Application/Ams.Maintenance.Application.csproj" />
