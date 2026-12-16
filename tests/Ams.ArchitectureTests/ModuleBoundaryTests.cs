@@ -30,6 +30,7 @@ public partial class ModuleBoundaryTests
     [InlineData("Platform")]
     [InlineData("Configuration")]
     [InlineData("Asset")]
+    [InlineData("Maintenance")]
     public void Module_assemblies_are_discovered(string module) =>
         Assert.Contains(ModuleAssemblies(), m => m.Module == module && m.Layer == "Domain");
 

@@ -16,8 +16,9 @@ import { displayValue, isVisible } from '../../forms/definition';
 import { useLookups } from '../../forms/useLookups';
 import { AssetForm } from './AssetForm';
 import { AssetLabelDialog } from './AssetLabel';
+import { AssetMaintenance } from '../maintenance/AssetMaintenance';
 
-type DetailTab = 'overview' | 'movements' | 'files' | 'changes';
+type DetailTab = 'overview' | 'movements' | 'maintenance' | 'files' | 'changes';
 
 const ACTIONS: { id: AssetActionName; label: string; route: string; permission: string }[] = [
   { id: 'Allocate', label: 'Allocate', route: 'allocate', permission: 'Asset.Assets.Move' },
@@ -62,9 +63,10 @@ export function AssetDetailPage() {
         </div>
       </div>
 
-      <Tabs tabs={[{ id: 'overview', label: 'Overview' }, { id: 'movements', label: 'Movements' }, { id: 'files', label: 'Files' }, { id: 'changes', label: 'Change history' }]} value={tab} onChange={setTab} label="Asset sections" />
+      <Tabs tabs={[{ id: 'overview', label: 'Overview' }, { id: 'movements', label: 'Movements' }, { id: 'maintenance', label: 'Maintenance and tickets' }, { id: 'files', label: 'Files' }, { id: 'changes', label: 'Change history' }]} value={tab} onChange={setTab} label="Asset sections" />
       {tab === 'overview' && <Overview a={a} />}
       {tab === 'movements' && <Movements tag={a.assetTag} />}
+      {tab === 'maintenance' && <AssetMaintenance tag={a.assetTag} editable={a.status !== 'Disposed'} />}
       {tab === 'files' && <div className="panel"><DocumentsPanel basePath={`/asset/assets/${encodeURIComponent(a.assetTag)}`} canManage={can('Asset.Assets.Manage') && a.status !== 'Disposed'} /></div>}
       {tab === 'changes' && <div className="panel"><HistoryPanel module="Asset" entityType="Asset" entityId={a.assetTag} /></div>}
 

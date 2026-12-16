@@ -7,7 +7,7 @@ using Microsoft.Extensions.Options;
 
 namespace Ams.Infrastructure.Web.Security;
 
-/// <summary>Requires the caller to hold one permission code, e.g. "Platform.Users.Read".</summary>
+/// <summary>Requires the caller to hold one permission code, e.g. "Platform.Users.Read", or any of several joined with "|".</summary>
 public sealed class PermissionRequirement(string permission) : IAuthorizationRequirement
 {
     public string Permission { get; } = permission;
@@ -27,7 +27,7 @@ public sealed class PermissionAuthorizationHandler(IPermissionProvider permissio
         }
 
         var granted = await permissions.GetPermissionsAsync(tenantId, userId, CancellationToken.None).ConfigureAwait(false);
-        if (granted.Contains(requirement.Permission))
+        if (requirement.Permission.Split('|').Any(granted.Contains))
         {
             context.Succeed(requirement);
         }
@@ -59,4 +59,8 @@ public static class PermissionEndpointExtensions
     /// <summary>Protects an endpoint with a permission code.</summary>
     public static TBuilder RequirePermission<TBuilder>(this TBuilder builder, string permission)
         where TBuilder : IEndpointConventionBuilder => builder.RequireAuthorization(PermissionPolicyProvider.Prefix + permission);
+
+    /// <summary>Protects an endpoint with several permission codes; holding any one of them is enough.</summary>
+    public static TBuilder RequireAnyPermission<TBuilder>(this TBuilder builder, params string[] permissions)
+        where TBuilder : IEndpointConventionBuilder => builder.RequireAuthorization(PermissionPolicyProvider.Prefix + string.Join('|', permissions));
 }

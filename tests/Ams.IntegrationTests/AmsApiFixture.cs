@@ -47,6 +47,9 @@ public sealed class AmsApiFixture : IAsyncLifetime
     /// <summary>Phase 4: the asset register.</summary>
     public (int TenantId, long UserId) Assets { get; private set; }
 
+    /// <summary>Phase 5: maintenance and tickets.</summary>
+    public (int TenantId, long UserId) Maint { get; private set; }
+
     public long DemoReaderUserId { get; private set; }
 
     /// <summary>Attachments written by the tests; removed at the end.</summary>
@@ -78,6 +81,7 @@ public sealed class AmsApiFixture : IAsyncLifetime
         Orgs = migrator.SeedTenant("ORGS", "Organisation Test", "admin", AdminPassword, null);
         Logs = migrator.SeedTenant("LOGS", "Logs Test", "admin", AdminPassword, null);
         Assets = migrator.SeedTenant("ASSETS", "Asset Test", "admin", AdminPassword, null);
+        Maint = migrator.SeedTenant("MAINT", "Maintenance Test", "admin", AdminPassword, null);
         DemoReaderUserId = await CreateUserWithoutRolesAsync(Demo.TenantId, "reader", ReaderPassword);
 
         AppConnectionString = new SqlConnectionStringBuilder(OwnerConnectionString)
@@ -96,6 +100,7 @@ public sealed class AmsApiFixture : IAsyncLifetime
             builder.UseSetting("RateLimiting:LoginPerMinute", "1000");
             builder.UseSetting("Retention:Enabled", "false");
             builder.UseSetting("Documents:RootPath", DocumentRoot);
+            builder.UseSetting("MaintenanceJobs:Enabled", "false");
         });
     }
 
@@ -125,6 +130,21 @@ public sealed class AmsApiFixture : IAsyncLifetime
         command.CommandText = "EXEC sys.sp_set_session_context @key = N'TenantId', @value = @TenantId;\n" + sql;
         command.Parameters.AddWithValue("@TenantId", tenantId);
         return await command.ExecuteScalarAsync();
+    }
+
+    /// <summary>Creates a user holding exactly these permissions (through a role of the same name), for permission tests.</summary>
+    public async Task<long> CreateUserWithPermissionsAsync(int tenantId, string userName, string password, params string[] permissions)
+    {
+        var userId = await CreateUserWithoutRolesAsync(tenantId, userName, password);
+        var list = string.Join(",", permissions.Select(p => "'" + p.Replace("'", "''", StringComparison.Ordinal) + "'"));
+        var id = userId.ToString(System.Globalization.CultureInfo.InvariantCulture);
+        await ExecuteAsOwnerAsync(tenantId, $"""
+            INSERT INTO Security.Role (TenantId, Code, Name) VALUES (@TenantId, N'R_{userName.ToUpperInvariant()}', N'Role {userName}');
+            DECLARE @RoleId INT = SCOPE_IDENTITY();
+            INSERT INTO Security.RolePermission (TenantId, RoleId, PermissionId) SELECT @TenantId, @RoleId, PermissionId FROM Security.Permission WHERE Code IN ({list});
+            INSERT INTO Security.UserRole (TenantId, UserId, RoleId) VALUES (@TenantId, {id}, @RoleId);
+            """);
+        return userId;
     }
 
     private async Task<long> CreateUserWithoutRolesAsync(int tenantId, string userName, string password)
