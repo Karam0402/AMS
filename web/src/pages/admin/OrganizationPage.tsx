@@ -74,7 +74,7 @@ function TreeScreen({ master }: { master: TreeMasterRoute }) {
   return (
     <>
       <div className="filters">
-        <SearchBox value={search} onChange={setSearch} placeholder={`Find a ${noun} by code or name (start of the word)`} label={`Search ${master}`} />
+        <SearchBox busy={found.isFetching} value={search} onChange={setSearch} placeholder={`Find a ${noun} by code or name (start of the word)`} label={`Search ${master}`} />
         <label className="check"><input type="checkbox" checked={includeInactive} onChange={(e) => setIncludeInactive(e.target.checked)} /> Show inactive</label>
         {canManage && <button type="button" className="btn" onClick={() => setImporting(true)}>Import CSV</button>}
         {canManage && <button type="button" className="btn primary" onClick={() => setEditing({ code: null, parent: null })}>New {noun}</button>}

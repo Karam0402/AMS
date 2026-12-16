@@ -1,7 +1,22 @@
 import { Suspense, useEffect, useRef, useState } from 'react';
 import { NavLink, Outlet, useLocation } from 'react-router';
+import { useIsFetching, useIsMutating } from '@tanstack/react-query';
 import { useAuth } from '../auth/AuthContext';
 import { ChangePasswordDialog, MySessionsDialog } from './AccountDialogs';
+
+/**
+  A thin bar under the top bar that runs while anything is loading or saving. It waits 150 ms before showing, so quick
+  responses do not flicker, and stays at least 300 ms once shown so it never just blinks.
+*/
+function LoadingBar() {
+  const active = useIsFetching() + useIsMutating() > 0;
+  const [shown, setShown] = useState(false);
+  useEffect(() => {
+    const t = setTimeout(() => setShown(active), active ? 150 : 300);
+    return () => clearTimeout(t);
+  }, [active]);
+  return <div className={shown ? 'loading-bar on' : 'loading-bar'} role="progressbar" aria-label="Loading" aria-hidden={!shown} />;
+}
 
 /** The signed-in user's menu: account actions and sign out. */
 function UserMenu() {
@@ -76,11 +91,11 @@ export function Layout() {
           <span aria-hidden="true" />
         </button>
         <NavLink to="/" className="brand" aria-label="AMS home">
-          <span className="brand-mark" aria-hidden="true">A</span>
-          <span className="brand-name">AMS</span>
+          <img className="brand-logo" src="/brand/ams-logo.png" alt="AMS" width={155} height={36} />
         </NavLink>
         <span className="tenant-chip" title={`Organisation code ${user?.tenantCode}`}>{user?.tenantName}</span>
         <UserMenu />
+        <LoadingBar />
       </header>
       <div className="body">
         <nav className="sidenav" id="sidenav" aria-label="Main">

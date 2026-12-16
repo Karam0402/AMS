@@ -48,7 +48,7 @@ export function UsersPage() {
         {canManage && <div className="actions"><button type="button" className="btn primary" onClick={() => setCreating(true)}>New user</button></div>}
       </div>
       <div className="filters">
-        <SearchBox value={search} onChange={(v) => { setSearch(v); setPage(1); }} placeholder="Search by name, user name or email" label="Search users" />
+        <SearchBox busy={users.isFetching} value={search} onChange={(v) => { setSearch(v); setPage(1); }} placeholder="Search by name, user name or email" label="Search users" />
         <select className="select" style={{ width: 170 }} value={status} onChange={(e) => { setStatus(e.target.value); setPage(1); }} aria-label="Status">
           <option value="">All statuses</option>
           <option value="active">Active</option>
@@ -80,7 +80,7 @@ export function UsersPage() {
           </tbody>
         </table>
         {users.data?.items.length === 0 && <div className="empty">No users match.</div>}
-        {users.data && <Pager page={page} pageSize={PAGE_SIZE} total={users.data.total} onPage={setPage} />}
+        {users.data && <Pager busy={users.isFetching} page={page} pageSize={PAGE_SIZE} total={users.data.total} onPage={setPage} />}
       </div>
       {creating && <NewUserDialog roles={roles.data ?? []} onClose={() => setCreating(false)} onCreated={(id) => { setCreating(false); setOpen(id); }} />}
       {open && <UserDrawer id={open} roles={roles.data ?? []} canManage={canManage} onClose={() => setOpen(null)} />}

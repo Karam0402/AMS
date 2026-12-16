@@ -246,7 +246,7 @@ function Vendors() {
   return (
     <>
       <div className="toolbar">
-        <SearchBox value={search} onChange={(v) => { setSearch(v); setPage(1); }} placeholder="Search code, name or tax number" label="Search vendors" />
+        <SearchBox busy={list.isFetching} value={search} onChange={(v) => { setSearch(v); setPage(1); }} placeholder="Search code, name or tax number" label="Search vendors" />
         <label className="check"><input type="checkbox" checked={inactive} onChange={(e) => setInactive(e.target.checked)} /> Show inactive</label>
         {can('Asset.Masters.Manage') && <button type="button" className="btn primary" style={{ marginLeft: 'auto' }} onClick={() => setOpen('new')}>New vendor</button>}
       </div>
@@ -264,7 +264,7 @@ function Vendors() {
         </table>
         {list.data?.items.length === 0 && <div className="empty">{term ? 'No vendors match.' : 'No vendors yet.'}</div>}
       </div>
-      {list.data && <Pager page={page} pageSize={25} total={list.data.total} onPage={setPage} />}
+      {list.data && <Pager busy={list.isFetching} page={page} pageSize={25} total={list.data.total} onPage={setPage} />}
       {open && <VendorDialog item={open === 'new' ? null : open} onClose={() => setOpen(null)} />}
     </>
   );

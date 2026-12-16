@@ -62,7 +62,7 @@ export function WorkOrdersPage() {
 
       <Tabs tabs={[{ id: 'mine', label: 'My work' }, { id: 'active', label: 'Active' }, { id: 'overdue', label: 'Overdue' }, { id: 'all', label: 'All' }]} value={view} onChange={(v) => { setView(v); setPage(1); }} label="Work order views" />
       <div className="toolbar">
-        <SearchBox value={search} onChange={(v) => { setSearch(v); setPage(1); }} placeholder="Search number, title or asset tag" label="Search work orders" />
+        <SearchBox busy={list.isFetching} value={search} onChange={(v) => { setSearch(v); setPage(1); }} placeholder="Search number, title or asset tag" label="Search work orders" />
         {view === 'all' && (
           <select className="select" aria-label="Status" value={status} onChange={(e) => { setStatus(e.target.value); setPage(1); }} style={{ width: 160 }}>
             <option value="">All statuses</option>
@@ -90,7 +90,7 @@ export function WorkOrdersPage() {
         </table>
         {list.data?.items.length === 0 && <div className="empty">{view === 'mine' ? 'Nothing assigned to you right now.' : view === 'overdue' ? 'Nothing is overdue.' : 'No work orders here.'}</div>}
       </div>
-      {list.data && <Pager page={page} pageSize={PAGE_SIZE} total={list.data.total} onPage={setPage} />}
+      {list.data && <Pager busy={list.isFetching} page={page} pageSize={PAGE_SIZE} total={list.data.total} onPage={setPage} />}
       {creating && <NewWorkOrderDialog onClose={() => setCreating(false)} onCreated={(w) => open(w.workOrderNo)} />}
     </>
   );

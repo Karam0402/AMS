@@ -80,7 +80,7 @@ export function AuditsPage() {
       <Tabs
         tabs={seesAll ? [{ id: 'open', label: 'Open' }, { id: 'mine', label: 'I am auditing' }, { id: 'all', label: 'All' }] : [{ id: 'mine', label: 'I am auditing' }, { id: 'all', label: 'All mine' }]}
         value={view} onChange={(v) => { setView(v); setPage(1); }} label="Campaign views" />
-      <div className="toolbar"><SearchBox value={search} onChange={(v) => { setSearch(v); setPage(1); }} placeholder="Search code or name" label="Search campaigns" /></div>
+      <div className="toolbar"><SearchBox busy={list.isFetching} value={search} onChange={(v) => { setSearch(v); setPage(1); }} placeholder="Search code or name" label="Search campaigns" /></div>
       <ErrorAlert error={list.error ?? board.error} />
       <div className="table-wrap">
         <table className="t clickable">
@@ -100,7 +100,7 @@ export function AuditsPage() {
         </table>
         {list.data?.items.length === 0 && <div className="empty">{view === 'mine' ? 'You are not an auditor of any open campaign.' : 'No audit campaigns yet.'}</div>}
       </div>
-      {list.data && <Pager page={page} pageSize={25} total={list.data.total} onPage={setPage} />}
+      {list.data && <Pager busy={list.isFetching} page={page} pageSize={25} total={list.data.total} onPage={setPage} />}
       {creating && <CampaignDialog onClose={() => setCreating(false)} onSaved={(c) => open(c.code)} />}
     </>
   );

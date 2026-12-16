@@ -179,7 +179,7 @@ function Items({ c, onChanged }: { c: CampaignDetails; onChanged: () => void }) 
   return (
     <>
       <Tabs tabs={filters} value={filter} onChange={(v) => { setFilter(v); setPage(1); }} label="Asset filters" />
-      <div className="toolbar"><SearchBox value={search} onChange={(v) => { setSearch(v); setPage(1); }} placeholder="Search tag, serial or name" label="Search assets in this audit" /></div>
+      <div className="toolbar"><SearchBox busy={items.isFetching} value={search} onChange={(v) => { setSearch(v); setPage(1); }} placeholder="Search tag, serial or name" label="Search assets in this audit" /></div>
       <ErrorAlert error={items.error} />
       <div className="table-wrap">
         <table className="t clickable">
@@ -205,7 +205,7 @@ function Items({ c, onChanged }: { c: CampaignDetails; onChanged: () => void }) 
         </table>
         {items.data?.items.length === 0 && <div className="empty">Nothing here.</div>}
       </div>
-      {items.data && <Pager page={page} pageSize={50} total={items.data.total} onPage={setPage} />}
+      {items.data && <Pager busy={items.isFetching} page={page} pageSize={50} total={items.data.total} onPage={setPage} />}
       {open && <ItemDialog c={c} item={open} onClose={() => setOpen(null)} onSaved={() => { setOpen(null); onChanged(); }} />}
     </>
   );

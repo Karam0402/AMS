@@ -7,9 +7,8 @@ export function ChangePasswordPage() {
   return (
     <div className="login-page">
       <div className="login-card">
-        <div className="brand" style={{ color: 'var(--ink)' }}>
-          <span className="brand-mark" aria-hidden="true">A</span>
-          <span className="brand-name">AMS</span>
+        <div className="login-brand">
+          <img src="/brand/ams-logo.png" alt="AMS" width={207} height={48} />
         </div>
         <h1>Choose a new password</h1>
         <p className="note">Hello {user?.displayName}. You signed in with a temporary password. Choose your own password to continue.</p>
