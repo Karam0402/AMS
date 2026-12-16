@@ -14,6 +14,8 @@ interface AuthState {
   logout: () => Promise<void>;
   can: (permission: string) => boolean;
   reloadPermissions: () => Promise<void>;
+  /** After a password change: get a fresh token without the change-password flag. */
+  renewSession: () => Promise<void>;
 }
 
 const AuthContext = createContext<AuthState | null>(null);
@@ -82,6 +84,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       },
       can: (permission) => permissions.has(permission),
       reloadPermissions: loadMe,
+      renewSession: async () => {
+        const next = await refreshSession();
+        if (next) await startSession(next);
+        else endSession();
+      },
     };
   }, [status, user, me, startSession, endSession, loadMe]);
 
