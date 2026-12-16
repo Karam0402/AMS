@@ -2,7 +2,18 @@
 
 AMS is a metadata-driven asset management platform built as a **modular monolith**: one ASP.NET Core API, isolated business modules, and one SQL Server database with a schema per module. All data access goes through stored procedures, and tenant isolation is enforced inside SQL Server with Row-Level Security.
 
-This repository contains **Phase 1: Foundation** ([docs/phase-1.md](docs/phase-1.md)) and **Phase 2 steps 1 and 2: Form Builder API and dynamic API engine** ([docs/phase-2.md](docs/phase-2.md)).
+| Phase | What it adds | Notes |
+| --- | --- | --- |
+| 1 | Foundation: tenants, users, roles, permissions, logging and audit | [docs/phase-1.md](docs/phase-1.md) |
+| 2 | Form builder and dynamic API | [docs/phase-2.md](docs/phase-2.md) |
+| 3 | Core platform: organisation, settings, master data | [docs/phase-3.md](docs/phase-3.md) |
+| 4 | Assets: register, lifecycle, QR labels | [docs/phase-4.md](docs/phase-4.md) |
+| 5 | Maintenance and service desk tickets | [docs/phase-5.md](docs/phase-5.md) |
+| 6 | Asset audit campaigns and phone scanning | [docs/phase-6.md](docs/phase-6.md) |
+| 7 | Dashboard, reports, Excel/PDF/CSV export | [docs/phase-7.md](docs/phase-7.md) |
+| 8 | Release build, IIS install, backups, test pass | [docs/phase-8.md](docs/phase-8.md) |
+
+**Installing on a server:** see [docs/phase-8.md](docs/phase-8.md#install-on-a-windows-server). The sections below are for development.
 
 ## Prerequisites (Windows)
 
@@ -72,7 +83,7 @@ copy .env.example .env    # then edit the passwords
 docker compose up --build
 ```
 
-The API is at http://localhost:8080/swagger and SQL Server at `localhost,14333`.
+AMS (app and API) is at http://localhost:8080 and SQL Server at `localhost,14333`. Sign in to organisation DEMO as admin with `AMS_ADMIN_PASSWORD`.
 
 ## Tests
 
@@ -91,11 +102,13 @@ Without Docker, point the integration tests at a SQL Server you own: `$env:AMS_T
 src/Host/Ams.Api                 API host: composes modules and the request pipeline
 src/Host/Ams.DbMigrator          Applies /database scripts, creates the API login, seeds tenants
 src/BuildingBlocks/              Shared kernel, data access (stored procedure executor), logging, web pipeline
-src/Modules/Platform/            Platform module: Api, Application, Domain, Infrastructure, Contracts
+src/Modules/<Module>/            Platform, Configuration, Asset, Maintenance, Audit, Reporting: Api, Application, Domain, Infrastructure, Contracts
+web/                             React app (Vite); built into the API's wwwroot for production
 database/Migrations/             Run-once scripts: schemas, tables, types, Row-Level Security, seed data
 database/Procedures/<Schema>/    Stored procedures (CREATE OR ALTER), re-applied on every deployment
 tests/                           Unit, architecture and integration tests
 deploy/                          Dockerfiles and docker-compose
+deploy/windows/                  publish, migrate, IIS install and backup scripts
 ```
 
 ## Key conventions

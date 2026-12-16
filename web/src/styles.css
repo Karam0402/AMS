@@ -59,7 +59,27 @@ h1, h2, h3 { margin: 0; }
 .sidenav .soon { padding: 10px 12px; color: #9CA3AF; display: flex; justify-content: space-between; }
 .sidenav .soon small { font-size: 11px; }
 .main { flex: 1; min-width: 0; padding: 24px 28px; display: flex; flex-direction: column; gap: 20px; }
-@media (max-width: 860px) { .sidenav { display: none; } .main { padding: 16px; } }
+/* Menu button and drawer for narrow screens (phones, small tablets). */
+.menu-toggle { display: none; width: 40px; height: 40px; margin-left: -8px; border: 0; border-radius: 8px; background: none; cursor: pointer; place-items: center; color: #F9FAFB; }
+.menu-toggle:hover { background: var(--bar-2); }
+.menu-toggle span, .menu-toggle span::before, .menu-toggle span::after { display: block; width: 18px; height: 2px; border-radius: 1px; background: currentColor; position: relative; transition: transform .15s; }
+.menu-toggle span::before, .menu-toggle span::after { content: ''; position: absolute; left: 0; }
+.menu-toggle span::before { top: -6px; } .menu-toggle span::after { top: 6px; }
+.menu-open .menu-toggle span { background: transparent; }
+.menu-open .menu-toggle span::before { transform: translateY(6px) rotate(45deg); }
+.menu-open .menu-toggle span::after { transform: translateY(-6px) rotate(-45deg); }
+.scrim { display: none; }
+@media (max-width: 860px) {
+  .menu-toggle { display: grid; }
+  .topbar { padding: 10px 16px; gap: 10px; }
+  .tenant-chip, .user-button > span:first-child { display: none; }
+  .body { position: relative; }
+  .sidenav { position: fixed; top: 0; bottom: 0; left: 0; z-index: 40; width: min(280px, 85vw); overflow-y: auto; transform: translateX(-100%); transition: transform .2s ease; box-shadow: 0 0 24px rgba(17, 24, 39, .2); }
+  .menu-open .sidenav { transform: none; }
+  .scrim { display: block; position: fixed; inset: 0; z-index: 39; background: rgba(17, 24, 39, .4); }
+  .main { padding: 16px; }
+}
+@media (prefers-reduced-motion: reduce) { .sidenav, .menu-toggle span::before, .menu-toggle span::after { transition: none; } }
 
 /* Page heading */
 .page-head { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 16px; }

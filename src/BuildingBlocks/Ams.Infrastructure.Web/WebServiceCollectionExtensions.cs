@@ -83,7 +83,7 @@ public static class WebServiceCollectionExtensions
             options.ApiVersionReader = new UrlSegmentApiVersionReader();
         });
 
-        var loginPerMinute = configuration.GetValue("RateLimiting:LoginPerMinute", 10);
+        var loginPerMinute = configuration.GetValue("RateLimiting:LoginPerMinute", 30);
         var requestsPerMinute = configuration.GetValue("RateLimiting:RequestsPerMinute", 600);
         services.AddRateLimiter(options =>
         {

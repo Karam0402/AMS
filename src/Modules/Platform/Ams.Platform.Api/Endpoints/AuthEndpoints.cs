@@ -14,16 +14,19 @@ internal static class AuthEndpoints
 {
     public static void MapAuthEndpoints(this IEndpointRouteBuilder api)
     {
-        var auth = api.MapGroup("/auth").AllowAnonymous().AllowWhilePasswordChangeRequired().RequireRateLimiting(WebServiceCollectionExtensions.LoginRateLimitPolicy);
+        var auth = api.MapGroup("/auth").AllowAnonymous().AllowWhilePasswordChangeRequired();
 
         auth.MapPost("/login", async (LoginRequest request, IAuthService service, HttpContext http, IRequestContext ctx, CancellationToken ct) =>
                 (await service.LoginAsync(request, ct)).ToHttpResult(http, ctx))
             .Validate<LoginRequest>()
+            .RequireRateLimiting(WebServiceCollectionExtensions.LoginRateLimitPolicy)
             .WithName("Platform.Auth.Login")
             .WithSummary("Sign in with organisation code, user name and password.")
             .Produces<ApiResponse<AuthTokensResponse>>()
             .Produces<ApiResponse<object>>(StatusCodes.Status401Unauthorized);
 
+        // Refresh and sign-out run under the general request limit: the strict sign-in limit is per network address, and offices
+        // often share one, so counting page reloads against it would lock everyone out.
         auth.MapPost("/refresh", async (RefreshRequest request, IAuthService service, HttpContext http, IRequestContext ctx, CancellationToken ct) =>
                 (await service.RefreshAsync(request, ct)).ToHttpResult(http, ctx))
             .Validate<RefreshRequest>()

@@ -1,7 +1,9 @@
-# Local stack: SQL Server 2022 + database migrator + API.
+# Full stack: SQL Server 2022 + database migrator + AMS (API and web app on one address).
 #   cd deploy && copy .env.example .env   (then edit the passwords)
 #   docker compose up --build
-# API: http://localhost:8080/health/ready   Swagger: http://localhost:8080/swagger
+# App: http://localhost:8080   Health: http://localhost:8080/health/ready
+# Sign in to organisation DEMO as admin with AMS_ADMIN_PASSWORD. For anything beyond one machine, put HTTPS in front
+# (the sign-in cookie is Secure, so browsers keep it only on https or on localhost).
 name: ams
 
 services:
@@ -44,9 +46,13 @@ services:
     ports:
       - "8080:8080"
     environment:
-      ASPNETCORE_ENVIRONMENT: Development
+      ASPNETCORE_ENVIRONMENT: Production
       Database__ConnectionString: "Server=sql;Database=AMS;User Id=ams_app;Password=${AMS_APP_PASSWORD};TrustServerCertificate=true"
       Jwt__SigningKey: ${AMS_JWT_SIGNING_KEY:?set AMS_JWT_SIGNING_KEY in .env}
+    volumes:
+      - documents:/data/documents
+    restart: unless-stopped
 
 volumes:
   sql-data:
+  documents:

@@ -1,4 +1,15 @@
 # Build:  docker build -f deploy/Dockerfile.api -t ams-api .
+# One image with the API and the built web app (served from wwwroot on the same address).
+
+# NODE_IMAGE can point at a mirror, e.g. public.ecr.aws/docker/library/node:22-alpine, when Docker Hub limits pulls.
+ARG NODE_IMAGE=node:22-alpine
+FROM ${NODE_IMAGE} AS web
+WORKDIR /web
+COPY web/package.json web/package-lock.json ./
+RUN npm ci
+COPY web/ ./
+RUN npm run build
+
 FROM mcr.microsoft.com/dotnet/sdk:10.0 AS build
 WORKDIR /src
 COPY . .
@@ -7,6 +18,10 @@ RUN dotnet publish src/Host/Ams.Api/Ams.Api.csproj -c Release -o /app/publish /p
 FROM mcr.microsoft.com/dotnet/aspnet:10.0 AS runtime
 WORKDIR /app
 COPY --from=build /app/publish .
+COPY --from=web /web/dist ./wwwroot
+# Uploaded documents live on a volume, outside the image.
+RUN mkdir -p /data/documents && chown -R $APP_UID /data/documents
+ENV Documents__RootPath=/data/documents
 USER $APP_UID
 ENV ASPNETCORE_URLS=http://+:8080
 EXPOSE 8080
