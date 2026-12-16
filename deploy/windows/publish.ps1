@@ -37,6 +37,11 @@ if ($RunTests) {
     Run dotnet @('test', 'tests/Ams.ArchitectureTests', '-c', 'Release')
 }
 
+# npm ci replaces web\node_modules, which fails (EPERM) while the Vite dev server has files there open.
+if (Get-NetTCPConnection -LocalPort 5173 -State Listen -ErrorAction SilentlyContinue) {
+    throw 'The web dev server is running (port 5173). Stop it (close the "AMS web" window), run this script, then start it again.'
+}
+
 Step 'Web app'
 Push-Location web
 try {
