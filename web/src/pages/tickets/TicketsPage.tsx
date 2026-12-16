@@ -1,6 +1,6 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Link, useNavigate } from 'react-router';
+import { Link, useNavigate, useSearchParams } from 'react-router';
 import { api } from '../../api/client';
 import {
   PRIORITIES, PriorityChip, SEVERITIES, StateChip, TICKET_STATUSES, dueText, label,
@@ -40,6 +40,13 @@ export function TicketsPage() {
   const [search, setSearch] = useState('');
   const [page, setPage] = useState(1);
   const [raising, setRaising] = useState(false);
+  // The menu's "Raise a ticket" quick link opens this page with ?raise=1.
+  const [params, setParams] = useSearchParams();
+  useEffect(() => {
+    if (params.get('raise') !== '1') return;
+    setRaising(true);
+    setParams({}, { replace: true });
+  }, [params, setParams]);
   const term = useDebounced(search.trim());
   const board = useQuery({ queryKey: ['ticket-dashboard'], queryFn: () => api.get<TicketDashboard>('/tickets/dashboard'), enabled: isAgent });
   const categories = useQuery({ queryKey: ['ticket-categories'], queryFn: () => api.get<TicketCategory[]>('/tickets/categories') });
