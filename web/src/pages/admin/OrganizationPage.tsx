@@ -15,7 +15,7 @@ import { parseCsv } from './csv';
 
 type OrgTab = 'locations' | 'departments' | 'organizations' | 'forms';
 const CODE = /^[A-Z0-9][A-Z0-9._/-]{0,49}$/;
-const LOCATION_TYPES = ['Country', 'State', 'City', 'Site', 'Building', 'Floor', 'Room', 'Store', 'Other'];
+const LOCATION_TYPES = ['Country', 'State', 'District', 'SubDistrict', 'City', 'Town', 'Village', 'Site', 'Building', 'Floor', 'Room', 'Area'];
 
 export function OrganizationPage() {
   const [tab, setTab] = useState<OrgTab>('locations');
