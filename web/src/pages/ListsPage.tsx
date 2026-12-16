@@ -4,9 +4,9 @@ import { Link, useLocation, useNavigate, useParams } from 'react-router';
 import { api } from '../api/client';
 import type { LookupListDetails, LookupListSummary } from '../api/types';
 import { useAuth } from '../auth/AuthContext';
-import { ErrorAlert } from '../components/ui';
+import { ErrorAlert, useDebounced } from '../components/ui';
 import { filterItems } from '../components/SearchSelect';
-import { MASTER_HOME, isSystemList, useLookupList } from '../forms/masters';
+import { MASTER_HOME, SEARCH_TOP, isServerSearch, isSystemList, useLookupList, useLookupSearch } from '../forms/masters';
 
 const LIST_CODE = /^[A-Z][A-Z0-9_]{1,49}$/;
 
@@ -159,12 +159,16 @@ function ListEditor({ code, canManage }: { code: string | null; canManage: boole
 
 /** A master-data list, read live from its master table. It is changed on its own master screen, not here. */
 function MasterListView({ code }: { code: string }) {
-  const list = useLookupList(code);
-  const lists = useQuery({ queryKey: ['lookups'], queryFn: () => api.get<LookupListSummary[]>('/configuration/lookups') });
+  const remote = isServerSearch(code);
   const [term, setTerm] = useState('');
+  const debounced = useDebounced(term.trim(), 250);
+  const full = useLookupList(remote ? null : code);
+  const found = useLookupSearch(remote ? code : null, debounced);
+  const list = remote ? found : full;
+  const lists = useQuery({ queryKey: ['lookups'], queryFn: () => api.get<LookupListSummary[]>('/configuration/lookups') });
   const home = MASTER_HOME[code];
   const name = lists.data?.find((l) => l.code === code)?.name ?? code;
-  const rows = filterItems(list.data ?? [], term);
+  const rows = remote ? (list.data ?? []) : filterItems(list.data ?? [], term);
   return (
     <div className="panel" style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
       <h2 className="panel-title">{name} <span className="chip-mini">Master</span></h2>
@@ -188,6 +192,7 @@ function MasterListView({ code }: { code: string }) {
         {list.data && rows.length === 0 && <div className="empty">Nothing found.</div>}
       </div>
       {rows.length > 300 && <p className="help">Showing 300 of {rows.length.toLocaleString()}. Search to narrow.</p>}
+      {remote && rows.length >= SEARCH_TOP && <p className="help">{term ? 'Showing the first matches. Type more to narrow.' : 'Showing the top level. Search to find any of the items.'}</p>}
     </div>
   );
 }

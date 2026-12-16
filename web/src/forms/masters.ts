@@ -1,5 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 import { api } from '../api/client';
+import { qs } from '../api/platform';
 import type { LookupItem, LookupListDetails } from '../api/types';
 
 /**
@@ -23,6 +24,11 @@ export const MASTER_HOME: Record<string, { label: string; to: string }> = {
 
 export const isSystemList = (code: string | null | undefined) => !!code && code.startsWith('SYS_');
 
+/** Lists searched on the server: they can hold hundreds of thousands of items and are never loaded whole. */
+export const SERVER_SEARCH_LISTS: ReadonlySet<string> = new Set(['SYS_LOCATIONS', 'SYS_DEPARTMENTS']);
+export const isServerSearch = (code: string | null | undefined) => !!code && SERVER_SEARCH_LISTS.has(code);
+export const SEARCH_TOP = 50;
+
 /** Query key of one dropdown list. Saving a master invalidates ['lookup'] so every dropdown refreshes. */
 export const lookupKey = (code: string) => ['lookup', code] as const;
 
@@ -33,10 +39,32 @@ export function useLookupList(code: string | null | undefined) {
     queryFn: () => api.get<LookupListDetails>(`/configuration/lookups/${encodeURIComponent(code!)}`),
     enabled: !!code,
     staleTime: 60_000,
-    select: (d): LookupItem[] => [...d.items].sort((a, b) => a.sortOrder - b.sortOrder),
+    select: byOrder,
   });
 }
 
-export function useMaster(kind: MasterKind) {
-  return useLookupList(MASTER_LISTS[kind]);
+const byOrder = (d: LookupListDetails): LookupItem[] => [...d.items].sort((a, b) => a.sortOrder - b.sortOrder);
+
+/** Matches of a search in a server-searched list (top level when the term is empty). */
+export function useLookupSearch(code: string | null | undefined, term: string, enabled = true) {
+  return useQuery({
+    queryKey: ['lookup', code ?? '', 'q', term],
+    queryFn: () => api.get<LookupListDetails>(`/configuration/lookups/${encodeURIComponent(code!)}${qs({ q: term || undefined, top: SEARCH_TOP })}`),
+    enabled: !!code && enabled,
+    staleTime: 60_000,
+    placeholderData: (previous) => previous,
+    select: byOrder,
+  });
+}
+
+/** Exact items by code (e.g. the saved values of a form), so their names show without loading the list. */
+export function useLookupCodes(code: string | null | undefined, codes: string[]) {
+  const wanted = [...new Set(codes.filter(Boolean))].sort();
+  return useQuery({
+    queryKey: ['lookup', code ?? '', 'codes', wanted.join(',')],
+    queryFn: () => api.get<LookupListDetails>(`/configuration/lookups/${encodeURIComponent(code!)}${qs({ codes: wanted.join(',') })}`),
+    enabled: !!code && wanted.length > 0,
+    staleTime: 60_000,
+    select: byOrder,
+  });
 }

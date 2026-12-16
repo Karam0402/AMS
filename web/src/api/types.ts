@@ -159,6 +159,8 @@ export interface LookupListDetails {
   isActive: boolean;
   items: LookupItem[];
   isSystem?: boolean;
+  /** Too large to send whole (locations, departments): items are only the matches of q / codes. */
+  serverSearch?: boolean;
 }
 
 export type RecordData = Record<string, unknown>;

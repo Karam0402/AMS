@@ -132,13 +132,13 @@ function Overview({ a }: { a: AssetDetails }) {
 
 function CustomFields({ a }: { a: AssetDetails }) {
   const form = useQuery({ queryKey: ['definition', a.formCode], queryFn: () => api.get<FormVersionDefinition>(`/forms/${a.formCode}/definition`), enabled: !!a.formCode, retry: false });
-  const lookups = useLookups(form.data?.definition);
   let data: Record<string, unknown> = {};
   try {
     data = a.extraJson ? (JSON.parse(a.extraJson) as Record<string, unknown>) : {};
   } catch {
     data = {};
   }
+  const lookups = useLookups(form.data?.definition, [data]);
   const def = form.data?.definition;
   const fields = def ? def.fields.filter((f) => isVisible(f, data) && data[f.code] !== undefined) : Object.keys(data).map((k) => ({ code: k, label: k }));
   if (!fields.length) return null;

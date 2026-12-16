@@ -39,8 +39,10 @@ public class MasterListTests(AmsApiFixture fixture)
             Assert.True(lists.Single(l => l.GetProperty("code").GetString() == code).GetProperty("isSystem").GetBoolean());
         }
 
-        var locations = (await DataAsync(await c.GetAsync("/api/v1/configuration/lookups/SYS_LOCATIONS"))).GetProperty("data");
+        var locations = (await DataAsync(await c.GetAsync($"/api/v1/configuration/lookups/SYS_LOCATIONS?codes={p}DEL,{p}IN"))).GetProperty("data");
         Assert.True(locations.GetProperty("isSystem").GetBoolean());
+        Assert.True(locations.GetProperty("serverSearch").GetBoolean());
+        Assert.Equal(2, locations.GetProperty("items").GetArrayLength());
         var delhi = Item(locations, p + "DEL");
         Assert.Equal("New Delhi " + p, delhi.GetProperty("label").GetString());
         Assert.Equal("India " + p, delhi.GetProperty("hint").GetString());
@@ -48,6 +50,29 @@ public class MasterListTests(AmsApiFixture fixture)
         var categories = (await DataAsync(await c.GetAsync("/api/v1/configuration/lookups/SYS_ASSET_CATEGORIES"))).GetProperty("data");
         Assert.Equal("IT " + p, Item(categories, p + "LAP").GetProperty("hint").GetString());
         Assert.True(Item(categories, p + "IT").GetProperty("sortOrder").GetInt32() < Item(categories, p + "LAP").GetProperty("sortOrder").GetInt32());
+    }
+
+    [Fact]
+    public async Task Large_master_lists_are_searched_on_the_server_and_never_sent_whole()
+    {
+        var c = await AdminAsync();
+        var p = Prefix();
+        await DataAsync(await c.PutAsJsonAsync($"/api/v1/platform/locations/{p}IN", new { name = "India " + p, locationType = "Country", isActive = true }));
+        await DataAsync(await c.PutAsJsonAsync($"/api/v1/platform/locations/{p}DEL", new { name = "New Delhi " + p, parentCode = p + "IN", locationType = "City", isActive = true }));
+
+        // No term: only the top level, so a tree of any size answers at once.
+        var top = (await DataAsync(await c.GetAsync("/api/v1/configuration/lookups/SYS_LOCATIONS?top=200"))).GetProperty("data").GetProperty("items").EnumerateArray().ToList();
+        Assert.Contains(top, i => i.GetProperty("code").GetString() == p + "IN");
+        Assert.DoesNotContain(top, i => i.GetProperty("code").GetString() == p + "DEL");
+
+        // A word inside the name finds it, with its parent path; an exact code ranks first.
+        var byWord = (await DataAsync(await c.GetAsync($"/api/v1/configuration/lookups/SYS_LOCATIONS?q=delhi {p}"))).GetProperty("data");
+        Assert.Equal("India " + p, Item(byWord, p + "DEL").GetProperty("hint").GetString());
+        var byCode = (await DataAsync(await c.GetAsync($"/api/v1/configuration/lookups/SYS_LOCATIONS?q={p}IN"))).GetProperty("data").GetProperty("items");
+        Assert.Equal(p + "IN", byCode[0].GetProperty("code").GetString());
+
+        var limited = (await DataAsync(await c.GetAsync($"/api/v1/configuration/lookups/SYS_LOCATIONS?q={p}&top=1"))).GetProperty("data").GetProperty("items");
+        Assert.Equal(1, limited.GetArrayLength());
     }
 
     [Fact]
@@ -97,7 +122,7 @@ public class MasterListTests(AmsApiFixture fixture)
         await DataAsync(await demo.PutAsJsonAsync($"/api/v1/platform/locations/{p}X", new { name = "Secret " + p, locationType = "Site", isActive = true }));
 
         var acme = await AdminAsync("ACME");
-        var list = (await DataAsync(await acme.GetAsync("/api/v1/configuration/lookups/SYS_LOCATIONS"))).GetProperty("data");
+        var list = (await DataAsync(await acme.GetAsync($"/api/v1/configuration/lookups/SYS_LOCATIONS?codes={p}X"))).GetProperty("data");
         Assert.DoesNotContain(list.GetProperty("items").EnumerateArray(), i => i.GetProperty("code").GetString() == p + "X");
     }
 }

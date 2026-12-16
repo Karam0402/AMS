@@ -25,8 +25,13 @@ internal static class LookupEndpoints
             .Produces<ApiResponse<IReadOnlyList<LookupListSummary>>>();
 
         // Anyone signed in can read a list's items: the record forms they fill in need them.
-        lookups.MapGet("/{code}", async (string code, ILookupService service, HttpContext http, IRequestContext ctx, CancellationToken ct) =>
-                (await service.GetAsync(code, ct)).ToHttpResult(http, ctx))
+        // q searches by name or code; codes (comma separated) fetches exact items, e.g. to show saved values. Lists marked
+        // serverSearch (locations, departments) only ever return such matches, at most top (default 50, max 200).
+        lookups.MapGet("/{code}", async (string code, string? q, string? codes, int? top, ILookupService service, HttpContext http, IRequestContext ctx, CancellationToken ct) =>
+                (await service.GetAsync(code, new LookupQuery(
+                    q,
+                    codes?.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).Take(500).ToList(),
+                    top), ct)).ToHttpResult(http, ctx))
             .RequireAuthorization()
             .WithName("Configuration.Lookups.Get")
             .WithSummary("A dropdown list and its items.")

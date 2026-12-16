@@ -66,7 +66,7 @@ function FormRecords({ code }: { code: string }) {
     enabled: definition.isSuccess,
   });
   const def = definition.data?.definition;
-  const lookups = useLookups(def);
+  const lookups = useLookups(def, records.data?.items.map((r) => r.data) ?? []);
 
   // Table columns: the first five visible fields in form order.
   const columns = useMemo(() => {

@@ -1,6 +1,7 @@
 import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 import { Link } from 'react-router';
-import { MASTER_HOME, MASTER_LISTS, useMaster, type MasterKind } from '../forms/masters';
+import { MASTER_HOME, MASTER_LISTS, SEARCH_TOP, isServerSearch, useLookupCodes, useLookupList, useLookupSearch, type MasterKind } from '../forms/masters';
+import { useDebounced } from './ui';
 
 export interface SelectItem {
   code: string;
@@ -37,6 +38,14 @@ interface BaseProps {
   exclude?: ReadonlySet<string>;
   /** Extra line at the foot of the list, e.g. where to maintain the master. */
   footer?: ReactNode;
+  /** Server search: called as the user types; items are then shown as given, not filtered here. */
+  onTermChange?: (term: string) => void;
+  /** Called when the list opens (to start loading a server-searched list). */
+  onOpen?: () => void;
+  /** Items used only to show the names of the current value(s), e.g. saved codes fetched by code. */
+  known?: SelectItem[];
+  /** Server search returned a full page: more matches exist. */
+  more?: boolean;
 }
 
 interface SingleProps extends BaseProps {
@@ -59,7 +68,7 @@ interface MultiProps extends BaseProps {
  * Inactive items are not offered, but a saved inactive value still shows its name.
  */
 export function SearchSelect(props: SingleProps | MultiProps) {
-  const { items, loading, disabled, placeholder = 'Choose…', invalid, describedBy, exclude, footer } = props;
+  const { items, loading, disabled, placeholder = 'Choose…', invalid, describedBy, exclude, footer, onTermChange, onOpen, known, more } = props;
   const autoId = useId();
   const id = props.id ?? autoId;
   const listId = `${id}-list`;
@@ -69,13 +78,13 @@ export function SearchSelect(props: SingleProps | MultiProps) {
   const root = useRef<HTMLDivElement>(null);
   const input = useRef<HTMLInputElement>(null);
 
-  const byCode = useMemo(() => new Map((items ?? []).map((i) => [i.code, i])), [items]);
+  const byCode = useMemo(() => new Map([...(known ?? []), ...(items ?? [])].map((i) => [i.code, i])), [items, known]);
   const selected = props.multiple ? props.value : props.value ? [props.value] : [];
   const offered = useMemo(
     () => (items ?? []).filter((i) => i.isActive !== false && !exclude?.has(i.code)),
     [items, exclude],
   );
-  const matches = useMemo(() => filterItems(offered, term), [offered, term]);
+  const matches = useMemo(() => (onTermChange ? offered : filterItems(offered, term)), [offered, term, onTermChange]);
   const withEmpty = !props.multiple && props.emptyLabel !== undefined && !term;
   const rows: (SelectItem | null)[] = [...(withEmpty ? [null] : []), ...matches.slice(0, SHOWN)];
 
@@ -95,11 +104,17 @@ export function SearchSelect(props: SingleProps | MultiProps) {
 
   function close() {
     setOpen(false);
-    setTerm('');
+    changeTerm('');
+  }
+
+  function changeTerm(next: string) {
+    setTerm(next);
+    onTermChange?.(next);
   }
 
   function openList() {
     if (disabled) return;
+    if (!open) onOpen?.();
     setOpen(true);
     const at = props.multiple ? -1 : rows.findIndex((r) => (r?.code ?? '') === props.value);
     setActive(Math.max(0, at));
@@ -109,7 +124,7 @@ export function SearchSelect(props: SingleProps | MultiProps) {
     if (props.multiple) {
       if (!item) return;
       props.onChange(props.value.includes(item.code) ? props.value.filter((c) => c !== item.code) : [...props.value, item.code]);
-      setTerm('');
+      changeTerm('');
       input.current?.focus();
     } else {
       props.onChange(item?.code ?? '');
@@ -167,7 +182,7 @@ export function SearchSelect(props: SingleProps | MultiProps) {
           value={shownText}
           placeholder={open ? 'Type to search…' : selected.length ? '' : props.multiple ? placeholder : (props.emptyLabel ?? placeholder)}
           onFocus={openList}
-          onChange={(e) => { setTerm(e.target.value); setActive(0); if (!open) setOpen(true); }}
+          onChange={(e) => { changeTerm(e.target.value); setActive(0); if (!open) { onOpen?.(); setOpen(true); } }}
           onKeyDown={onKey}
         />
         {!props.multiple && props.value && !open && byCode.get(props.value)?.hint && <span className="ss-hint-inline">{byCode.get(props.value)?.hint}</span>}
@@ -176,7 +191,7 @@ export function SearchSelect(props: SingleProps | MultiProps) {
       {open && (
         <div className="ss-pop">
           <ul id={listId} role="listbox" aria-multiselectable={props.multiple || undefined} className="ss-list">
-            {loading && !items && <li className="ss-note">Loading…</li>}
+            {loading && !items && <li className="ss-note">{onTermChange && term ? 'Searching…' : 'Loading…'}</li>}
             {rows.map((r, i) => {
               const isSel = r ? selected.includes(r.code) : !props.value;
               return (
@@ -204,12 +219,44 @@ export function SearchSelect(props: SingleProps | MultiProps) {
             })}
             {!loading && items && matches.length === 0 && <li className="ss-note">{term ? `Nothing matches “${term}”.` : 'The list is empty.'}</li>}
             {matches.length > SHOWN && <li className="ss-note">Showing {SHOWN} of {matches.length.toLocaleString()}. Type to narrow.</li>}
+            {more && matches.length <= SHOWN && <li className="ss-note">{term ? 'Showing the first matches. Type more to narrow.' : 'Showing the top level. Type a name or code to search everything.'}</li>}
           </ul>
           {footer && <div className="ss-foot">{footer}</div>}
         </div>
       )}
     </div>
   );
+}
+
+type LookupSelectProps =
+  | (Omit<SingleProps, 'items' | 'loading' | 'onTermChange' | 'onOpen' | 'known' | 'more'> & { listCode: string | null | undefined })
+  | (Omit<MultiProps, 'items' | 'loading' | 'onTermChange' | 'onOpen' | 'known' | 'more'> & { listCode: string | null | undefined });
+
+/**
+ * A searchable dropdown fed by a dropdown list. Small lists load once and filter in the browser; very large
+ * ones (locations, departments) search on the server as you type and fetch only the saved value(s) by code.
+ */
+export function LookupSelect(props: LookupSelectProps) {
+  const { listCode } = props;
+  const remote = isServerSearch(listCode);
+  const [opened, setOpened] = useState(false);
+  const [term, setTerm] = useState('');
+  const debounced = useDebounced(term.trim(), 250);
+  const full = useLookupList(remote ? null : listCode);
+  const found = useLookupSearch(remote ? listCode : null, debounced, opened);
+  const selected = props.multiple ? props.value : props.value ? [props.value] : [];
+  const saved = useLookupCodes(remote ? listCode : null, selected);
+  const home = listCode ? MASTER_HOME[listCode] : undefined;
+  const common = {
+    items: remote ? (opened ? found.data : undefined) : full.data,
+    loading: remote ? found.isFetching || (opened && !found.data) : full.isLoading,
+    known: remote ? saved.data : undefined,
+    onTermChange: remote ? setTerm : undefined,
+    onOpen: remote ? () => setOpened(true) : undefined,
+    more: remote && (found.data?.length ?? 0) >= SEARCH_TOP,
+    footer: props.footer ?? (home && <>Maintained in <Link to={home.to}>{home.label}</Link></>),
+  };
+  return props.multiple ? <SearchSelect {...props} {...common} /> : <SearchSelect {...props} {...common} />;
 }
 
 const MASTER_NAMES: Record<MasterKind, string> = { locations: 'location', departments: 'department', categories: 'category' };
@@ -226,22 +273,18 @@ export function MasterSelect({ master, value, onChange, label, emptyLabel, requi
   exclude?: ReadonlySet<string>;
   id?: string;
 }) {
-  const list = useMaster(master);
   const autoId = useId();
   const inputId = id ?? autoId;
-  const home = MASTER_HOME[MASTER_LISTS[master]];
   const control = (
-    <SearchSelect
+    <LookupSelect
+      listCode={MASTER_LISTS[master]}
       id={inputId}
-      items={list.data}
-      loading={list.isLoading}
       value={value}
       onChange={onChange}
       disabled={disabled}
       exclude={exclude}
       emptyLabel={required ? undefined : (emptyLabel ?? `No ${MASTER_NAMES[master]}`)}
       placeholder={`Choose a ${MASTER_NAMES[master]}`}
-      footer={home && <>Maintained in <Link to={home.to}>{home.label}</Link></>}
     />
   );
   if (!label) return control;

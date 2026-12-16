@@ -1,3 +1,4 @@
+using System.Text.Json;
 using Ams.Configuration.Application.Abstractions;
 using Ams.Infrastructure.Data.Sql;
 
@@ -8,14 +9,20 @@ internal sealed class LookupRepository(IStoredProcedureExecutor sp) : ILookupRep
     public Task<IReadOnlyList<LookupListSummary>> ListAsync(CancellationToken cancellationToken) =>
         sp.QueryAsync<LookupListSummary>(new SpCommand("Configuration.usp_LookupList_List"), cancellationToken);
 
-    public Task<LookupListDetails?> GetAsync(string listCode, CancellationToken cancellationToken) =>
+    public Task<LookupListDetails?> GetAsync(string listCode, LookupQuery query, CancellationToken cancellationToken) =>
         sp.QueryMultipleAsync(
-            new SpCommand("Configuration.usp_LookupList_Get", new { ListCode = listCode }),
+            new SpCommand("Configuration.usp_LookupList_Get", new
+            {
+                ListCode = listCode,
+                Search = string.IsNullOrWhiteSpace(query.Search) ? null : query.Search.Trim(),
+                CodesJson = query.Codes is null ? null : JsonSerializer.Serialize(query.Codes),
+                query.Top,
+            }),
             async grid =>
             {
                 var list = await grid.ReadSingleOrDefaultAsync<ListRow>().ConfigureAwait(false);
                 var items = (await grid.ReadAsync<LookupItem>().ConfigureAwait(false)).ToList();
-                return list is null ? null : new LookupListDetails(list.Code, list.Name, list.IsActive, items, list.IsSystem);
+                return list is null ? null : new LookupListDetails(list.Code, list.Name, list.IsActive, items, list.IsSystem, list.ServerSearch);
             },
             cancellationToken);
 
@@ -31,5 +38,7 @@ internal sealed class LookupRepository(IStoredProcedureExecutor sp) : ILookupRep
         public bool IsActive { get; init; }
 
         public bool IsSystem { get; init; }
+
+        public bool ServerSearch { get; init; }
     }
 }

@@ -23,7 +23,7 @@ public interface ILookupRepository
 {
     Task<IReadOnlyList<LookupListSummary>> ListAsync(CancellationToken cancellationToken);
 
-    Task<LookupListDetails?> GetAsync(string listCode, CancellationToken cancellationToken);
+    Task<LookupListDetails?> GetAsync(string listCode, LookupQuery query, CancellationToken cancellationToken);
 
     Task SaveAsync(string listCode, string name, bool isActive, string itemsJson, CancellationToken cancellationToken);
 }

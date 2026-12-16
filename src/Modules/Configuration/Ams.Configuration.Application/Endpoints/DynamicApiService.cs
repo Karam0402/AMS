@@ -1,3 +1,4 @@
+using Ams.Configuration.Application.Lookups;
 using System.Text.Json;
 using Ams.Configuration.Application.Abstractions;
 using Ams.Configuration.Domain.Endpoints;
@@ -113,13 +114,7 @@ public sealed class DynamicApiService(
             return Error.Failure("PROCEDURE_UNAVAILABLE", "This endpoint's form is no longer published.");
         }
 
-        var lookupItems = new Dictionary<string, IReadOnlySet<string>>(StringComparer.Ordinal);
-        foreach (var listCode in form.Definition.Fields.Where(f => !f.Hidden && f.LookupList is not null).Select(f => f.LookupList!).Distinct(StringComparer.Ordinal))
-        {
-            var list = await lookups.GetAsync(listCode, cancellationToken).ConfigureAwait(false);
-            lookupItems[listCode] = list is { IsActive: true } ? list.Items.Where(i => i.IsActive).Select(i => i.Code).ToHashSet(StringComparer.Ordinal) : new HashSet<string>();
-        }
-
+        var lookupItems = await LookupChoices.LoadAsync(lookups, form.Definition, body ?? default, cancellationToken).ConfigureAwait(false);
         var checkedData = RecordDataValidator.Validate(form.Definition, body ?? default, lookupItems, null);
         if (!checkedData.IsValid)
         {
