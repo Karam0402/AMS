@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { NavLink, useLocation } from 'react-router';
 import { useAuth } from '../auth/AuthContext';
 
@@ -37,7 +37,11 @@ function readOpen(): Record<string, boolean> {
   try { return JSON.parse(localStorage.getItem(STORE) ?? '{}') as Record<string, boolean>; } catch { return {}; }
 }
 
-export function SideNav() {
+/**
+  collapsed: the menu is a slim strip of icons. Quick links stay one click away; a section icon opens a small panel
+  with that section's pages; the search icon expands the menu and puts the cursor in the search box.
+*/
+export function SideNav({ collapsed = false, onExpand }: { collapsed?: boolean; onExpand?: () => void }) {
   const { can } = useAuth();
   const location = useLocation();
   const any = (...p: string[]) => p.some(can);
@@ -106,11 +110,55 @@ export function SideNav() {
     ? sections.flatMap((s) => s.items.filter((i) => i.label.toLowerCase().includes(term) || s.label.toLowerCase().includes(term)).map((i) => ({ ...i, section: s })))
     : [];
 
+  const [flyout, setFlyout] = useState<string | null>(null);
+  const railRef = useRef<HTMLDivElement>(null);
+  const searchRef = useRef<HTMLInputElement>(null);
+  useEffect(() => setFlyout(null), [location.pathname, collapsed]);
+  useEffect(() => {
+    if (!flyout) return;
+    const close = (e: MouseEvent) => { if (!railRef.current?.contains(e.target as Node)) setFlyout(null); };
+    const esc = (e: KeyboardEvent) => { if (e.key === 'Escape') setFlyout(null); };
+    document.addEventListener('mousedown', close);
+    document.addEventListener('keydown', esc);
+    return () => { document.removeEventListener('mousedown', close); document.removeEventListener('keydown', esc); };
+  }, [flyout]);
+  const [focusSearch, setFocusSearch] = useState(false);
+  useEffect(() => {
+    if (!collapsed && focusSearch) { searchRef.current?.focus(); setFocusSearch(false); }
+  }, [collapsed, focusSearch]);
+
+  if (collapsed) {
+    const railLink = ({ isActive }: { isActive: boolean }) => (isActive ? 'rail-btn active' : 'rail-btn');
+    return (
+      <div className="rail" ref={railRef}>
+        <button type="button" className="rail-btn" title="Search the menu" aria-label="Search the menu" onClick={() => { setFocusSearch(true); onExpand?.(); }}>{Icons.search}</button>
+        {quick.map((q) => (
+          <NavLink key={q.to} to={q.to} end={q.end} className={q.to.includes('?') ? 'rail-btn' : railLink} title={q.label} aria-label={q.label}>{q.icon}</NavLink>
+        ))}
+        <hr className="nav-divider" />
+        {sections.map((s) => (
+          <div key={s.key} className="rail-section">
+            <button type="button" className={s.key === current ? 'rail-btn current' : 'rail-btn'} title={s.label} aria-label={s.label}
+              aria-haspopup="menu" aria-expanded={flyout === s.key} onClick={() => setFlyout(flyout === s.key ? null : s.key)}>
+              {s.icon}
+            </button>
+            {flyout === s.key && (
+              <div className="rail-flyout" role="menu" aria-label={s.label}>
+                <p className="rail-flyout-title">{s.label}</p>
+                {s.items.map((i) => <NavLink key={i.to} to={i.to} end={i.end} className={link} role="menuitem">{i.label}</NavLink>)}
+              </div>
+            )}
+          </div>
+        ))}
+      </div>
+    );
+  }
+
   return (
     <>
       <label className="nav-search">
         {Icons.search}
-        <input type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search" aria-label="Search the menu"
+        <input ref={searchRef} type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search" aria-label="Search the menu"
           onKeyDown={(e) => { if (e.key === 'Escape') setQuery(''); }} />
       </label>
 
@@ -133,7 +181,7 @@ export function SideNav() {
               {quickOpen && (
                 <div className="nav-quick">
                   {quick.map((q) => (
-                    <NavLink key={q.to} to={q.to} end={q.end} className={link}>{q.icon}<span>{q.label}</span></NavLink>
+                    <NavLink key={q.to} to={q.to} end={q.end} className={q.to.includes('?') ? 'nav-item' : link}>{q.icon}<span>{q.label}</span></NavLink>
                   ))}
                 </div>
               )}

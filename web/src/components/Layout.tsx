@@ -62,6 +62,11 @@ function UserMenu() {
 
 export function Layout() {
   const { user } = useAuth();
+  // On wide screens the menu folds to a strip of icons; the choice is remembered on this device.
+  const [collapsed, setCollapsed] = useState(() => localStorage.getItem('ams.nav.collapsed') === '1');
+  useEffect(() => { localStorage.setItem('ams.nav.collapsed', collapsed ? '1' : '0'); }, [collapsed]);
+  const narrow = () => window.matchMedia('(max-width: 860px)').matches;
+
   // Below 860px the menu becomes a drawer opened from the top bar; it closes on every page change.
   const [menuOpen, setMenuOpen] = useState(false);
   const location = useLocation();
@@ -74,9 +79,12 @@ export function Layout() {
   }, [menuOpen]);
 
   return (
-    <div className={menuOpen ? 'shell menu-open' : 'shell'}>
+    <div className={`shell${menuOpen ? ' menu-open' : ''}${collapsed ? ' nav-collapsed' : ''}`}>
       <header className="topbar">
-        <button type="button" className="menu-toggle" aria-label={menuOpen ? 'Close menu' : 'Open menu'} aria-expanded={menuOpen} aria-controls="sidenav" onClick={() => setMenuOpen(!menuOpen)}>
+        <button type="button" className="menu-toggle" aria-controls="sidenav"
+          aria-label={narrow() ? (menuOpen ? 'Close menu' : 'Open menu') : (collapsed ? 'Expand menu' : 'Collapse menu')}
+          aria-expanded={narrow() ? menuOpen : !collapsed} title={collapsed ? 'Expand menu' : 'Collapse menu'}
+          onClick={() => (narrow() ? setMenuOpen(!menuOpen) : setCollapsed(!collapsed))}>
           <span aria-hidden="true" />
         </button>
         <NavLink to="/" className="brand" aria-label="AMS home">
@@ -88,7 +96,11 @@ export function Layout() {
       </header>
       <div className="body">
         <nav className="sidenav" id="sidenav" aria-label="Main">
-          <SideNav />
+          <SideNav collapsed={collapsed && !menuOpen} onExpand={() => setCollapsed(false)} />
+          <button type="button" className="nav-collapse" onClick={() => setCollapsed(!collapsed)} aria-label={collapsed ? 'Expand menu' : 'Collapse menu'} title={collapsed ? 'Expand menu' : 'Collapse menu'}>
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m15 6-6 6 6 6" /></svg>
+            <span>Collapse menu</span>
+          </button>
         </nav>
         {menuOpen && <div className="scrim" aria-hidden="true" onClick={() => setMenuOpen(false)} />}
         <main className="main" id="main">
