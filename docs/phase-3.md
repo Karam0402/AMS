@@ -113,3 +113,41 @@ The organisation settings use the existing `Platform.Tenant.Manage` permission (
 | PUT | `/api/v1/platform/master-forms/{Organization\|Department\|Location}` | `Platform.Organization.Manage` |
 | GET, POST | `/api/v1/system/tenants` | `System.Tenants.Manage` (SYSTEM only) |
 | POST | `/api/v1/system/tenants/{code}/suspend` and `/reactivate` | `System.Tenants.Manage` (SYSTEM only) |
+
+## Step 3: logs, audit and retention
+
+Migration `0011_Log_Retention` adds time-range indexes on client logs, business audit and security events, the
+`Logging.RetentionRun` table (one row per tenant per night) and the `Platform.Logs.Export` permission. The audit and
+security immutability triggers now allow one kind of delete only: the retention procedure sets a flag on its own
+connection, and the trigger still refuses any row younger than the tenant's retention period (error 53902/53903).
+Updates are always refused.
+
+New procedures (11): `Logging.usp_ApiLog_List`, `usp_DbLog_List`, `usp_SecurityEvent_List`, `usp_BusinessAudit_List`,
+`usp_BusinessAudit_EntityHistory`, `usp_Retention_Tenants`, `usp_Retention_Status`, `usp_Retention_Purge`,
+`usp_Retention_PurgeUnassigned`, `usp_Retention_Finish`.
+
+### Step 3 endpoints
+
+| Method and path | Permission | What it does |
+| --- | --- | --- |
+| GET /platform/logs/api | Platform.Logs.Read | API calls. Filters: from, to, user, endpoint (prefix), minStatus, maxStatus, minDurationMs, failedOnly |
+| GET /platform/logs/database | Platform.Logs.Read | Stored procedure calls. Filters: procedure (prefix), minDurationMs, failedOnly |
+| GET /platform/logs/security | Platform.Logs.Read | Security events. Filters: user, eventType, failedOnly |
+| GET /platform/logs/retention | Platform.Logs.Read | Retention periods in force and the last 14 clean-ups |
+| GET /platform/audit | Platform.Audit.Read | Business audit. Filters: user, module, entityType, entityId, action |
+| GET /platform/audit/history | Platform.Audit.Read | History of one record (module, entityType, entityId) |
+| GET /platform/logs/{api,database,security}/export, /platform/audit/export | the read permission + Platform.Logs.Export | CSV, at most 100,000 rows; the export is recorded as a `LogsExported` security event |
+
+Lists are newest first, 100 rows a page (at most 500). Missing dates mean the last 24 hours; a range can be at most
+366 days. Paging is by cursor: each page returns `nextCursor`, passed back as `before`. There is no total count,
+because counting millions of log rows on every page would be slow.
+
+### Nightly clean-up
+
+A background service checks every 15 minutes. A tenant is cleaned once a day, starting between 02:00 and 06:00 in
+its own time zone (from Application setting), or at the next check if it missed a whole day. It deletes in batches of
+5,000 rows, at most 400 batches per log kind per night, so a large backlog is spread over several nights.
+Periods come from the tenant settings: API, database and client logs use `ApiLogRetentionDays` (default 90),
+security events `SecurityLogRetentionDays` (365), business audit `AuditRetentionDays` (2,555, about 7 years).
+Logs recorded before sign-in (no tenant) use 90 and 365 days. Settings: `Retention:Enabled`, `StartHour`,
+`WindowHours`, `BatchSize`, `MaxBatchesPerKind`, `CheckIntervalMinutes`.

@@ -41,6 +41,9 @@ public sealed class AmsApiFixture : IAsyncLifetime
     /// <summary>A tenant used only by the organisation master tests.</summary>
     public (int TenantId, long UserId) Orgs { get; private set; }
 
+    /// <summary>Phase 3 step 3: logs, audit and retention.</summary>
+    public (int TenantId, long UserId) Logs { get; private set; }
+
     public long DemoReaderUserId { get; private set; }
 
     public async Task InitializeAsync()
@@ -67,6 +70,7 @@ public sealed class AmsApiFixture : IAsyncLifetime
         People = migrator.SeedTenant("PEOPLE", "People Admin Test", "admin", AdminPassword, null);
         SystemTenant = migrator.SeedTenant("SYSTEM", "AMS Platform", "operator", AdminPassword, null);
         Orgs = migrator.SeedTenant("ORGS", "Organisation Test", "admin", AdminPassword, null);
+        Logs = migrator.SeedTenant("LOGS", "Logs Test", "admin", AdminPassword, null);
         DemoReaderUserId = await CreateUserWithoutRolesAsync(Demo.TenantId, "reader", ReaderPassword);
 
         AppConnectionString = new SqlConnectionStringBuilder(OwnerConnectionString)
@@ -83,6 +87,7 @@ public sealed class AmsApiFixture : IAsyncLifetime
             builder.UseSetting("Jwt:SigningKey", "integration-test-signing-key-0123456789abcdef");
             builder.UseSetting("AmsLogging:FlushIntervalMilliseconds", "60000");
             builder.UseSetting("RateLimiting:LoginPerMinute", "1000");
+            builder.UseSetting("Retention:Enabled", "false");
         });
     }
 

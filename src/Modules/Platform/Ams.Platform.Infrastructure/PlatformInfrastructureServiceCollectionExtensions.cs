@@ -21,6 +21,8 @@ public static class PlatformInfrastructureServiceCollectionExtensions
         services.AddScoped<IOrganizationRepository, OrganizationRepository>();
         services.AddScoped<ITenantAdminRepository, TenantAdminRepository>();
         services.AddScoped<ILogQueryRepository, LogQueryRepository>();
+        services.AddScoped<IRetentionRepository, RetentionRepository>();
+        services.AddHostedService<Retention.RetentionHostedService>();
         services.AddScoped<Ams.Platform.Contracts.IUserDirectory, UserDirectory>();
         services.AddScoped<ISecurityEventLogger, SecurityEventLogger>();
         services.AddScoped<PermissionProvider>();
