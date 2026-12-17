@@ -2,7 +2,7 @@
   One dropdown list. Result 1: the list (no row if not found). Result 2: its items, in display order.
   Codes starting with SYS_ are master-data lists, read live from their master tables so every module and every
   Form Builder dropdown shares one source: SYS_LOCATIONS (Core.Location), SYS_DEPARTMENTS (Core.Department),
-  SYS_ASSET_CATEGORIES (Core.Category), SYS_STATUSES (Core.Status), SYS_VENDORS (Core.Vendor), SYS_BRANCHES (Core.Branch) and SYS_MODELS (Core.Model). They are read-only here; they are kept in their own master screens.
+  SYS_ASSET_CATEGORIES (Core.Category), SYS_STATUSES (Core.Status), SYS_VENDORS (Core.Vendor), SYS_BRANDS (Core.Brand) and SYS_MODELS (Core.Model). They are read-only here; they are kept in their own master screens.
   Hint is the parent path, so two places with the same name can be told apart.
 
   Locations and departments can hold hundreds of thousands of rows, so they are ServerSearch lists: they return only
@@ -196,12 +196,12 @@ BEGIN
         RETURN;
     END;
 
-    IF @ListCode = N'SYS_BRANCHES'
+    IF @ListCode = N'SYS_BRANDS'
     BEGIN
-        SELECT N'SYS_BRANCHES' AS Code, N'Branch' AS Name, CAST(1 AS BIT) AS IsActive, CAST(1 AS BIT) AS IsSystem, CAST(0 AS BIT) AS ServerSearch;
+        SELECT N'SYS_BRANDS' AS Code, N'Brands' AS Name, CAST(1 AS BIT) AS IsActive, CAST(1 AS BIT) AS IsSystem, CAST(0 AS BIT) AS ServerSearch;
 
-        SELECT b.Code, b.Name AS Label, CAST(ROW_NUMBER() OVER (ORDER BY b.Name, b.Code) AS INT) AS SortOrder, b.IsActive, b.City AS Hint
-        FROM Core.Branch AS b
+        SELECT b.Code, b.Name AS Label, CAST(ROW_NUMBER() OVER (ORDER BY b.Name, b.Code) AS INT) AS SortOrder, b.IsActive, CAST(NULL AS NVARCHAR(200)) AS Hint
+        FROM Core.Brand AS b
         WHERE b.TenantId = @TenantId
           AND (@CodesJson IS NULL OR b.Code IN (SELECT j.value FROM OPENJSON(@CodesJson) AS j))
         ORDER BY SortOrder;
@@ -212,8 +212,8 @@ BEGIN
     BEGIN
         SELECT N'SYS_MODELS' AS Code, N'Models' AS Name, CAST(1 AS BIT) AS IsActive, CAST(1 AS BIT) AS IsSystem, CAST(0 AS BIT) AS ServerSearch;
 
-        SELECT m.Code, m.Name AS Label, CAST(ROW_NUMBER() OVER (ORDER BY m.Name, m.Code) AS INT) AS SortOrder, m.IsActive, m.Manufacturer AS Hint
-        FROM Core.Model AS m
+        SELECT m.Code, m.Name AS Label, CAST(ROW_NUMBER() OVER (ORDER BY m.Name, m.Code) AS INT) AS SortOrder, m.IsActive, br.Name AS Hint
+        FROM Core.Model AS m LEFT JOIN Core.Brand AS br ON br.BrandId = m.BrandId
         WHERE m.TenantId = @TenantId
           AND (@CodesJson IS NULL OR m.Code IN (SELECT j.value FROM OPENJSON(@CodesJson) AS j))
         ORDER BY SortOrder;

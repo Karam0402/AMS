@@ -198,15 +198,13 @@ export interface StatusTypeItem {
   statusCount: number;
 }
 
-export interface BranchItem {
-  code: string; name: string; organizationCode?: string | null; organizationName?: string | null; locationCode?: string | null; locationName?: string | null;
-  contactName?: string | null; email?: string | null; phone?: string | null; addressLine1?: string | null; addressLine2?: string | null;
-  city?: string | null; state?: string | null; postalCode?: string | null; country?: string | null; isActive: boolean;
+export interface BrandItem {
+  code: string; name: string; description?: string | null; website?: string | null; isActive: boolean; modelCount: number;
   changedBy?: string | null; changedAt?: string | null; rowVersion: string;
 }
 
 export interface ModelItem {
-  code: string; name: string; categoryCode?: string | null; categoryName?: string | null; manufacturer?: string | null; modelNumber?: string | null;
+  code: string; name: string; brandCode?: string | null; brandName?: string | null; categoryCode?: string | null; categoryName?: string | null; modelNumber?: string | null;
   description?: string | null; isActive: boolean; changedBy?: string | null; changedAt?: string | null; rowVersion: string;
 }
 

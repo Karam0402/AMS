@@ -59,27 +59,27 @@ internal static class OrganizationEndpoints
             .WithSummary("Create or update a status. Deactivate instead of delete.")
             .Produces<ApiResponse<Saved>>();
 
-        // Branches and models appear in every module's screens, so anyone signed in can read them.
-        platform.MapGet("/branches", async (bool? includeInactive, IOrganizationService service, HttpContext http, IRequestContext ctx, CancellationToken ct) =>
-                (await service.ListBranchesAsync(includeInactive ?? false, ct)).ToHttpResult(http, ctx))
+        // Brands and models appear in every module's screens, so anyone signed in can read them.
+        platform.MapGet("/brands", async (bool? includeInactive, IOrganizationService service, HttpContext http, IRequestContext ctx, CancellationToken ct) =>
+                (await service.ListBrandsAsync(includeInactive ?? false, ct)).ToHttpResult(http, ctx))
             .RequireAuthorization()
-            .WithName("Platform.Branches.List")
-            .WithSummary("The organisation's branches, with company, location and last change.")
-            .Produces<ApiResponse<IReadOnlyList<BranchItem>>>();
+            .WithName("Platform.Brands.List")
+            .WithSummary("The organisation's brands, with model counts and last change.")
+            .Produces<ApiResponse<IReadOnlyList<BrandItem>>>();
 
-        platform.MapPut("/branches/{code}", async (string code, SaveBranchRequest request, IOrganizationService service, HttpContext http, IRequestContext ctx, CancellationToken ct) =>
-                (await service.SaveBranchAsync(code, request, ct)).ToHttpResult(http, ctx))
-            .Validate<SaveBranchRequest>()
+        platform.MapPut("/brands/{code}", async (string code, SaveBrandRequest request, IOrganizationService service, HttpContext http, IRequestContext ctx, CancellationToken ct) =>
+                (await service.SaveBrandAsync(code, request, ct)).ToHttpResult(http, ctx))
+            .Validate<SaveBrandRequest>()
             .RequirePermission(Manage)
-            .WithName("Platform.Branches.Save")
-            .WithSummary("Create or update a branch. Deactivate instead of delete.")
+            .WithName("Platform.Brands.Save")
+            .WithSummary("Create or update a brand. Deactivate instead of delete.")
             .Produces<ApiResponse<Saved>>();
 
         platform.MapGet("/models", async (bool? includeInactive, IOrganizationService service, HttpContext http, IRequestContext ctx, CancellationToken ct) =>
                 (await service.ListModelsAsync(includeInactive ?? false, ct)).ToHttpResult(http, ctx))
             .RequireAuthorization()
             .WithName("Platform.Models.List")
-            .WithSummary("The organisation's asset models (make and model number), with category and last change.")
+            .WithSummary("The organisation's asset models, with brand, category and last change.")
             .Produces<ApiResponse<IReadOnlyList<ModelItem>>>();
 
         platform.MapPut("/models/{code}", async (string code, SaveModelRequest request, IOrganizationService service, HttpContext http, IRequestContext ctx, CancellationToken ct) =>

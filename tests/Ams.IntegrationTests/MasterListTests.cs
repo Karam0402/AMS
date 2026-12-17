@@ -262,40 +262,34 @@ public class MasterListTests(AmsApiFixture fixture)
     }
 
     [Fact]
-    public async Task Branches_and_models_are_core_masters_linked_to_company_location_and_category()
+    public async Task Brands_and_models_are_core_masters_and_a_model_links_a_brand_and_category()
     {
         var c = await AdminAsync();
         var p = Prefix();
-        await DataAsync(await c.PutAsJsonAsync($"/api/v1/platform/locations/{p}L", new { name = "Depot " + p, locationType = "Site", isActive = true }));
-        await DataAsync(await c.PutAsJsonAsync($"/api/v1/platform/organizations/{p}O", new { name = "Co " + p, isActive = true }));
         await DataAsync(await c.PutAsJsonAsync($"/api/v1/asset/categories/{p}C", new { name = "Laptops " + p, isActive = true }));
 
-        await DataAsync(await c.PutAsJsonAsync($"/api/v1/platform/branches/{p}B", new
-        {
-            name = "Jaipur branch " + p, organizationCode = (p + "O").ToLowerInvariant(), locationCode = p + "L", contactName = "Ravi",
-            email = "ravi@example.com", phone = "0141", addressLine1 = "MI Road", city = "Jaipur", state = "Rajasthan", postalCode = "302001", country = "India", isActive = true,
-        }));
-        var branch = (await DataAsync(await c.GetAsync("/api/v1/platform/branches"))).GetProperty("data").EnumerateArray().Single(b => b.GetProperty("code").GetString() == p + "B");
-        Assert.Equal("Co " + p, branch.GetProperty("organizationName").GetString());
-        Assert.Equal("Depot " + p, branch.GetProperty("locationName").GetString());
-        Assert.Equal("Jaipur", branch.GetProperty("city").GetString());
-        Assert.Equal("UNKNOWN_LOCATION", (await DataAsync(await c.PutAsJsonAsync($"/api/v1/platform/branches/{p}X", new { name = "X", locationCode = p + "NOPE", isActive = true }), HttpStatusCode.NotFound)).ErrorCode());
+        await DataAsync(await c.PutAsJsonAsync($"/api/v1/platform/brands/{p}B", new { name = "Dell " + p, description = "Laptops and desktops", website = "https://www.dell.com", isActive = true }));
+        await DataAsync(await c.PutAsJsonAsync($"/api/v1/platform/models/{p}M", new { name = "Latitude 5440", brandCode = (p + "B").ToLowerInvariant(), categoryCode = p + "C", modelNumber = "5440", isActive = true }));
 
-        await DataAsync(await c.PutAsJsonAsync($"/api/v1/platform/models/{p}M", new { name = "Latitude 5440", categoryCode = p + "C", manufacturer = "Dell", modelNumber = "5440", isActive = true }));
+        var brand = (await DataAsync(await c.GetAsync("/api/v1/platform/brands"))).GetProperty("data").EnumerateArray().Single(b => b.GetProperty("code").GetString() == p + "B");
+        Assert.Equal("https://www.dell.com", brand.GetProperty("website").GetString());
+        Assert.Equal(1, brand.GetProperty("modelCount").GetInt32());
+
         var model = (await DataAsync(await c.GetAsync("/api/v1/platform/models"))).GetProperty("data").EnumerateArray().Single(m => m.GetProperty("code").GetString() == p + "M");
+        Assert.Equal("Dell " + p, model.GetProperty("brandName").GetString());
         Assert.Equal("Laptops " + p, model.GetProperty("categoryName").GetString());
-        Assert.Equal("Dell", model.GetProperty("manufacturer").GetString());
+        Assert.Equal("UNKNOWN_BRAND", (await DataAsync(await c.PutAsJsonAsync($"/api/v1/platform/models/{p}X", new { name = "X", brandCode = p + "NOPE", isActive = true }), HttpStatusCode.NotFound)).ErrorCode());
         Assert.Equal("UNKNOWN_CATEGORY", (await DataAsync(await c.PutAsJsonAsync($"/api/v1/platform/models/{p}X", new { name = "X", categoryCode = p + "NOPE", isActive = true }), HttpStatusCode.NotFound)).ErrorCode());
 
-        // Saving again with a stale row version is refused.
         var stale = model.GetProperty("rowVersion").GetString();
-        await DataAsync(await c.PutAsJsonAsync($"/api/v1/platform/models/{p}M", new { name = "Latitude 5450", manufacturer = "Dell", isActive = true, rowVersion = stale }));
+        await DataAsync(await c.PutAsJsonAsync($"/api/v1/platform/models/{p}M", new { name = "Latitude 5450", brandCode = p + "B", isActive = true, rowVersion = stale }));
         Assert.Equal("MODEL_CHANGED", (await DataAsync(await c.PutAsJsonAsync($"/api/v1/platform/models/{p}M", new { name = "Old", isActive = true, rowVersion = stale }), HttpStatusCode.Conflict)).ErrorCode());
 
-        foreach (var (list, code, hint) in new[] { ("SYS_BRANCHES", p + "B", "Jaipur"), ("SYS_MODELS", p + "M", "Dell") })
+        foreach (var (list, code, hint) in new[] { ("SYS_BRANDS", p + "B", (string?)null), ("SYS_MODELS", p + "M", "Dell " + p) })
         {
             var items = (await DataAsync(await c.GetAsync($"/api/v1/configuration/lookups/{list}"))).GetProperty("data").GetProperty("items");
-            Assert.Contains(items.EnumerateArray(), i => i.GetProperty("code").GetString() == code && i.GetProperty("hint").GetString() == hint);
+            var item = items.EnumerateArray().Single(i => i.GetProperty("code").GetString() == code);
+            Assert.Equal(hint, item.TryGetProperty("hint", out var h) && h.ValueKind == System.Text.Json.JsonValueKind.String ? h.GetString() : null);
         }
     }
 }

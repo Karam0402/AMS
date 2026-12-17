@@ -1,5 +1,5 @@
-/* Branches (Core.Branch), with their company, location and last change, name order. */
-CREATE OR ALTER PROCEDURE Core.usp_Branch_List
+/* Brands (Core.Brand), with how many models each has and the last change, name order. */
+CREATE OR ALTER PROCEDURE Core.usp_Brand_List
     @IncludeInactive BIT = 0,
     @TenantId        INT,
     @UserId          BIGINT,
@@ -10,12 +10,10 @@ BEGIN
     IF @TenantId IS NULL OR @TenantId <> CAST(SESSION_CONTEXT(N'TenantId') AS INT)
         THROW 53001, 'TENANT_MISMATCH|The request tenant does not match the connection tenant.', 1;
 
-    SELECT b.Code, b.Name, o.Code AS OrganizationCode, o.Name AS OrganizationName, l.Code AS LocationCode, l.Name AS LocationName,
-           b.ContactName, b.Email, b.Phone, b.AddressLine1, b.AddressLine2, b.City, b.State, b.PostalCode, b.Country, b.IsActive,
+    SELECT b.Code, b.Name, b.Description, b.Website, b.IsActive,
+           (SELECT COUNT(*) FROM Core.Model m WHERE m.TenantId = @TenantId AND m.BrandId = b.BrandId) AS ModelCount,
            COALESCE(mu.DisplayName, cu.DisplayName) AS ChangedBy, COALESCE(b.ModifiedAt, b.CreatedAt) AS ChangedAt, b.RowVer
-    FROM Core.Branch b
-    LEFT JOIN Core.Organization o ON o.OrganizationId = b.OrganizationId
-    LEFT JOIN Core.Location l ON l.LocationId = b.LocationId
+    FROM Core.Brand b
     LEFT JOIN Security.UserAccount mu ON mu.UserId = b.ModifiedBy
     LEFT JOIN Security.UserAccount cu ON cu.UserId = b.CreatedBy
     WHERE b.TenantId = @TenantId AND (@IncludeInactive = 1 OR b.IsActive = 1)

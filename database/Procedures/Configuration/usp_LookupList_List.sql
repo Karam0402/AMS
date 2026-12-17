@@ -17,8 +17,8 @@ BEGIN
         SELECT N'SYS_STATUSES', N'Statuses', 1,
                (SELECT COUNT(*) FROM Core.Status WHERE TenantId = @TenantId AND IsActive = 1), 1, 0
         UNION ALL
-        SELECT N'SYS_BRANCHES', N'Branch', 1,
-               (SELECT COUNT(*) FROM Core.Branch WHERE TenantId = @TenantId AND IsActive = 1), 1, 0
+        SELECT N'SYS_BRANDS', N'Brands', 1,
+               (SELECT COUNT(*) FROM Core.Brand WHERE TenantId = @TenantId AND IsActive = 1), 1, 0
         UNION ALL
         SELECT N'SYS_MODELS', N'Models', 1,
                (SELECT COUNT(*) FROM Core.Model WHERE TenantId = @TenantId AND IsActive = 1), 1, 0

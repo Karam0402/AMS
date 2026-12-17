@@ -135,25 +135,15 @@ public sealed class TenantUsage
     public DateTime? LastSignInAt { get; init; }
 }
 
-/// <summary>A branch office: optionally of one company and at one location. Flat (no parent/child).</summary>
-public sealed class BranchItem
+/// <summary>A brand (make) that asset models belong to. Flat (no parent/child).</summary>
+public sealed class BrandItem
 {
     public required string Code { get; init; }
     public required string Name { get; init; }
-    public string? OrganizationCode { get; init; }
-    public string? OrganizationName { get; init; }
-    public string? LocationCode { get; init; }
-    public string? LocationName { get; init; }
-    public string? ContactName { get; init; }
-    public string? Email { get; init; }
-    public string? Phone { get; init; }
-    public string? AddressLine1 { get; init; }
-    public string? AddressLine2 { get; init; }
-    public string? City { get; init; }
-    public string? State { get; init; }
-    public string? PostalCode { get; init; }
-    public string? Country { get; init; }
+    public string? Description { get; init; }
+    public string? Website { get; init; }
     public bool IsActive { get; init; }
+    public int ModelCount { get; init; }
     public string? ChangedBy { get; init; }
     public DateTime? ChangedAt { get; init; }
 
@@ -164,14 +154,15 @@ public sealed class BranchItem
     public string RowVersion => Ams.SharedKernel.Api.RowVersion.Encode(RowVer);
 }
 
-/// <summary>An asset model (make and model number), optionally of one category. Flat (no parent/child).</summary>
+/// <summary>An asset model, optionally of one brand and one category. Flat (no parent/child).</summary>
 public sealed class ModelItem
 {
     public required string Code { get; init; }
     public required string Name { get; init; }
     public string? CategoryCode { get; init; }
     public string? CategoryName { get; init; }
-    public string? Manufacturer { get; init; }
+    public string? BrandCode { get; init; }
+    public string? BrandName { get; init; }
     public string? ModelNumber { get; init; }
     public string? Description { get; init; }
     public bool IsActive { get; init; }

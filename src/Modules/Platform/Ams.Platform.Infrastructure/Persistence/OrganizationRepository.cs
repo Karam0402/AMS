@@ -70,26 +70,17 @@ internal sealed class OrganizationRepository(IStoredProcedureExecutor sp) : IOrg
             }),
             cancellationToken).ConfigureAwait(false);
 
-    public Task<IReadOnlyList<BranchItem>> ListBranchesAsync(bool includeInactive, CancellationToken cancellationToken) =>
-        sp.QueryAsync<BranchItem>(new SpCommand("Core.usp_Branch_List", new { IncludeInactive = includeInactive }), cancellationToken);
+    public Task<IReadOnlyList<BrandItem>> ListBrandsAsync(bool includeInactive, CancellationToken cancellationToken) =>
+        sp.QueryAsync<BrandItem>(new SpCommand("Core.usp_Brand_List", new { IncludeInactive = includeInactive }), cancellationToken);
 
-    public async Task<bool> SaveBranchAsync(string code, SaveBranchRequest request, byte[]? expectedRowVersion, CancellationToken cancellationToken) =>
+    public async Task<bool> SaveBrandAsync(string code, SaveBrandRequest request, byte[]? expectedRowVersion, CancellationToken cancellationToken) =>
         await sp.QuerySingleOrDefaultAsync<bool>(
-            new SpCommand("Core.usp_Branch_Save", new
+            new SpCommand("Core.usp_Brand_Save", new
             {
                 Code = code,
                 Name = request.Name.Trim(),
-                OrganizationCode = Upper(request.OrganizationCode),
-                LocationCode = Upper(request.LocationCode),
-                ContactName = Text(request.ContactName),
-                Email = Text(request.Email),
-                Phone = Text(request.Phone),
-                AddressLine1 = Text(request.AddressLine1),
-                AddressLine2 = Text(request.AddressLine2),
-                City = Text(request.City),
-                State = Text(request.State),
-                PostalCode = Text(request.PostalCode),
-                Country = Text(request.Country),
+                Description = Text(request.Description),
+                Website = Text(request.Website),
                 request.IsActive,
                 ExpectedRowVer = expectedRowVersion,
             }),
@@ -105,7 +96,7 @@ internal sealed class OrganizationRepository(IStoredProcedureExecutor sp) : IOrg
                 Code = code,
                 Name = request.Name.Trim(),
                 CategoryCode = Upper(request.CategoryCode),
-                Manufacturer = Text(request.Manufacturer),
+                BrandCode = Upper(request.BrandCode),
                 ModelNumber = Text(request.ModelNumber),
                 Description = Text(request.Description),
                 request.IsActive,

@@ -19,9 +19,9 @@ public interface IOrganizationService
 
     Task<Result<Saved>> SaveStatusAsync(string code, SaveStatusRequest request, CancellationToken cancellationToken);
 
-    Task<Result<IReadOnlyList<BranchItem>>> ListBranchesAsync(bool includeInactive, CancellationToken cancellationToken);
+    Task<Result<IReadOnlyList<BrandItem>>> ListBrandsAsync(bool includeInactive, CancellationToken cancellationToken);
 
-    Task<Result<Saved>> SaveBranchAsync(string code, SaveBranchRequest request, CancellationToken cancellationToken);
+    Task<Result<Saved>> SaveBrandAsync(string code, SaveBrandRequest request, CancellationToken cancellationToken);
 
     Task<Result<IReadOnlyList<ModelItem>>> ListModelsAsync(bool includeInactive, CancellationToken cancellationToken);
 
@@ -101,10 +101,10 @@ public sealed partial class OrganizationService(IOrganizationRepository reposito
         return new Saved(normalized, created);
     }
 
-    public async Task<Result<IReadOnlyList<BranchItem>>> ListBranchesAsync(bool includeInactive, CancellationToken cancellationToken) =>
-        Result<IReadOnlyList<BranchItem>>.Success(await repository.ListBranchesAsync(includeInactive, cancellationToken).ConfigureAwait(false));
+    public async Task<Result<IReadOnlyList<BrandItem>>> ListBrandsAsync(bool includeInactive, CancellationToken cancellationToken) =>
+        Result<IReadOnlyList<BrandItem>>.Success(await repository.ListBrandsAsync(includeInactive, cancellationToken).ConfigureAwait(false));
 
-    public async Task<Result<Saved>> SaveBranchAsync(string code, SaveBranchRequest request, CancellationToken cancellationToken)
+    public async Task<Result<Saved>> SaveBrandAsync(string code, SaveBrandRequest request, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(request);
         if (!TryCode(code, out var normalized))
@@ -117,7 +117,7 @@ public sealed partial class OrganizationService(IOrganizationRepository reposito
             return InvalidRowVersion;
         }
 
-        var created = await repository.SaveBranchAsync(normalized, request, expected, cancellationToken).ConfigureAwait(false);
+        var created = await repository.SaveBrandAsync(normalized, request, expected, cancellationToken).ConfigureAwait(false);
         return new Saved(normalized, created);
     }
 
