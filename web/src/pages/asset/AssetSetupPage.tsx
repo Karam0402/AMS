@@ -1,44 +1,40 @@
 import { Link } from 'react-router';
 import { useState } from 'react';
-import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api } from '../../api/client';
-import type { AssetTypeItem, CategoryItem, VendorItem } from '../../api/asset';
+import type { AssetTypeItem, CategoryItem } from '../../api/asset';
 import { qs } from '../../api/platform';
-import type { FormSummary, PagedList } from '../../api/types';
+import type { FormSummary } from '../../api/types';
 import { useAuth } from '../../auth/AuthContext';
 import { HistoryPanel } from '../../components/History';
 import { Tabs } from '../../components/Tabs';
 import { MasterSelect } from '../../components/SearchSelect';
 import { ChangedCell, MasterHistory, MasterToolbar, MemoryTree, SortTh, filterByText, sortRows, treeOrder, type MasterView, type SortState } from '../../components/MasterParts';
-import { Dialog, ErrorAlert, Pager, SearchBox, useDebounced } from '../../components/ui';
+import { Dialog, ErrorAlert } from '../../components/ui';
 
-type SetupTab = 'types' | 'vendors';
-const CODE = /^[A-Z0-9][A-Z0-9._-]{0,49}$/;
+export const CODE = /^[A-Z0-9][A-Z0-9._-]{0,49}$/;
 
-/** Asset types and vendors. Categories are an organisation master (Administration › Organisation › Categories). */
+/** Asset types. Categories and vendors are organisation masters (Administration › Organisation). */
 export function AssetSetupPage() {
-  const [tab, setTab] = useState<SetupTab>('types');
   return (
     <>
       <div className="page-head">
         <div>
           <p className="crumbs">Assets</p>
           <h1 className="page-title">Asset setup</h1>
-          <p className="sub">Each type belongs to a category (kept under <Link to="/admin/organisation?tab=categories">Organisation › Categories</Link>) and can have its own custom fields from a form. Vendors are who you buy from.</p>
+          <p className="sub">Each type belongs to a category and can have its own custom fields from a form. Categories and vendors are kept under <Link to="/admin/organisation?tab=categories">Organisation › Categories</Link> and <Link to="/admin/organisation?tab=vendors">Organisation › Vendors</Link>.</p>
         </div>
       </div>
-      <Tabs tabs={[{ id: 'types', label: 'Asset types' }, { id: 'vendors', label: 'Vendors' }]} value={tab} onChange={setTab} label="Asset setup" />
-      {tab === 'types' && <Types />}
-      {tab === 'vendors' && <Vendors />}
+      <Types />
     </>
   );
 }
 
-function ActiveChip({ active }: { active: boolean }) {
+export function ActiveChip({ active }: { active: boolean }) {
   return active ? <span className="chip published">Active</span> : <span className="chip neutral">Inactive</span>;
 }
 
-function CodeField({ value, onChange, locked }: { value: string; onChange: (v: string) => void; locked: boolean }) {
+export function CodeField({ value, onChange, locked }: { value: string; onChange: (v: string) => void; locked: boolean }) {
   const invalid = !locked && !!value && !CODE.test(value);
   return (
     <label className="field">
@@ -242,81 +238,3 @@ function TypeDialog({ item, onClose }: { item: AssetTypeItem | null; onClose: ()
   );
 }
 
-// ---------- Vendors ----------
-
-function Vendors() {
-  const { can } = useAuth();
-  const [search, setSearch] = useState('');
-  const [inactive, setInactive] = useState(false);
-  const [page, setPage] = useState(1);
-  const [open, setOpen] = useState<VendorItem | 'new' | null>(null);
-  const term = useDebounced(search.trim());
-  const list = useQuery({
-    queryKey: ['asset-vendors', term, inactive, page],
-    queryFn: () => api.get<PagedList<VendorItem>>(`/asset/vendors${qs({ search: term, includeInactive: inactive, page, pageSize: 25 })}`),
-    placeholderData: keepPreviousData,
-  });
-  return (
-    <>
-      <div className="toolbar">
-        <SearchBox busy={list.isFetching} value={search} onChange={(v) => { setSearch(v); setPage(1); }} placeholder="Search code, name or tax number" label="Search vendors" />
-        <label className="check"><input type="checkbox" checked={inactive} onChange={(e) => setInactive(e.target.checked)} /> Show inactive</label>
-        {can('Asset.Masters.Manage') && <button type="button" className="btn primary" style={{ marginLeft: 'auto' }} onClick={() => setOpen('new')}>New vendor</button>}
-      </div>
-      <ErrorAlert error={list.error} />
-      <div className="table-wrap">
-        <table className="t clickable">
-          <thead><tr><th>Vendor</th><th>Code</th><th>Contact</th><th>Tax number</th><th>Assets</th><th>Status</th></tr></thead>
-          <tbody>
-            {list.data?.items.map((v) => (
-              <tr key={v.code} tabIndex={0} onClick={() => setOpen(v)} onKeyDown={(e) => e.key === 'Enter' && setOpen(v)}>
-                <td>{v.name}</td><td className="num">{v.code}</td><td>{v.contactName}<div className="help">{[v.email, v.phone].filter(Boolean).join(' · ')}</div></td><td className="num">{v.taxNumber}</td><td>{v.assetCount}</td><td><ActiveChip active={v.isActive} /></td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-        {list.data?.items.length === 0 && <div className="empty">{term ? 'No vendors match.' : 'No vendors yet.'}</div>}
-      </div>
-      {list.data && <Pager busy={list.isFetching} page={page} pageSize={25} total={list.data.total} onPage={setPage} />}
-      {open && <VendorDialog item={open === 'new' ? null : open} onClose={() => setOpen(null)} />}
-    </>
-  );
-}
-
-function VendorDialog({ item, onClose }: { item: VendorItem | null; onClose: () => void }) {
-  const { can } = useAuth();
-  const canManage = can('Asset.Masters.Manage');
-  const queryClient = useQueryClient();
-  const [tab, setTab] = useState<'details' | 'history'>('details');
-  const [f, setF] = useState({ code: item?.code ?? '', name: item?.name ?? '', contactName: item?.contactName ?? '', email: item?.email ?? '', phone: item?.phone ?? '', taxNumber: item?.taxNumber ?? '', address: item?.address ?? '', isActive: item?.isActive ?? true });
-  const blank = (s: string) => s.trim() || null;
-  const save = useMutation({
-    mutationFn: () => api.put(`/asset/vendors/${encodeURIComponent(f.code)}`, { name: f.name.trim(), contactName: blank(f.contactName), email: blank(f.email), phone: blank(f.phone), taxNumber: blank(f.taxNumber), address: blank(f.address), isActive: f.isActive, rowVersion: item?.rowVersion ?? null }),
-    onSuccess: async () => { await queryClient.invalidateQueries({ queryKey: ['asset-vendors'] }); await queryClient.invalidateQueries({ queryKey: ['asset-vendors-all'] }); onClose(); },
-  });
-  const text = (key: 'contactName' | 'email' | 'phone' | 'taxNumber', label: string, type = 'text') => (
-    <label className="field"><span className="label">{label}</span><input className="input" type={type} value={f[key]} disabled={!canManage} onChange={(e) => setF({ ...f, [key]: e.target.value })} /></label>
-  );
-  return (
-    <Dialog title={item ? item.name : 'New vendor'} onClose={onClose} variant="drawer"
-      footer={canManage ? <><button type="button" className="btn" onClick={onClose}>Cancel</button><button type="button" className="btn primary" disabled={save.isPending || !CODE.test(f.code) || !f.name.trim()} onClick={() => save.mutate()}>Save</button></> : undefined}>
-      {item && <Tabs tabs={[{ id: 'details', label: 'Details' }, { id: 'history', label: 'History' }]} value={tab} onChange={setTab} label="Sections" />}
-      <ErrorAlert error={save.error} />
-      {tab === 'details' && (
-        <>
-          <div className="row2">
-            <CodeField value={f.code} onChange={(code) => setF({ ...f, code })} locked={!!item} />
-            <label className="field"><span className="label">Name<span className="req">*</span></span><input className="input" value={f.name} disabled={!canManage} maxLength={200} onChange={(e) => setF({ ...f, name: e.target.value })} /></label>
-            {text('contactName', 'Contact person')}
-            {text('email', 'Email', 'email')}
-            {text('phone', 'Phone', 'tel')}
-            {text('taxNumber', 'Tax number (GSTIN, VAT)')}
-          </div>
-          <label className="field"><span className="label">Address</span><textarea className="textarea" value={f.address} disabled={!canManage} maxLength={500} onChange={(e) => setF({ ...f, address: e.target.value })} /></label>
-          <label className="check"><input type="checkbox" checked={f.isActive} disabled={!canManage} onChange={(e) => setF({ ...f, isActive: e.target.checked })} /> Active</label>
-        </>
-      )}
-      {tab === 'history' && item && <HistoryPanel module="Asset" entityType="Vendor" entityId={item.code} />}
-    </Dialog>
-  );
-}

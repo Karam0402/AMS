@@ -23,7 +23,7 @@ BEGIN
     LEFT JOIN Core.Location l ON l.LocationId = a.LocationId
     LEFT JOIN Core.Department d ON d.DepartmentId = a.DepartmentId
     LEFT JOIN Security.UserAccount u ON u.UserId = a.AssignedUserId
-    LEFT JOIN Asset.Vendor v ON v.VendorId = a.VendorId
+    LEFT JOIN Core.Vendor v ON v.VendorId = a.VendorId
     WHERE a.TenantId = @TenantId AND a.AssetTag = @AssetTag AND a.IsDeleted = 0;
 END;
 GO

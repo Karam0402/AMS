@@ -17,7 +17,10 @@ public interface IAssetMasterRepository
     Task<bool> SaveVendorAsync(string code, VendorFields fields, byte[]? expectedRowVersion, CancellationToken cancellationToken);
 }
 
-public sealed record VendorFields(string Name, string? ContactName, string? Email, string? Phone, string? TaxNumber, string? Address, bool IsActive);
+public sealed record VendorFields(
+    string Name, string? ContactName, string? Email, string? Phone, string? TaxNumber, string? RegistrationNo2, string? RegistrationNo3,
+    string? AddressLine1, string? AddressLine2, string? City, string? State, string? PostalCode, string? Country, byte? Rating,
+    bool IsCustomer, bool ShowInTicketReportedBy, bool CreateUser, decimal? Amount, string? LocationCode, string? Notes, bool IsActive);
 
 public interface IAssetRepository
 {

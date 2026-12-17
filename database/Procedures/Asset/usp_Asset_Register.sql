@@ -56,7 +56,7 @@ BEGIN
     END;
     IF @VendorCode IS NOT NULL
     BEGIN
-        SET @VendorId = (SELECT VendorId FROM Asset.Vendor WHERE TenantId = @TenantId AND Code = @VendorCode);
+        SET @VendorId = (SELECT VendorId FROM Core.Vendor WHERE TenantId = @TenantId AND Code = @VendorCode);
         IF @VendorId IS NULL THROW 50415, 'UNKNOWN_VENDOR|The vendor does not exist.', 1;
     END;
     IF @FormCode IS NOT NULL

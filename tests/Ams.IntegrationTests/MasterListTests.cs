@@ -229,4 +229,35 @@ public class MasterListTests(AmsApiFixture fixture)
         Assert.Equal(3, (await History(p)).Length);              // by code prefix
         Assert.Empty(await History("nothing-like-this-" + p));
     }
+
+    [Fact]
+    public async Task Vendors_are_a_core_master_with_the_full_vendor_form_and_a_shared_dropdown()
+    {
+        var c = await AdminAsync();
+        var p = Prefix();
+        await DataAsync(await c.PutAsJsonAsync($"/api/v1/platform/locations/{p}L", new { name = "Depot " + p, locationType = "Site", isActive = true }));
+        var body = new
+        {
+            name = "Acme " + p, contactName = "Ana", email = "ana@example.com", phone = "0798", taxNumber = "GST1", registrationNo2 = "PAN2",
+            registrationNo3 = "CIN3", addressLine1 = "1 Main St", addressLine2 = "Unit 4", city = "Jaipur", state = "Rajasthan",
+            postalCode = "302001", country = "India", rating = 4, isCustomer = true, showInTicketReportedBy = true, createUser = false,
+            amount = 1250.50m, locationCode = p + "L", notes = "Preferred", isActive = true,
+        };
+        await DataAsync(await c.PutAsJsonAsync($"/api/v1/asset/vendors/{p}V", body));
+
+        var v = (await DataAsync(await c.GetAsync($"/api/v1/asset/vendors?search={p}"))).GetProperty("data").GetProperty("items")[0];
+        Assert.Equal("PAN2", v.GetProperty("registrationNo2").GetString());
+        Assert.Equal("Jaipur", v.GetProperty("city").GetString());
+        Assert.Equal(4, v.GetProperty("rating").GetInt32());
+        Assert.True(v.GetProperty("isCustomer").GetBoolean());
+        Assert.Equal(1250.50m, v.GetProperty("amount").GetDecimal());
+        Assert.Equal("Depot " + p, v.GetProperty("locationName").GetString());
+        Assert.False(string.IsNullOrEmpty(v.GetProperty("changedBy").GetString()));
+
+        Assert.Equal("UNKNOWN_LOCATION", (await DataAsync(await c.PutAsJsonAsync($"/api/v1/asset/vendors/{p}W", new { name = "X", locationCode = p + "NOPE", isActive = true }), HttpStatusCode.NotFound)).ErrorCode());
+        Assert.Equal("INVALID_RATING", (await DataAsync(await c.PutAsJsonAsync($"/api/v1/asset/vendors/{p}W", new { name = "X", rating = 9, isActive = true }), HttpStatusCode.BadRequest)).ErrorCode());
+
+        var list = (await DataAsync(await c.GetAsync($"/api/v1/configuration/lookups/SYS_VENDORS"))).GetProperty("data");
+        Assert.Contains(list.GetProperty("items").EnumerateArray(), i => i.GetProperty("code").GetString() == p + "V" && i.GetProperty("hint").GetString() == "Jaipur");
+    }
 }

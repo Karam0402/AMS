@@ -32,12 +32,34 @@ export interface VendorItem {
   contactName?: string | null;
   email?: string | null;
   phone?: string | null;
+  /** Government registration no. 1 (for example GSTIN). */
   taxNumber?: string | null;
-  address?: string | null;
+  registrationNo2?: string | null;
+  registrationNo3?: string | null;
+  addressLine1?: string | null;
+  addressLine2?: string | null;
+  city?: string | null;
+  state?: string | null;
+  postalCode?: string | null;
+  country?: string | null;
+  rating?: number | null;
+  isCustomer: boolean;
+  showInTicketReportedBy: boolean;
+  createUser: boolean;
+  amount?: number | null;
+  locationCode?: string | null;
+  locationName?: string | null;
+  notes?: string | null;
   isActive: boolean;
   assetCount: number;
+  changedBy?: string | null;
+  changedAt?: string | null;
   rowVersion: string;
 }
+
+export const VENDOR_RATINGS: { value: number; label: string }[] = [
+  { value: 5, label: '5 · Excellent' }, { value: 4, label: '4 · Good' }, { value: 3, label: '3 · Average' }, { value: 2, label: '2 · Poor' }, { value: 1, label: '1 · Very poor' },
+];
 
 export interface AssetListItem {
   assetTag: string;

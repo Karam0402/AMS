@@ -58,7 +58,7 @@ BEGIN
     END;
     IF @TypeCode IS NOT NULL SET @TypeId = ISNULL((SELECT AssetTypeId FROM Asset.AssetType WHERE TenantId = @TenantId AND Code = @TypeCode), -1);
     IF @AssignedUserName IS NOT NULL SET @AssignedId = ISNULL((SELECT UserId FROM Security.UserAccount WHERE TenantId = @TenantId AND NormalizedUserName = UPPER(@AssignedUserName)), -1);
-    IF @VendorCode IS NOT NULL SET @VendorId = ISNULL((SELECT VendorId FROM Asset.Vendor WHERE TenantId = @TenantId AND Code = @VendorCode), -1);
+    IF @VendorCode IS NOT NULL SET @VendorId = ISNULL((SELECT VendorId FROM Core.Vendor WHERE TenantId = @TenantId AND Code = @VendorCode), -1);
     DECLARE @Today DATE = CAST(SYSUTCDATETIME() AS DATE);
 
     SELECT a.AssetId INTO #Hit

@@ -16,10 +16,11 @@ import { useLookups } from '../../forms/useLookups';
 import { IMPORT_TEMPLATES, downloadCsv, parseCsv, toCsvText } from './csv';
 import { CategoriesScreen } from '../asset/AssetSetupPage';
 import { StatusesScreen } from './StatusesScreen';
+import { VendorsScreen } from './VendorsScreen';
 
-type OrgTab = 'locations' | 'departments' | 'categories' | 'statuses' | 'organizations' | 'forms';
+type OrgTab = 'locations' | 'departments' | 'categories' | 'statuses' | 'vendors' | 'organizations' | 'forms';
 const PAGE_SIZE = 50;
-const ORG_TABS: OrgTab[] = ['locations', 'departments', 'categories', 'statuses', 'organizations', 'forms'];
+const ORG_TABS: OrgTab[] = ['locations', 'departments', 'categories', 'statuses', 'vendors', 'organizations', 'forms'];
 const CODE = /^[A-Z0-9][A-Z0-9._/-]{0,49}$/;
 const LOCATION_TYPES = ['Country', 'State', 'District', 'SubDistrict', 'City', 'Town', 'Village', 'Site', 'Building', 'Floor', 'Room', 'Area'];
 
@@ -33,11 +34,11 @@ export function OrganizationPage() {
         <div>
           <p className="crumbs">Administration</p>
           <h1 className="page-title">Organisation</h1>
-          <p className="sub">The masters every module uses. Locations, departments and categories are trees; statuses each belong to a fixed status type.</p>
+          <p className="sub">The masters every module uses. Locations, departments and categories are trees; statuses each belong to a fixed status type; vendors are a flat list.</p>
         </div>
       </div>
       <Tabs
-        tabs={[{ id: 'locations', label: 'Locations' }, { id: 'departments', label: 'Departments' }, { id: 'categories', label: 'Categories' }, { id: 'statuses', label: 'Statuses' }, { id: 'organizations', label: 'Companies' }, { id: 'forms', label: 'Extra fields' }]}
+        tabs={[{ id: 'locations', label: 'Locations' }, { id: 'departments', label: 'Departments' }, { id: 'categories', label: 'Categories' }, { id: 'statuses', label: 'Statuses' }, { id: 'vendors', label: 'Vendors' }, { id: 'organizations', label: 'Companies' }, { id: 'forms', label: 'Extra fields' }]}
         value={tab}
         onChange={setTab}
         label="Organisation masters"
@@ -46,6 +47,7 @@ export function OrganizationPage() {
       {tab === 'departments' && <TreeScreen key="departments" master="departments" />}
       {tab === 'categories' && <CategoriesScreen />}
       {tab === 'statuses' && <StatusesScreen />}
+      {tab === 'vendors' && <VendorsScreen />}
       {tab === 'organizations' && <OrganizationsScreen />}
       {tab === 'forms' && <MasterFormsScreen />}
     </>

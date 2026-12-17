@@ -5,13 +5,14 @@ import type { LookupItem, LookupListDetails } from '../api/types';
 
 /**
  * The shared master lists. Every module and every Form Builder dropdown reads these one lists,
- * served live from their master tables (Core.Location, Core.Department, Asset.Category).
+ * served live from their master tables (Core.Location, Core.Department, Core.Category, Core.Status, Core.Vendor).
  */
 export const MASTER_LISTS = {
   locations: 'SYS_LOCATIONS',
   departments: 'SYS_DEPARTMENTS',
   categories: 'SYS_ASSET_CATEGORIES',
   statuses: 'SYS_STATUSES',
+  vendors: 'SYS_VENDORS',
 } as const;
 
 export type MasterKind = keyof typeof MASTER_LISTS;
@@ -22,6 +23,7 @@ export const MASTER_HOME: Record<string, { label: string; to: string }> = {
   SYS_DEPARTMENTS: { label: 'Organisation › Departments', to: '/admin/organisation?tab=departments' },
   SYS_ASSET_CATEGORIES: { label: 'Organisation › Categories', to: '/admin/organisation?tab=categories' },
   SYS_STATUSES: { label: 'Organisation › Statuses', to: '/admin/organisation?tab=statuses' },
+  SYS_VENDORS: { label: 'Organisation › Vendors', to: '/admin/organisation?tab=vendors' },
 };
 
 export const isSystemList = (code: string | null | undefined) => !!code && code.startsWith('SYS_');

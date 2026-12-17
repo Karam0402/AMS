@@ -38,7 +38,7 @@ BEGIN
     DECLARE @VendorId INT = NULL;
     IF @VendorCode IS NOT NULL
     BEGIN
-        SET @VendorId = (SELECT VendorId FROM Asset.Vendor WHERE TenantId = @TenantId AND Code = @VendorCode);
+        SET @VendorId = (SELECT VendorId FROM Core.Vendor WHERE TenantId = @TenantId AND Code = @VendorCode);
         IF @VendorId IS NULL THROW 50415, 'UNKNOWN_VENDOR|The vendor does not exist.', 1;
     END;
 
@@ -53,7 +53,7 @@ BEGIN
                        FOR JSON PATH, WITHOUT_ARRAY_WRAPPER, INCLUDE_NULL_VALUES)
     FROM Asset.Asset a WITH (UPDLOCK, HOLDLOCK)
     INNER JOIN Asset.AssetType t ON t.AssetTypeId = a.AssetTypeId
-    LEFT JOIN Asset.Vendor v ON v.VendorId = a.VendorId
+    LEFT JOIN Core.Vendor v ON v.VendorId = a.VendorId
     WHERE a.TenantId = @TenantId AND a.AssetTag = @AssetTag AND a.IsDeleted = 0;
     IF @Id IS NULL THROW 51401, 'ASSET_NOT_FOUND|The asset does not exist.', 1;
     IF @ExpectedRowVer IS NOT NULL AND @ExpectedRowVer <> @RowVer

@@ -46,9 +46,26 @@ public sealed class VendorItem
     public string? Email { get; init; }
     public string? Phone { get; init; }
     public string? TaxNumber { get; init; }
-    public string? Address { get; init; }
+    public string? RegistrationNo2 { get; init; }
+    public string? RegistrationNo3 { get; init; }
+    public string? AddressLine1 { get; init; }
+    public string? AddressLine2 { get; init; }
+    public string? City { get; init; }
+    public string? State { get; init; }
+    public string? PostalCode { get; init; }
+    public string? Country { get; init; }
+    public byte? Rating { get; init; }
+    public bool IsCustomer { get; init; }
+    public bool ShowInTicketReportedBy { get; init; }
+    public bool CreateUser { get; init; }
+    public decimal? Amount { get; init; }
+    public string? LocationCode { get; init; }
+    public string? LocationName { get; init; }
+    public string? Notes { get; init; }
     public bool IsActive { get; init; }
     public long AssetCount { get; init; }
+    public string? ChangedBy { get; init; }
+    public DateTime? ChangedAt { get; init; }
     /// <summary>The row version as SQL Server returns it; clients see <see cref="RowVersion"/>.</summary>
     [JsonIgnore]
     public byte[] RowVer { get; init; } = [];

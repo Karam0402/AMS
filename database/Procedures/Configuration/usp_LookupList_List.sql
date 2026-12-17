@@ -17,6 +17,9 @@ BEGIN
         SELECT N'SYS_STATUSES', N'Statuses', 1,
                (SELECT COUNT(*) FROM Core.Status WHERE TenantId = @TenantId AND IsActive = 1), 1, 0
         UNION ALL
+        SELECT N'SYS_VENDORS', N'Vendors', 1,
+               (SELECT COUNT(*) FROM Core.Vendor WHERE TenantId = @TenantId AND IsActive = 1), 1, 0
+        UNION ALL
         SELECT N'SYS_DEPARTMENTS', N'Departments', 1,
                (SELECT COUNT(*) FROM Core.Department WHERE TenantId = @TenantId AND IsDeleted = 0 AND IsActive = 1), 1, 0
         UNION ALL

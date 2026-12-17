@@ -2,7 +2,7 @@
   One dropdown list. Result 1: the list (no row if not found). Result 2: its items, in display order.
   Codes starting with SYS_ are master-data lists, read live from their master tables so every module and every
   Form Builder dropdown shares one source: SYS_LOCATIONS (Core.Location), SYS_DEPARTMENTS (Core.Department),
-  SYS_ASSET_CATEGORIES (Core.Category) and SYS_STATUSES (Core.Status). They are read-only here; they are kept in their own master screens.
+  SYS_ASSET_CATEGORIES (Core.Category), SYS_STATUSES (Core.Status) and SYS_VENDORS (Core.Vendor). They are read-only here; they are kept in their own master screens.
   Hint is the parent path, so two places with the same name can be told apart.
 
   Locations and departments can hold hundreds of thousands of rows, so they are ServerSearch lists: they return only
@@ -179,6 +179,19 @@ BEGIN
         LEFT JOIN Core.Status AS p ON p.StatusId = s.ParentStatusId
         WHERE s.TenantId = @TenantId
           AND (@CodesJson IS NULL OR s.Code IN (SELECT j.value FROM OPENJSON(@CodesJson) AS j))
+        ORDER BY SortOrder;
+        RETURN;
+    END;
+
+    IF @ListCode = N'SYS_VENDORS'
+    BEGIN
+        SELECT N'SYS_VENDORS' AS Code, N'Vendors' AS Name, CAST(1 AS BIT) AS IsActive, CAST(1 AS BIT) AS IsSystem, CAST(0 AS BIT) AS ServerSearch;
+
+        SELECT v.Code, v.Name AS Label, CAST(ROW_NUMBER() OVER (ORDER BY v.Name, v.Code) AS INT) AS SortOrder, v.IsActive,
+               v.City AS Hint
+        FROM Core.Vendor AS v
+        WHERE v.TenantId = @TenantId
+          AND (@CodesJson IS NULL OR v.Code IN (SELECT j.value FROM OPENJSON(@CodesJson) AS j))
         ORDER BY SortOrder;
         RETURN;
     END;
