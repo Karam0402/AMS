@@ -21,6 +21,7 @@ export const Icons = {
   ticket: svg(<><path d="M3 8a2 2 0 0 0 2-2h14a2 2 0 0 0 2 2v2a2 2 0 0 0 0 4v2a2 2 0 0 0-2 2H5a2 2 0 0 0-2-2v-2a2 2 0 0 0 0-4z" /><path d="M9 6v12" strokeDasharray="2 2" /></>),
   dashboard: svg(<><rect x="3" y="3" width="8" height="10" rx="1.5" /><rect x="13" y="3" width="8" height="6" rx="1.5" /><rect x="13" y="11" width="8" height="10" rx="1.5" /><rect x="3" y="15" width="8" height="6" rx="1.5" /></>),
   laptop: svg(<><rect x="4" y="5" width="16" height="11" rx="1.5" /><path d="M2 19h20" /></>),
+  laptopPlus: svg(<><rect x="4" y="5" width="16" height="11" rx="1.5" /><path d="M2 19h20M12 8v5M9.5 10.5h5" /></>),
   wrench: svg(<><rect x="3" y="4" width="18" height="17" rx="2" /><path d="M3 9h18M8 2v4M16 2v4" /><path d="m9 15 2 2 4-4" /></>),
   help: svg(<><circle cx="12" cy="12" r="9" /><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.7.3-1 .9-1 1.7" /><path d="M12 17h.01" /></>),
   scan: svg(<><path d="M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3" /><path d="M7 12h10" /></>),
@@ -84,7 +85,7 @@ export function SideNav({ collapsed = false, onExpand }: { collapsed?: boolean; 
   const sections: Section[] = ([
     { key: 'assets', label: 'Asset management', icon: Icons.laptop, items: [
       { to: '/assets', label: 'Asset register', end: true, icon: Icons.laptop, show: can('Asset.Assets.Read') },
-      { to: '/assets/setup', label: 'Asset setup', icon: Icons.gear, show: can('Asset.Assets.Read') },
+      { to: '/assets/new', label: 'Add asset', icon: Icons.laptopPlus, show: can('Asset.Assets.Manage') },
     ] },
     { key: 'maintenance', label: 'Schedules & maintenance', icon: Icons.spanner, items: [
       { to: '/maintenance/work-orders', label: 'Work orders', icon: Icons.clipboardCheck, show: any('Maintenance.WorkOrders.Read', 'Maintenance.WorkOrders.Manage', 'Maintenance.WorkOrders.Execute') },

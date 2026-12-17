@@ -8,7 +8,7 @@ import { HistoryPanel } from '../../components/History';
 import { ChangedCell, MasterHistory, MasterToolbar, SortTh, sortRows, type MasterView, type SortState } from '../../components/MasterParts';
 import { Tabs } from '../../components/Tabs';
 import { Dialog, ErrorAlert } from '../../components/ui';
-import { ActiveChip, CODE, CodeField } from '../asset/AssetSetupPage';
+import { ActiveChip, CODE, CodeField } from './CategoriesScreen';
 
 /*
   Tax settings (Core.TaxGroup, Core.TaxRate), under Administration › Manage Tax. A tax group (for example GST)

@@ -1,4 +1,3 @@
-using System.Text.Json;
 using Ams.Asset.Application.Abstractions;
 using Ams.Asset.Application.Masters;
 using Ams.Asset.Domain;
@@ -22,6 +21,8 @@ public interface IAssetService
     Task<Result<AssetDetails>> MoveAsync(string assetTag, string action, MoveAssetRequest request, CancellationToken cancellationToken);
 
     Task<Result<IReadOnlyList<MovementItem>>> HistoryAsync(string assetTag, CancellationToken cancellationToken);
+
+    Task<Result<IReadOnlyList<AssigneeItem>>> AssigneesAsync(string? search, string? userNames, CancellationToken cancellationToken);
 }
 
 public sealed class AssetService(IAssetRepository repository) : IAssetService
@@ -51,6 +52,7 @@ public sealed class AssetService(IAssetRepository repository) : IAssetService
             Search = AssetMasterService.Clean(search.Search),
             CategoryCode = Upper(search.CategoryCode),
             TypeCode = Upper(search.TypeCode),
+            StatusCode = Upper(search.StatusCode),
             LocationCode = Upper(search.LocationCode),
             DepartmentCode = Upper(search.DepartmentCode),
             VendorCode = Upper(search.VendorCode),
@@ -91,12 +93,7 @@ public sealed class AssetService(IAssetRepository repository) : IAssetService
             tag = t;
         }
 
-        var fields = new AssetFields(
-            request.Name.Trim(), request.TypeCode.Trim().ToUpperInvariant(), request.Classification ?? "Fixed", Clean(request.SerialNumber),
-            Clean(request.Manufacturer), Clean(request.Model), Clean(request.Description), request.Condition ?? "New", Upper(request.VendorCode),
-            request.PurchaseDate, request.PurchaseCost, Upper(request.CurrencyCode), Clean(request.InvoiceNumber), Clean(request.PurchaseOrderNo),
-            request.WarrantyStart, request.WarrantyExpiry, Clean(request.WarrantyNotes), ToJson(request.CustomFields));
-        var created = await repository.RegisterAsync(tag, fields, Upper(request.LocationCode), Upper(request.DepartmentCode), cancellationToken).ConfigureAwait(false);
+        var created = await repository.RegisterAsync(tag, Normalize(request, "New"), cancellationToken).ConfigureAwait(false);
         return await GetAsync(created, cancellationToken).ConfigureAwait(false);
     }
 
@@ -113,12 +110,7 @@ public sealed class AssetService(IAssetRepository repository) : IAssetService
             return Error.Validation("INVALID_ROW_VERSION", "The row version is not valid. Reload and try again.", "rowVersion");
         }
 
-        var fields = new AssetFields(
-            request.Name.Trim(), request.TypeCode.Trim().ToUpperInvariant(), request.Classification ?? "Fixed", Clean(request.SerialNumber),
-            Clean(request.Manufacturer), Clean(request.Model), Clean(request.Description), request.Condition ?? "Good", Upper(request.VendorCode),
-            request.PurchaseDate, request.PurchaseCost, Upper(request.CurrencyCode), Clean(request.InvoiceNumber), Clean(request.PurchaseOrderNo),
-            request.WarrantyStart, request.WarrantyExpiry, Clean(request.WarrantyNotes), ToJson(request.CustomFields));
-        await repository.UpdateAsync(tag, fields, expected, cancellationToken).ConfigureAwait(false);
+        await repository.UpdateAsync(tag, Normalize(request, "Good"), expected, cancellationToken).ConfigureAwait(false);
         return await GetAsync(tag, cancellationToken).ConfigureAwait(false);
     }
 
@@ -154,10 +146,44 @@ public sealed class AssetService(IAssetRepository repository) : IAssetService
             ? Result<IReadOnlyList<MovementItem>>.Success(await repository.HistoryAsync(tag, cancellationToken).ConfigureAwait(false))
             : NotFound;
 
+    public async Task<Result<IReadOnlyList<AssigneeItem>>> AssigneesAsync(string? search, string? userNames, CancellationToken cancellationToken)
+    {
+        var term = Clean(search);
+        if (term?.Length > 100)
+        {
+            return Error.Validation("SEARCH_TOO_LONG", "Search text can be at most 100 characters.", "search");
+        }
+
+        var names = Clean(userNames)?.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).Take(50).ToList();
+        return Result<IReadOnlyList<AssigneeItem>>.Success(await repository.AssigneesAsync(term, names, cancellationToken).ConfigureAwait(false));
+    }
+
     private static string? Clean(string? value) => AssetMasterService.Clean(value);
 
     private static string? Upper(string? value) => Clean(value)?.ToUpperInvariant();
 
-    private static string? ToJson(JsonElement? value) =>
-        value is { ValueKind: JsonValueKind.Object } v ? v.GetRawText() : null;
+    /// <summary>Trimmed text, upper-case codes and a distinct, upper-case list of linked asset tags.</summary>
+    private static T Normalize<T>(T r, string defaultCondition)
+        where T : AssetFormRequest => r with
+        {
+            Name = r.Name.Trim(),
+            CategoryCode = r.CategoryCode.Trim().ToUpperInvariant(),
+            StatusCode = Upper(r.StatusCode),
+            LocationCode = Upper(r.LocationCode),
+            DepartmentCode = Upper(r.DepartmentCode),
+            AssignedTo = Clean(r.AssignedTo),
+            CwipInvoiceId = Clean(r.CwipInvoiceId),
+            Condition = r.Condition ?? defaultCondition,
+            BrandCode = Upper(r.BrandCode),
+            ModelCode = Upper(r.ModelCode),
+            SerialNumber = Clean(r.SerialNumber),
+            Description = Clean(r.Description),
+            LinkedAssetTags = r.LinkedAssetTags?.Select(t => t.Trim().ToUpperInvariant()).Where(t => t.Length > 0).Distinct(StringComparer.Ordinal).ToList(),
+            VendorCode = Upper(r.VendorCode),
+            PurchaseOrderNo = Clean(r.PurchaseOrderNo),
+            InvoiceNumber = Clean(r.InvoiceNumber),
+            Remarks = Clean(r.Remarks),
+            WarrantyVendorCode = Upper(r.WarrantyVendorCode),
+            AmcVendorCode = Upper(r.AmcVendorCode),
+        };
 }

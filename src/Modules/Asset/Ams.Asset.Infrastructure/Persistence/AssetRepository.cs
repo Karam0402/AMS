@@ -1,4 +1,6 @@
+using System.Text.Json;
 using Ams.Asset.Application.Abstractions;
+using Ams.Asset.Application.Assets;
 using Ams.Infrastructure.Data.Sql;
 using Ams.SharedKernel.Api;
 
@@ -14,6 +16,7 @@ internal sealed class AssetRepository(IStoredProcedureExecutor sp) : IAssetRepos
                 search.CategoryCode,
                 search.TypeCode,
                 search.Status,
+                search.StatusCode,
                 search.LocationCode,
                 search.DepartmentCode,
                 search.AssignedUserName,
@@ -34,19 +37,17 @@ internal sealed class AssetRepository(IStoredProcedureExecutor sp) : IAssetRepos
     public Task<AssetDetails?> GetAsync(string assetTag, CancellationToken cancellationToken) =>
         sp.QuerySingleOrDefaultAsync<AssetDetails>(new SpCommand("Asset.usp_Asset_Get", new { AssetTag = assetTag }), cancellationToken);
 
-    public async Task<string> RegisterAsync(string? assetTag, AssetFields fields, string? locationCode, string? departmentCode, CancellationToken cancellationToken)
+    public async Task<string> RegisterAsync(string? assetTag, AssetFormRequest form, CancellationToken cancellationToken)
     {
-        var parameters = FieldParameters(fields);
+        var parameters = FormParameters(form);
         parameters["AssetTag"] = assetTag;
-        parameters["LocationCode"] = locationCode;
-        parameters["DepartmentCode"] = departmentCode;
         var tag = await sp.QuerySingleOrDefaultAsync<string>(new SpCommand("Asset.usp_Asset_Register", parameters), cancellationToken).ConfigureAwait(false);
         return tag ?? throw new InvalidOperationException("Asset.usp_Asset_Register returned no asset tag.");
     }
 
-    public Task UpdateAsync(string assetTag, AssetFields fields, byte[]? expectedRowVersion, CancellationToken cancellationToken)
+    public Task UpdateAsync(string assetTag, AssetFormRequest form, byte[]? expectedRowVersion, CancellationToken cancellationToken)
     {
-        var parameters = FieldParameters(fields);
+        var parameters = FormParameters(form);
         parameters["AssetTag"] = assetTag;
         parameters["ExpectedRowVer"] = expectedRowVersion;
         return sp.QuerySingleOrDefaultAsync<bool>(new SpCommand("Asset.usp_Asset_Update", parameters), cancellationToken);
@@ -77,26 +78,50 @@ internal sealed class AssetRepository(IStoredProcedureExecutor sp) : IAssetRepos
     public Task<IReadOnlyList<MovementItem>> HistoryAsync(string assetTag, CancellationToken cancellationToken) =>
         sp.QueryAsync<MovementItem>(new SpCommand("Asset.usp_Asset_History", new { AssetTag = assetTag }), cancellationToken);
 
-    private static Dictionary<string, object?> FieldParameters(AssetFields f) => new()
+    public Task<IReadOnlyList<AssigneeItem>> AssigneesAsync(string? search, IReadOnlyList<string>? userNames, CancellationToken cancellationToken) =>
+        sp.QueryAsync<AssigneeItem>(
+            new SpCommand("Asset.usp_Assignee_Search", new { Search = search, UserNames = userNames is null ? null : JsonSerializer.Serialize(userNames) }),
+            cancellationToken);
+
+    private static Dictionary<string, object?> FormParameters(AssetFormRequest f) => new()
     {
         ["Name"] = f.Name,
-        ["TypeCode"] = f.TypeCode,
-        ["Classification"] = f.Classification,
-        ["SerialNumber"] = f.SerialNumber,
-        ["Manufacturer"] = f.Manufacturer,
-        ["Model"] = f.Model,
-        ["Description"] = f.Description,
+        ["CategoryCode"] = f.CategoryCode,
+        ["StatusCode"] = f.StatusCode,
+        ["LocationCode"] = f.LocationCode,
+        ["DepartmentCode"] = f.DepartmentCode,
+        ["AssignedUserName"] = f.AssignedTo,
+        ["Latitude"] = f.Latitude,
+        ["Longitude"] = f.Longitude,
+        ["CwipInvoiceId"] = f.CwipInvoiceId,
         ["Condition"] = f.Condition,
+        ["BrandCode"] = f.BrandCode,
+        ["ModelCode"] = f.ModelCode,
+        ["SerialNumber"] = f.SerialNumber,
+        ["Description"] = f.Description,
+        ["LinkedAssetTags"] = f.LinkedAssetTags is null ? null : JsonSerializer.Serialize(f.LinkedAssetTags),
         ["VendorCode"] = f.VendorCode,
+        ["PurchaseOrderNo"] = f.PurchaseOrderNo,
+        ["InvoiceNumber"] = f.InvoiceNumber,
+        ["InvoiceDate"] = ToDate(f.InvoiceDate),
         ["PurchaseDate"] = ToDate(f.PurchaseDate),
         ["PurchaseCost"] = f.PurchaseCost,
-        ["CurrencyCode"] = f.CurrencyCode,
-        ["InvoiceNumber"] = f.InvoiceNumber,
-        ["PurchaseOrderNo"] = f.PurchaseOrderNo,
+        ["CapitalizationPrice"] = f.CapitalizationPrice,
+        ["CapitalizationDate"] = ToDate(f.CapitalizationDate),
+        ["EndOfLife"] = ToDate(f.EndOfLife),
+        ["DepreciationPercent"] = f.DepreciationPercent,
+        ["AccumulatedDepreciation"] = f.AccumulatedDepreciation,
+        ["ScrapValue"] = f.ScrapValue,
+        ["IncomeTaxDepreciationPercent"] = f.IncomeTaxDepreciationPercent,
+        ["Remarks"] = f.Remarks,
+        ["WarrantyVendorCode"] = f.WarrantyVendorCode,
+        ["AmcVendorCode"] = f.AmcVendorCode,
         ["WarrantyStart"] = ToDate(f.WarrantyStart),
         ["WarrantyExpiry"] = ToDate(f.WarrantyExpiry),
-        ["WarrantyNotes"] = f.WarrantyNotes,
-        ["ExtraJson"] = f.ExtraJson,
+        ["AmcStart"] = ToDate(f.AmcStart),
+        ["AmcEnd"] = ToDate(f.AmcEnd),
+        ["InsuranceStart"] = ToDate(f.InsuranceStart),
+        ["InsuranceEnd"] = ToDate(f.InsuranceEnd),
     };
 
     private static DateTime? ToDate(DateOnly? value) => value?.ToDateTime(TimeOnly.MinValue);

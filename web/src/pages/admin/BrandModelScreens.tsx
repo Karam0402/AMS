@@ -8,7 +8,7 @@ import { ChangedCell, MasterHistory, MasterToolbar, SortTh, sortRows, type Maste
 import { MasterSelect } from '../../components/SearchSelect';
 import { Tabs } from '../../components/Tabs';
 import { Dialog, ErrorAlert } from '../../components/ui';
-import { ActiveChip, CODE, CodeField } from '../asset/AssetSetupPage';
+import { ActiveChip, CODE, CodeField } from './CategoriesScreen';
 
 const MANAGE = 'Platform.Organization.Manage';
 

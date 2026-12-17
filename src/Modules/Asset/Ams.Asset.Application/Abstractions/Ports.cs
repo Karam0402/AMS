@@ -1,3 +1,4 @@
+using Ams.Asset.Application.Assets;
 using Ams.SharedKernel.Api;
 
 namespace Ams.Asset.Application.Abstractions;
@@ -28,11 +29,13 @@ public interface IAssetRepository
 
     Task<AssetDetails?> GetAsync(string assetTag, CancellationToken cancellationToken);
 
-    Task<string> RegisterAsync(string? assetTag, AssetFields fields, string? locationCode, string? departmentCode, CancellationToken cancellationToken);
+    Task<string> RegisterAsync(string? assetTag, AssetFormRequest form, CancellationToken cancellationToken);
 
-    Task UpdateAsync(string assetTag, AssetFields fields, byte[]? expectedRowVersion, CancellationToken cancellationToken);
+    Task UpdateAsync(string assetTag, AssetFormRequest form, byte[]? expectedRowVersion, CancellationToken cancellationToken);
 
     Task<string> MoveAsync(string assetTag, AssetMove move, byte[]? expectedRowVersion, CancellationToken cancellationToken);
 
     Task<IReadOnlyList<MovementItem>> HistoryAsync(string assetTag, CancellationToken cancellationToken);
+
+    Task<IReadOnlyList<AssigneeItem>> AssigneesAsync(string? search, IReadOnlyList<string>? userNames, CancellationToken cancellationToken);
 }

@@ -39,6 +39,7 @@ public class AssetTests(AmsApiFixture fixture)
         await DataAsync(await c.PutAsJsonAsync($"/api/v1/asset/categories/{p}LAP", new { name = "Laptops " + p, parentCode = p + "IT", isActive = true }));
         await DataAsync(await c.PutAsJsonAsync($"/api/v1/asset/types/{p}NB", new { name = "Notebook " + p, categoryCode = p + "LAP", isActive = true }));
         await DataAsync(await c.PutAsJsonAsync($"/api/v1/asset/vendors/{p}V", new { name = "Vendor " + p, email = "sales@example.com", isActive = true }));
+        await DataAsync(await c.PutAsJsonAsync($"/api/v1/platform/locations/{p}HQ", new { name = "HQ " + p, locationType = "Building", isActive = true }));
     }
 
     private static async Task<JsonElement> RegisterAsync(HttpClient c, string p, string? serial = null, string? tag = null) =>
@@ -46,17 +47,18 @@ public class AssetTests(AmsApiFixture fixture)
         {
             assetTag = tag,
             name = "Laptop " + p,
-            typeCode = p + "NB",
-            classification = "IT",
+            categoryCode = p + "LAP",
+            locationCode = p + "HQ",
             serialNumber = serial ?? "SN-" + Guid.NewGuid().ToString("N")[..10],
-            manufacturer = "Contoso",
             vendorCode = p + "V",
             purchaseDate = "2026-01-15",
             purchaseCost = 1250.50m,
-            currencyCode = "INR",
+            capitalizationPrice = 1250.50m,
+            depreciationPercent = 25m,
+            latitude = 28.6139m,
+            longitude = 77.2090m,
             warrantyStart = "2026-01-15",
             warrantyExpiry = DateTime.UtcNow.AddDays(20).ToString("yyyy-MM-dd"),
-            customFields = new { ram = "16 GB" },
         }));
 
     [Fact]
@@ -101,10 +103,12 @@ public class AssetTests(AmsApiFixture fixture)
         Assert.Equal("InStore", asset.GetProperty("status").GetString());
         Assert.Equal(p + "LAP", asset.GetProperty("categoryCode").GetString());
         Assert.Contains("Allocate", asset.GetProperty("allowedActions").EnumerateArray().Select(a => a.GetString()));
-        Assert.Contains("16 GB", asset.GetProperty("extraJson").GetString(), StringComparison.Ordinal);
+        Assert.Equal("INSTORE", asset.GetProperty("statusCode").GetString());
+        Assert.Equal(25m, asset.GetProperty("depreciationPercent").GetDecimal());
+        Assert.Equal(p + "HQ", asset.GetProperty("locationCode").GetString());
 
         // Serial numbers are unique within the tenant.
-        var duplicate = await c.PostAsJsonAsync("/api/v1/asset/assets", new { name = "Copy", typeCode = p + "NB", serialNumber = serial });
+        var duplicate = await c.PostAsJsonAsync("/api/v1/asset/assets", new { name = "Copy", categoryCode = p + "LAP", locationCode = p + "HQ", serialNumber = serial });
         Assert.Equal(HttpStatusCode.Conflict, duplicate.StatusCode);
 
         // A chosen tag works too.
@@ -130,7 +134,6 @@ public class AssetTests(AmsApiFixture fixture)
         var c = await SignInAsync();
         var p = Prefix();
         await MastersAsync(c, p);
-        await DataAsync(await c.PutAsJsonAsync($"/api/v1/platform/locations/{p}HQ", new { name = "HQ " + p, locationType = "Building", isActive = true }));
         var tag = (await RegisterAsync(c, p)).GetProperty("assetTag").GetString()!;
 
         // Return is not possible while the asset is in store.
@@ -184,8 +187,8 @@ public class AssetTests(AmsApiFixture fixture)
         var updated = await DataAsync(await c.PutAsJsonAsync($"/api/v1/asset/assets/{tag}", new
         {
             name = "Renamed " + p,
-            typeCode = p + "NB",
-            classification = "IT",
+            categoryCode = p + "LAP",
+            locationCode = p + "HQ",
             serialNumber = asset.GetProperty("serialNumber").GetString(),
             condition = "Good",
             vendorCode = p + "V",
@@ -200,6 +203,54 @@ public class AssetTests(AmsApiFixture fixture)
         Assert.Contains("name", change.GetProperty("changedFields").GetString(), StringComparison.Ordinal);
 
         Assert.Equal(HttpStatusCode.NotFound, (await c.GetAsync("/api/v1/asset/assets/NOPE-" + p)).StatusCode);
+    }
+
+    [Fact]
+    public async Task The_asset_form_uses_status_master_rules_and_links_assets()
+    {
+        var c = await SignInAsync();
+        var p = Prefix();
+        await MastersAsync(c, p);
+
+        // An allotted status needs a user; an unallotted one must not have one; discarded statuses are not offered.
+        var form = new { name = "Dock " + p, categoryCode = p + "LAP", locationCode = p + "HQ", statusCode = "ALLOCATED", assignedTo = (string?)null };
+        Assert.Equal("USER_REQUIRED", await ErrorCodeAsync(await c.PostAsJsonAsync("/api/v1/asset/assets", form), HttpStatusCode.BadRequest));
+        Assert.Equal("USER_NOT_ALLOWED", await ErrorCodeAsync(await c.PostAsJsonAsync("/api/v1/asset/assets", form with { statusCode = "INSTORE", assignedTo = "admin" }), HttpStatusCode.BadRequest));
+        Assert.Equal("STATUS_NOT_ALLOWED", await ErrorCodeAsync(await c.PostAsJsonAsync("/api/v1/asset/assets", form with { statusCode = "RETIRED" }), HttpStatusCode.BadRequest));
+        Assert.Equal("LOCATION_REQUIRED", await ErrorCodeAsync(await c.PostAsJsonAsync("/api/v1/asset/assets", new { name = "No place", categoryCode = p + "LAP" }), HttpStatusCode.BadRequest));
+
+        var dock = await DataAsync(await c.PostAsJsonAsync("/api/v1/asset/assets", form with { assignedTo = "admin" }));
+        Assert.Equal("Allocated", dock.GetProperty("status").GetString());
+        Assert.Equal("admin", dock.GetProperty("assignedUserName").GetString());
+        var dockTag = dock.GetProperty("assetTag").GetString()!;
+
+        // The laptop takes the dock as a linked (child) asset; the dock cannot then take the laptop.
+        var laptop = await DataAsync(await c.PostAsJsonAsync("/api/v1/asset/assets", new
+        {
+            name = "Laptop " + p, categoryCode = p + "LAP", locationCode = p + "HQ", linkedAssetTags = new[] { dockTag },
+            amcStart = "2026-02-01", amcEnd = "2027-01-31", scrapValue = 50m, remarks = "Spare",
+        }));
+        var laptopTag = laptop.GetProperty("assetTag").GetString()!;
+        Assert.Contains(dockTag, laptop.GetProperty("linkedAssetsJson").GetString(), StringComparison.Ordinal);
+        Assert.Equal(laptopTag, (await DataAsync(await c.GetAsync($"/api/v1/asset/assets/{dockTag}"))).GetProperty("parentAssetTag").GetString());
+        var refreshedDock = await DataAsync(await c.GetAsync($"/api/v1/asset/assets/{dockTag}"));
+        var loop = await c.PutAsJsonAsync($"/api/v1/asset/assets/{dockTag}", new
+        {
+            name = "Dock " + p, categoryCode = p + "LAP", locationCode = p + "HQ", statusCode = "ALLOCATED", assignedTo = "admin",
+            linkedAssetTags = new[] { laptopTag }, rowVersion = refreshedDock.GetProperty("rowVersion").GetString(),
+        });
+        Assert.Equal("LINK_LOOP", await ErrorCodeAsync(loop, HttpStatusCode.BadRequest));
+
+        // Changing the status in the form is recorded in the history as an Update movement.
+        var repaired = await DataAsync(await c.PutAsJsonAsync($"/api/v1/asset/assets/{laptopTag}", new
+        {
+            name = "Laptop " + p, categoryCode = p + "LAP", locationCode = p + "HQ", statusCode = "INREPAIR", linkedAssetTags = Array.Empty<string>(),
+            rowVersion = laptop.GetProperty("rowVersion").GetString(),
+        }));
+        Assert.Equal("InRepair", repaired.GetProperty("status").GetString());
+        Assert.Equal(JsonValueKind.Null, repaired.GetProperty("linkedAssetsJson").ValueKind);
+        var history = await DataAsync(await c.GetAsync($"/api/v1/asset/assets/{laptopTag}/history"));
+        Assert.Contains(history.EnumerateArray(), m => m.GetProperty("movementType").GetString() == "Update" && m.GetProperty("toStatus").GetString() == "InRepair");
     }
 
     [Fact]

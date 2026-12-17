@@ -119,6 +119,16 @@ export async function download(path: string, fallbackName: string, retry = true)
   window.setTimeout(() => URL.revokeObjectURL(url), 10_000);
 }
 
+/** Fetches a file with the signed-in user's token and returns an object URL for it (for example to show a photo). Revoke it when done. */
+export async function blobUrl(path: string, retry = true): Promise<string> {
+  const headers: Record<string, string> = { 'X-Correlation-Id': newCorrelationId() };
+  if (accessToken) headers.Authorization = `Bearer ${accessToken}`;
+  const response = await fetch(base + path, { headers, credentials: 'same-origin' });
+  if (response.status === 401 && retry && accessToken && (await refreshSession())) return blobUrl(path, false);
+  if (!response.ok) throw new ApiError(response.status, [{ code: `HTTP_${response.status}`, message: `The file could not be loaded (${response.status}).` }]);
+  return URL.createObjectURL(await response.blob());
+}
+
 /** Uses the refresh cookie to get a new access token. Concurrent callers share one request, since each cookie works once. */
 export function refreshSession(): Promise<WebSession | null> {
   refreshing ??= (async () => {

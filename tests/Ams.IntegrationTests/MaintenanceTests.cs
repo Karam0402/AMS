@@ -43,8 +43,8 @@ public class MaintenanceTests(AmsApiFixture fixture)
     private static async Task<string> AssetAsync(HttpClient c, string p)
     {
         await DataAsync(await c.PutAsJsonAsync($"/api/v1/asset/categories/{p}C", new { name = "Plant " + p, isActive = true }));
-        await DataAsync(await c.PutAsJsonAsync($"/api/v1/asset/types/{p}T", new { name = "Pump " + p, categoryCode = p + "C", isActive = true }));
-        var asset = await DataAsync(await c.PostAsJsonAsync("/api/v1/asset/assets", new { name = "Pump " + p, typeCode = p + "T" }));
+        await DataAsync(await c.PutAsJsonAsync($"/api/v1/platform/locations/{p}L", new { name = "Plant room " + p, locationType = "Building", isActive = true }));
+        var asset = await DataAsync(await c.PostAsJsonAsync("/api/v1/asset/assets", new { name = "Pump " + p, categoryCode = p + "C", locationCode = p + "L" }));
         return asset.GetProperty("assetTag").GetString()!;
     }
 

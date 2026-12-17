@@ -21,11 +21,11 @@ internal static class AssetEndpoints
         var assets = api.MapGroup("/asset/assets").WithTags("Assets");
 
         assets.MapGet("/", async (
-                    string? search, string? categoryCode, string? typeCode, string? status, string? locationCode, string? departmentCode,
+                    string? search, string? categoryCode, string? typeCode, string? status, string? statusCode, string? locationCode, string? departmentCode,
                     string? assignedTo, string? vendorCode, int? warrantyWithinDays, string? sortBy, int? page, int? pageSize,
                     IAssetService service, HttpContext http, IRequestContext ctx, CancellationToken ct) =>
                 (await service.SearchAsync(
-                    new AssetSearch(search, categoryCode, typeCode, status, locationCode, departmentCode, assignedTo, vendorCode, warrantyWithinDays, sortBy),
+                    new AssetSearch(search, categoryCode, typeCode, status, statusCode, locationCode, departmentCode, assignedTo, vendorCode, warrantyWithinDays, sortBy),
                     page ?? 1, pageSize ?? 25, ct)).ToHttpResult(http, ctx))
             .RequirePermission("Asset.Assets.Read")
             .WithName("Asset.Assets.Search")
@@ -37,7 +37,7 @@ internal static class AssetEndpoints
             .Validate<RegisterAssetRequest>()
             .RequirePermission("Asset.Assets.Manage")
             .WithName("Asset.Assets.Register")
-            .WithSummary("Register an asset. It starts In store; use allocate to give it to someone.")
+            .WithSummary("Register an asset from the asset form. statusCode is a Status master code (default In store, or Allocated when assignedTo is given).")
             .Produces<ApiResponse<AssetDetails>>();
 
         assets.MapGet("/{tag}", async (string tag, IAssetService service, HttpContext http, IRequestContext ctx, CancellationToken ct) =>
@@ -52,7 +52,7 @@ internal static class AssetEndpoints
             .Validate<UpdateAssetRequest>()
             .RequirePermission("Asset.Assets.Manage")
             .WithName("Asset.Assets.Update")
-            .WithSummary("Change an asset's details. Status, owner and place change only through the lifecycle steps.")
+            .WithSummary("Save the asset form. A change of status, location, department or user is recorded in the asset history.")
             .Produces<ApiResponse<AssetDetails>>();
 
         MapMove(assets, "allocate", AssetAction.Allocate, "Asset.Assets.Move", "Give an in-store asset to a person (userName), optionally at a location and department.");
@@ -67,6 +67,14 @@ internal static class AssetEndpoints
             .WithName("Asset.Assets.History")
             .WithSummary("Lifecycle movements of an asset, newest first (latest 500).")
             .Produces<ApiResponse<IReadOnlyList<MovementItem>>>();
+
+        api.MapGet("/asset/assignees", async (string? search, string? userNames, IAssetService service, HttpContext http, IRequestContext ctx, CancellationToken ct) =>
+                (await service.AssigneesAsync(search, userNames, ct)).ToHttpResult(http, ctx))
+            .WithTags("Assets")
+            .RequirePermission("Asset.Assets.Read")
+            .WithName("Asset.Assignees.Search")
+            .WithSummary("Active users an asset can be given to (Transferred to): top 50 matching search, or the given userNames (comma separated).")
+            .Produces<ApiResponse<IReadOnlyList<AssigneeItem>>>();
 
         assets.MapDocumentEndpoints(
             "Asset",

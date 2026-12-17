@@ -24,7 +24,7 @@ const LogsPage = lazy(() => import('./pages/admin/LogsPage').then((m) => ({ defa
 const TenantsPage = lazy(() => import('./pages/admin/TenantsPage').then((m) => ({ default: m.TenantsPage })));
 const AssetsPage = lazy(() => import('./pages/asset/AssetsPage').then((m) => ({ default: m.AssetsPage })));
 const AssetDetailPage = lazy(() => import('./pages/asset/AssetDetailPage').then((m) => ({ default: m.AssetDetailPage })));
-const AssetSetupPage = lazy(() => import('./pages/asset/AssetSetupPage').then((m) => ({ default: m.AssetSetupPage })));
+const AssetFormPage = lazy(() => import('./pages/asset/AssetFormPage').then((m) => ({ default: m.AssetFormPage })));
 const WorkOrdersPage = lazy(() => import('./pages/maintenance/WorkOrdersPage').then((m) => ({ default: m.WorkOrdersPage })));
 const WorkOrderPage = lazy(() => import('./pages/maintenance/WorkOrderPage').then((m) => ({ default: m.WorkOrderPage })));
 const PlansPage = lazy(() => import('./pages/maintenance/PlansPage').then((m) => ({ default: m.PlansPage })));
@@ -76,7 +76,9 @@ export function App() {
           <Route path="records" element={<RecordsPage />} />
           <Route path="records/:code" element={<RecordsPage />} />
           <Route path="assets" element={<Guard permission="Asset.Assets.Read"><AssetsPage /></Guard>} />
-          <Route path="assets/setup" element={<Guard permission="Asset.Assets.Read"><AssetSetupPage /></Guard>} />
+          <Route path="assets/setup" element={<Navigate to="/admin/masters/categories" replace />} />
+          <Route path="assets/new" element={<Guard permission="Asset.Assets.Manage"><AssetFormPage /></Guard>} />
+          <Route path="assets/:tag/edit" element={<Guard permission="Asset.Assets.Manage"><AssetFormPage /></Guard>} />
           <Route path="assets/:tag" element={<Guard permission="Asset.Assets.Read"><AssetDetailPage /></Guard>} />
           <Route path="maintenance/work-orders" element={<Guard permission={WO_ANY}><WorkOrdersPage /></Guard>} />
           <Route path="maintenance/work-orders/:no" element={<Guard permission={WO_ANY}><WorkOrderPage /></Guard>} />

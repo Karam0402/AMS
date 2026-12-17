@@ -6,6 +6,7 @@
     StatusChange  In store -> In repair | Retired | Lost;  Allocated -> In repair | Lost;
                   In repair -> In store | Allocated (if still assigned);  Retired | Lost -> In store
     Dispose       In store | In repair | Retired | Lost -> Disposed (final), with method and value
+  StatusId (the organisation's status shown on screen) follows the new lifecycle state.
   The same rules are mirrored in Ams.Asset.Domain.AssetLifecycle for messages and the UI.
 */
 CREATE OR ALTER PROCEDURE Asset.usp_Asset_Move
@@ -107,7 +108,9 @@ BEGIN
     END;
 
     UPDATE Asset.Asset
-    SET Status = @NewStatus, LocationId = @NewLocation, DepartmentId = @NewDepartment, AssignedUserId = @NewUser,
+    SET Status = @NewStatus,
+        StatusId = CASE WHEN @NewStatus <> @Status OR StatusId IS NULL THEN Asset.fn_StatusOfLifecycle(@TenantId, @NewStatus) ELSE StatusId END,
+        LocationId = @NewLocation, DepartmentId = @NewDepartment, AssignedUserId = @NewUser,
         AssignedAt = CASE WHEN @NewUser IS NULL THEN NULL WHEN ISNULL(@NewUser, -1) <> ISNULL(@AssignedUserId, -1) THEN SYSUTCDATETIME() ELSE AssignedAt END,
         Condition = ISNULL(@Condition, Condition),
         DisposedAt = CASE WHEN @Action = 'Dispose' THEN @EffectiveDate ELSE DisposedAt END,

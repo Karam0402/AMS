@@ -1,8 +1,8 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, useNavigate, useParams } from 'react-router';
-import { api } from '../../api/client';
-import { CONDITIONS, DISPOSAL_METHODS, StatusChip, dateOnly, money, statusLabel, type AssetActionName, type AssetDetails, type MovementItem } from '../../api/asset';
+import { api, blobUrl } from '../../api/client';
+import { CONDITIONS, DISPOSAL_METHODS, StatusChip, dateOnly, linkedAssets, money, statusLabel, type AssetActionName, type AssetDetails, type MovementItem } from '../../api/asset';
 import { localTime } from '../../api/platform';
 import type { FormVersionDefinition } from '../../api/types';
 import { useAuth } from '../../auth/AuthContext';
@@ -14,7 +14,6 @@ import { UserPicker } from '../../components/UserPicker';
 import { Dialog, ErrorAlert } from '../../components/ui';
 import { displayValue, isVisible } from '../../forms/definition';
 import { useLookups } from '../../forms/useLookups';
-import { AssetForm } from './AssetForm';
 import { AssetLabelDialog } from './AssetLabel';
 import { AssetMaintenance } from '../maintenance/AssetMaintenance';
 import { AssetAudits } from '../audit/AssetAudits';
@@ -35,7 +34,6 @@ export function AssetDetailPage() {
   const navigate = useNavigate();
   const [tab, setTab] = useState<DetailTab>('overview');
   const canAudit = ['Audit.Campaigns.Read', 'Audit.Campaigns.Manage', 'Audit.Campaigns.Conduct', 'Audit.Campaigns.Approve'].some(can);
-  const [editing, setEditing] = useState(false);
   const [label, setLabel] = useState(false);
   const [action, setAction] = useState<AssetActionName | null>(null);
   const asset = useQuery({ queryKey: ['asset', tag], queryFn: () => api.get<AssetDetails>(`/asset/assets/${encodeURIComponent(tag)}`) });
@@ -52,13 +50,13 @@ export function AssetDetailPage() {
           <p className="crumbs"><Link to="/assets">Asset register</Link></p>
           <div className="title-row">
             <h1 className="page-title">{a.name}</h1>
-            <StatusChip status={a.status} />
+            <StatusChip status={a.status} name={a.statusName} />
           </div>
-          <p className="sub"><span className="num">{a.assetTag}</span> · {a.typeName} · {a.categoryName}{a.serialNumber && <> · SN {a.serialNumber}</>}</p>
+          <p className="sub"><span className="num">{a.assetTag}</span> · {a.categoryName}{a.brandName && <> · {a.brandName}{a.modelName && <> {a.modelName}</>}</>}{a.serialNumber && <> · SN {a.serialNumber}</>}</p>
         </div>
         <div className="actions">
           <button type="button" className="btn" onClick={() => setLabel(true)}>Label</button>
-          {can('Asset.Assets.Manage') && a.status !== 'Disposed' && <button type="button" className="btn" onClick={() => setEditing(true)}>Edit</button>}
+          {can('Asset.Assets.Manage') && a.status !== 'Disposed' && <button type="button" className="btn" onClick={() => navigate(`/assets/${encodeURIComponent(a.assetTag)}/edit`)}>Edit</button>}
           {actions.map((x) => (
             <button key={x.id} type="button" className={x.id === 'Dispose' ? 'btn danger' : x.id === actions[0]?.id ? 'btn primary' : 'btn'} onClick={() => setAction(x.id)}>{x.label}</button>
           ))}
@@ -73,7 +71,6 @@ export function AssetDetailPage() {
       {tab === 'files' && <div className="panel"><DocumentsPanel basePath={`/asset/assets/${encodeURIComponent(a.assetTag)}`} canManage={can('Asset.Assets.Manage') && a.status !== 'Disposed'} /></div>}
       {tab === 'changes' && <div className="panel"><HistoryPanel module="Asset" entityType="Asset" entityId={a.assetTag} /></div>}
 
-      {editing && <AssetForm asset={a} onClose={() => setEditing(false)} onSaved={() => setEditing(false)} />}
       {label && <AssetLabelDialog asset={a} tenantName={user?.tenantName ?? ''} onClose={() => setLabel(false)} />}
       {action && <MoveDialog asset={a} action={action} onClose={() => setAction(null)} onDone={(saved) => { setAction(null); if (saved.assetTag !== tag) navigate(`/assets/${saved.assetTag}`); }} />}
     </>
@@ -88,46 +85,100 @@ function Row({ label, children }: { label: string; children: React.ReactNode }) 
 function Overview({ a }: { a: AssetDetails }) {
   const expiry = a.warrantyExpiry ? new Date(a.warrantyExpiry) : null;
   const daysLeft = expiry ? Math.ceil((expiry.getTime() - Date.now()) / 86_400_000) : null;
+  const children = linkedAssets(a.linkedAssetsJson);
+  const range = (from?: string | null, to?: string | null) => (from || to ? `${dateOnly(from) || '…'} to ${dateOnly(to) || '…'}` : null);
+  const pct = (v?: number | null) => (v === null || v === undefined ? null : `${v}%`);
   return (
     <div className="detail-grid">
       <section className="panel">
-        <h2 className="panel-title">Where it is</h2>
+        <h2 className="panel-title">Asset details</h2>
+        <div className="asset-ov">
+          <AssetPhoto a={a} />
+          <dl className="kv">
+            <Row label="Category">{a.categoryName}</Row>
+            <Row label="Status">{a.statusName ?? statusLabel(a.status)}</Row>
+            <Row label="Location">{a.locationName ? <>{a.locationName} <span className="help">{a.locationCode}</span></> : 'Not set'}</Row>
+            <Row label="Geo location">{a.latitude != null && a.longitude != null ? <a href={`https://www.openstreetmap.org/?mlat=${a.latitude}&mlon=${a.longitude}#map=17/${a.latitude}/${a.longitude}`} target="_blank" rel="noreferrer">{a.latitude}, {a.longitude}</a> : null}</Row>
+            <Row label="CWIP invoice ID">{a.cwipInvoiceId}</Row>
+            <Row label="Registered">{localTime(a.createdAt)}</Row>
+            {a.status === 'Disposed' && <Row label="Disposed">{dateOnly(a.disposedAt)} · {DISPOSAL_METHODS.find((m) => m.code === a.disposalMethod)?.label ?? a.disposalMethod}{a.disposalValue != null && <> · {money(a.disposalValue, a.currencyCode)}</>}</Row>}
+          </dl>
+        </div>
+      </section>
+      <section className="panel">
+        <h2 className="panel-title">Additional information</h2>
         <dl className="kv">
-          <Row label="Status">{statusLabel(a.status)}</Row>
           <Row label="Condition">{a.condition}</Row>
-          <Row label="With">{a.assignedUserDisplayName ? <>{a.assignedUserDisplayName} <span className="help">({a.assignedUserName}) since {dateOnly(a.assignedAt)}</span></> : 'Nobody'}</Row>
-          <Row label="Location">{a.locationName ? <>{a.locationName} <span className="help">{a.locationCode}</span></> : 'Not set'}</Row>
-          <Row label="Department">{a.departmentName ?? 'Not set'}</Row>
-          {a.status === 'Disposed' && <Row label="Disposed">{dateOnly(a.disposedAt)} · {DISPOSAL_METHODS.find((m) => m.code === a.disposalMethod)?.label ?? a.disposalMethod}{a.disposalValue != null && <> · {money(a.disposalValue, a.currencyCode)}</>}</Row>}
-        </dl>
-      </section>
-      <section className="panel">
-        <h2 className="panel-title">Details</h2>
-        <dl className="kv">
-          <Row label="Classification">{a.classification}</Row>
-          <Row label="Manufacturer">{a.manufacturer}</Row>
-          <Row label="Model">{a.model}</Row>
-          <Row label="Serial number">{a.serialNumber}</Row>
+          <Row label="Brand">{a.brandName ?? a.manufacturer}</Row>
+          <Row label="Model">{a.modelName ?? a.model}</Row>
+          <Row label="Serial no">{a.serialNumber}</Row>
+          <Row label="Part of">{a.parentAssetTag ? <Link to={`/assets/${encodeURIComponent(a.parentAssetTag)}`}>{a.parentAssetTag} · {a.parentAssetName}</Link> : null}</Row>
+          <Row label="Linked assets">{children.length ? <>{children.map((c, i) => <span key={c.assetTag}>{i > 0 && ', '}<Link to={`/assets/${encodeURIComponent(c.assetTag)}`}>{c.assetTag}</Link> {c.name}</span>)}</> : null}</Row>
           <Row label="Description">{a.description}</Row>
-          <Row label="Registered">{localTime(a.createdAt)}</Row>
         </dl>
       </section>
       <section className="panel">
-        <h2 className="panel-title">Purchase and warranty</h2>
-        {!(a.vendorName || a.purchaseDate || a.purchaseCost != null || a.invoiceNumber || a.purchaseOrderNo || a.warrantyStart || a.warrantyExpiry || a.warrantyNotes) && <p className="help">Nothing recorded yet. Use Edit to add the vendor, invoice and warranty.</p>}
+        <h2 className="panel-title">Purchase information</h2>
+        {!(a.vendorName || a.purchaseDate || a.purchaseCost != null || a.invoiceNumber || a.purchaseOrderNo || a.invoiceDate) && <p className="help">Nothing recorded yet. Use Edit to add the vendor and invoice.</p>}
         <dl className="kv">
           <Row label="Vendor">{a.vendorName}</Row>
+          <Row label="PO number">{a.purchaseOrderNo}</Row>
+          <Row label="Invoice no">{a.invoiceNumber}</Row>
+          <Row label="Invoice date">{dateOnly(a.invoiceDate)}</Row>
           <Row label="Purchase date">{dateOnly(a.purchaseDate)}</Row>
-          <Row label="Cost">{money(a.purchaseCost, a.currencyCode)}</Row>
-          <Row label="Invoice">{a.invoiceNumber}</Row>
-          <Row label="Purchase order">{a.purchaseOrderNo}</Row>
-          <Row label="Warranty">{a.warrantyStart || a.warrantyExpiry ? <>{dateOnly(a.warrantyStart) || '…'} to {dateOnly(a.warrantyExpiry) || '…'}{daysLeft !== null && <span className={daysLeft < 0 ? 'help' : daysLeft <= 30 ? 'warn-text' : 'help'}> ({daysLeft < 0 ? 'expired' : `${daysLeft} days left`})</span>}</> : null}</Row>
+          <Row label="Purchase price">{money(a.purchaseCost, a.currencyCode)}</Row>
+        </dl>
+      </section>
+      <section className="panel">
+        <h2 className="panel-title">Financial information</h2>
+        {!(a.capitalizationPrice != null || a.capitalizationDate || a.endOfLife || a.depreciationPercent != null || a.accumulatedDepreciation != null || a.scrapValue != null || a.incomeTaxDepreciationPercent != null) && <p className="help">Nothing recorded yet.</p>}
+        <dl className="kv">
+          <Row label="Capitalization price">{money(a.capitalizationPrice, a.currencyCode)}</Row>
+          <Row label="Capitalization date">{dateOnly(a.capitalizationDate)}</Row>
+          <Row label="End of life">{dateOnly(a.endOfLife)}</Row>
+          <Row label="Depreciation">{pct(a.depreciationPercent)}</Row>
+          <Row label="Accumulated depreciation">{money(a.accumulatedDepreciation, a.currencyCode)}</Row>
+          <Row label="Scrap value">{money(a.scrapValue, a.currencyCode)}</Row>
+          <Row label="Income tax depreciation">{pct(a.incomeTaxDepreciationPercent)}</Row>
+        </dl>
+      </section>
+      <section className="panel">
+        <h2 className="panel-title">Allotment</h2>
+        <dl className="kv">
+          <Row label="Department">{a.departmentName ?? 'Not set'}</Row>
+          <Row label="Transferred to">{a.assignedUserDisplayName ? <>{a.assignedUserDisplayName} <span className="help">({a.assignedUserName}) since {dateOnly(a.assignedAt)}</span></> : 'Nobody'}</Row>
+          <Row label="Remarks">{a.remarks}</Row>
+        </dl>
+      </section>
+      <section className="panel">
+        <h2 className="panel-title">Warranty &amp; AMC</h2>
+        {!(a.warrantyStart || a.warrantyExpiry || a.warrantyVendorName || a.amcVendorName || a.amcStart || a.amcEnd || a.insuranceStart || a.insuranceEnd) && <p className="help">Nothing recorded yet.</p>}
+        <dl className="kv">
+          <Row label="Warranty vendor">{a.warrantyVendorName}</Row>
+          <Row label="Warranty">{a.warrantyStart || a.warrantyExpiry ? <>{range(a.warrantyStart, a.warrantyExpiry)}{daysLeft !== null && <span className={daysLeft < 0 ? 'help' : daysLeft <= 30 ? 'warn-text' : 'help'}> ({daysLeft < 0 ? 'expired' : `${daysLeft} days left`})</span>}</> : null}</Row>
+          <Row label="AMC vendor">{a.amcVendorName}</Row>
+          <Row label="AMC">{range(a.amcStart, a.amcEnd)}</Row>
+          <Row label="Insurance">{range(a.insuranceStart, a.insuranceEnd)}</Row>
           <Row label="Warranty notes">{a.warrantyNotes}</Row>
         </dl>
       </section>
       <CustomFields a={a} />
     </div>
   );
+}
+
+function AssetPhoto({ a }: { a: AssetDetails }) {
+  const [url, setUrl] = useState<string | null>(null);
+  const docId = a.imageDocumentId;
+  useEffect(() => {
+    if (!docId) { setUrl(null); return undefined; }
+    let made: string | null = null;
+    let live = true;
+    blobUrl(`/asset/assets/${encodeURIComponent(a.assetTag)}/documents/${docId}`).then((u) => { made = u; if (live) setUrl(u); else URL.revokeObjectURL(u); }).catch(() => undefined);
+    return () => { live = false; if (made) URL.revokeObjectURL(made); };
+  }, [docId, a.assetTag]);
+  if (!url) return null;
+  return <img className="asset-photo" src={url} alt={a.name} />;
 }
 
 function CustomFields({ a }: { a: AssetDetails }) {
@@ -144,7 +195,7 @@ function CustomFields({ a }: { a: AssetDetails }) {
   if (!fields.length) return null;
   return (
     <section className="panel">
-      <h2 className="panel-title">{a.typeName} details</h2>
+      <h2 className="panel-title">{a.typeName ? `${a.typeName} details` : 'Custom fields'}</h2>
       <dl className="kv">
         {fields.map((f) => {
           const field = def?.fields.find((x) => x.code === f.code);

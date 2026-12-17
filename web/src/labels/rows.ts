@@ -20,7 +20,7 @@ export const assetRows = (items: AssetListItem[], company: string): LabelRow[] =
   key: a.assetTag, title: `${a.assetTag} · ${a.name}`,
   values: {
     ...common(company, `/assets/${encodeURIComponent(a.assetTag)}`),
-    assetTag: a.assetTag, name: a.name, serialNumber: s(a.serialNumber), category: a.categoryName, type: a.typeName, status: s(a.status),
+    assetTag: a.assetTag, name: a.name, serialNumber: s(a.serialNumber), category: a.categoryName, type: s(a.typeName), status: s(a.statusName ?? a.status),
     location: s(a.locationName), locationCode: s(a.locationCode), department: s(a.departmentName), assignedTo: s(a.assignedUserDisplayName), warrantyExpiry: day(a.warrantyExpiry),
   },
 }));

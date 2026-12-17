@@ -14,7 +14,7 @@ import { initialData, missingRequired, toPayload } from '../../forms/definition'
 import { RecordForm } from '../../forms/RecordForm';
 import { useLookups } from '../../forms/useLookups';
 import { IMPORT_TEMPLATES, downloadCsv, parseCsv, toCsvText } from './csv';
-import { CategoriesScreen } from '../asset/AssetSetupPage';
+import { CategoriesScreen } from './CategoriesScreen';
 import { StatusesScreen } from './StatusesScreen';
 import { VendorsScreen } from './VendorsScreen';
 import { BrandsScreen, ModelsScreen } from './BrandModelScreens';

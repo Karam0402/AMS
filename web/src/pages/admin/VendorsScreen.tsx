@@ -12,7 +12,7 @@ import { vendorRows } from '../../labels/rows';
 import { MasterSelect } from '../../components/SearchSelect';
 import { Tabs } from '../../components/Tabs';
 import { Dialog, ErrorAlert } from '../../components/ui';
-import { ActiveChip, CODE, CodeField } from '../asset/AssetSetupPage';
+import { ActiveChip, CODE, CodeField } from './CategoriesScreen';
 
 const MANAGE = 'Asset.Masters.Manage';
 const money = new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', maximumFractionDigits: 2 });

@@ -26,13 +26,14 @@ public class ReportingTests(AmsApiFixture fixture)
     {
         var p = "R" + Guid.NewGuid().ToString("N")[..5].ToUpperInvariant();
         await DataAsync(await c.PutAsJsonAsync($"/api/v1/asset/categories/{p}C", new { name = "Report cat " + p, isActive = true }));
-        await DataAsync(await c.PutAsJsonAsync($"/api/v1/asset/types/{p}T", new { name = "Chair " + p, categoryCode = p + "C", isActive = true }));
+        await DataAsync(await c.PutAsJsonAsync($"/api/v1/platform/locations/{p}L", new { name = "Room " + p, locationType = "Building", isActive = true }));
         for (var i = 0; i < 3; i++)
         {
             await DataAsync(await c.PostAsJsonAsync("/api/v1/asset/assets", new
             {
                 name = $"=HYPERLINK(\"x\") chair {i} {p}",
-                typeCode = p + "T",
+                categoryCode = p + "C",
+                locationCode = p + "L",
                 purchaseCost = 100m * (i + 1),
                 purchaseDate = DateTime.UtcNow.ToString("yyyy-MM-dd"),
                 warrantyExpiry = DateTime.UtcNow.AddDays(20 + i).ToString("yyyy-MM-dd"),

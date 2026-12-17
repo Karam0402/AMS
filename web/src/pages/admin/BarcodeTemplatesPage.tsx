@@ -12,7 +12,7 @@ import {
   LABEL_SIZES, SOURCES, SOURCE_TYPES, fieldsFor, fitSheet, parseDesign, sampleValues, starterDesign, toMm,
   type LabelTemplateItem, type SourceType, type Unit,
 } from '../../labels/model';
-import { CODE, CodeField } from '../asset/AssetSetupPage';
+import { CODE, CodeField } from './CategoriesScreen';
 
 /*
   Administration › Template › Barcode Templates: a card per label template with a live preview. A template is for one

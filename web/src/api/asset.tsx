@@ -65,10 +65,17 @@ export interface AssetListItem {
   assetTag: string;
   name: string;
   categoryName: string;
-  typeName: string;
+  typeName?: string | null;
   serialNumber?: string | null;
   status: AssetStatus;
+  statusCode?: string | null;
+  statusName?: string | null;
+  statusTypeCode?: string | null;
   condition: string;
+  brandName?: string | null;
+  modelName?: string | null;
+  vendorName?: string | null;
+  currencyCode?: string | null;
   locationCode?: string | null;
   locationName?: string | null;
   departmentName?: string | null;
@@ -83,14 +90,17 @@ export interface AssetDetails {
   name: string;
   categoryCode: string;
   categoryName: string;
-  typeCode: string;
-  typeName: string;
+  typeCode?: string | null;
+  typeName?: string | null;
   classification: string;
   serialNumber?: string | null;
   manufacturer?: string | null;
   model?: string | null;
   description?: string | null;
   status: AssetStatus;
+  statusCode?: string | null;
+  statusName?: string | null;
+  statusTypeCode?: string | null;
   condition: string;
   locationCode?: string | null;
   locationName?: string | null;
@@ -111,6 +121,36 @@ export interface AssetDetails {
   warrantyNotes?: string | null;
   extraJson?: string | null;
   formCode?: string | null;
+  brandCode?: string | null;
+  brandName?: string | null;
+  modelCode?: string | null;
+  modelName?: string | null;
+  latitude?: number | null;
+  longitude?: number | null;
+  cwipInvoiceId?: string | null;
+  invoiceDate?: string | null;
+  capitalizationPrice?: number | null;
+  capitalizationDate?: string | null;
+  endOfLife?: string | null;
+  depreciationPercent?: number | null;
+  accumulatedDepreciation?: number | null;
+  scrapValue?: number | null;
+  incomeTaxDepreciationPercent?: number | null;
+  remarks?: string | null;
+  warrantyVendorCode?: string | null;
+  warrantyVendorName?: string | null;
+  amcVendorCode?: string | null;
+  amcVendorName?: string | null;
+  amcStart?: string | null;
+  amcEnd?: string | null;
+  insuranceStart?: string | null;
+  insuranceEnd?: string | null;
+  parentAssetTag?: string | null;
+  parentAssetName?: string | null;
+  /** JSON array of { assetTag, name }: the linked (child) assets. */
+  linkedAssetsJson?: string | null;
+  /** The asset photo (newest Image document). */
+  imageDocumentId?: string | null;
   disposedAt?: string | null;
   disposalMethod?: string | null;
   disposalValue?: number | null;
@@ -119,6 +159,26 @@ export interface AssetDetails {
   rowVersion: string;
   allowedActions: AssetActionName[];
   statusTargets: AssetStatus[];
+}
+
+export interface AssigneeItem {
+  userName: string;
+  displayName: string;
+}
+
+export interface LinkedAsset {
+  assetTag: string;
+  name: string;
+}
+
+export function linkedAssets(json: string | null | undefined): LinkedAsset[] {
+  if (!json) return [];
+  try {
+    const v = JSON.parse(json) as unknown;
+    return Array.isArray(v) ? (v as LinkedAsset[]) : [];
+  } catch {
+    return [];
+  }
 }
 
 export interface MovementItem {
@@ -172,6 +232,7 @@ export function money(v: number | null | undefined, currency?: string | null): s
   }
 }
 
-export function StatusChip({ status }: { status: string }) {
-  return <span className={`chip status-${status}`}>{statusLabel(status)}</span>;
+/** The lifecycle colour with the organisation's own status name when there is one. */
+export function StatusChip({ status, name }: { status: string; name?: string | null }) {
+  return <span className={`chip status-${status}`}>{name ?? statusLabel(status)}</span>;
 }

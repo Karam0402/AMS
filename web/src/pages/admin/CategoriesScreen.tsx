@@ -1,10 +1,8 @@
-import { Link } from 'react-router';
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api } from '../../api/client';
-import type { AssetTypeItem, CategoryItem } from '../../api/asset';
+import type { CategoryItem } from '../../api/asset';
 import { qs } from '../../api/platform';
-import type { FormSummary } from '../../api/types';
 import { useAuth } from '../../auth/AuthContext';
 import { HistoryPanel } from '../../components/History';
 import { Tabs } from '../../components/Tabs';
@@ -13,22 +11,6 @@ import { ChangedCell, MasterHistory, MasterToolbar, MemoryTree, SortTh, filterBy
 import { Dialog, ErrorAlert } from '../../components/ui';
 
 export const CODE = /^[A-Z0-9][A-Z0-9._-]{0,49}$/;
-
-/** Asset types. Categories and vendors are organisation masters (Application Master menu). */
-export function AssetSetupPage() {
-  return (
-    <>
-      <div className="page-head">
-        <div>
-          <p className="crumbs">Assets</p>
-          <h1 className="page-title">Asset setup</h1>
-          <p className="sub">Each type belongs to a category and can have its own custom fields from a form. Categories and vendors are kept under <Link to="/admin/masters/categories">Application Master › Categories</Link> and <Link to="/admin/masters/vendors">Application Master › Vendors</Link>.</p>
-        </div>
-      </div>
-      <Types />
-    </>
-  );
-}
 
 export function ActiveChip({ active }: { active: boolean }) {
   return active ? <span className="chip published">Active</span> : <span className="chip neutral">Inactive</span>;
@@ -161,80 +143,3 @@ function CategoryDialog({ item, parent, all, onClose }: { item: CategoryItem | n
     </Dialog>
   );
 }
-
-// ---------- Types ----------
-
-function Types() {
-  const { can } = useAuth();
-  const [inactive, setInactive] = useState(false);
-  const [open, setOpen] = useState<AssetTypeItem | 'new' | null>(null);
-  const list = useQuery({ queryKey: ['asset-types', inactive], queryFn: () => api.get<AssetTypeItem[]>(`/asset/types${qs({ includeInactive: inactive })}`) });
-  return (
-    <>
-      <div className="toolbar">
-        <label className="check"><input type="checkbox" checked={inactive} onChange={(e) => setInactive(e.target.checked)} /> Show inactive</label>
-        {can('Asset.Masters.Manage') && <button type="button" className="btn primary" style={{ marginLeft: 'auto' }} onClick={() => setOpen('new')}>New asset type</button>}
-      </div>
-      <ErrorAlert error={list.error} />
-      <div className="table-wrap">
-        <table className="t clickable">
-          <thead><tr><th>Type</th><th>Code</th><th>Category</th><th>Custom fields form</th><th>Assets</th><th>Status</th></tr></thead>
-          <tbody>
-            {list.data?.map((t) => (
-              <tr key={t.code} tabIndex={0} onClick={() => setOpen(t)} onKeyDown={(e) => e.key === 'Enter' && setOpen(t)}>
-                <td>{t.name}</td><td className="num">{t.code}</td><td>{t.categoryName}</td><td className="num">{t.formCode}</td><td>{t.assetCount}</td><td><ActiveChip active={t.isActive} /></td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-        {list.data?.length === 0 && <div className="empty">No asset types yet. Add a category first, then types such as Laptop, Desk or Forklift.</div>}
-      </div>
-      {open && <TypeDialog item={open === 'new' ? null : open} onClose={() => setOpen(null)} />}
-    </>
-  );
-}
-
-function TypeDialog({ item, onClose }: { item: AssetTypeItem | null; onClose: () => void }) {
-  const { can } = useAuth();
-  const canManage = can('Asset.Masters.Manage');
-  const queryClient = useQueryClient();
-  const [tab, setTab] = useState<'details' | 'history'>('details');
-  const [f, setF] = useState({ code: item?.code ?? '', name: item?.name ?? '', categoryCode: item?.categoryCode ?? '', formCode: item?.formCode ?? '', description: item?.description ?? '', isActive: item?.isActive ?? true });
-  const forms = useQuery({ queryKey: ['forms'], queryFn: () => api.get<FormSummary[]>('/forms'), enabled: can('Configuration.Forms.View') });
-  const save = useMutation({
-    mutationFn: () => api.put(`/asset/types/${encodeURIComponent(f.code)}`, { name: f.name.trim(), categoryCode: f.categoryCode, formCode: f.formCode || null, description: f.description.trim() || null, isActive: f.isActive, rowVersion: item?.rowVersion ?? null }),
-    onSuccess: async () => { await queryClient.invalidateQueries({ queryKey: ['asset-types'] }); onClose(); },
-  });
-  return (
-    <Dialog title={item ? item.name : 'New asset type'} onClose={onClose} variant="drawer"
-      footer={canManage ? <><button type="button" className="btn" onClick={onClose}>Cancel</button><button type="button" className="btn primary" disabled={save.isPending || !CODE.test(f.code) || !f.name.trim() || !f.categoryCode} onClick={() => save.mutate()}>Save</button></> : undefined}>
-      {item && <Tabs tabs={[{ id: 'details', label: 'Details' }, { id: 'history', label: 'History' }]} value={tab} onChange={setTab} label="Sections" />}
-      <ErrorAlert error={save.error} />
-      {tab === 'details' && (
-        <>
-          <div className="row2">
-            <CodeField value={f.code} onChange={(code) => setF({ ...f, code })} locked={!!item} />
-            <label className="field"><span className="label">Name<span className="req">*</span></span><input className="input" value={f.name} disabled={!canManage} maxLength={200} onChange={(e) => setF({ ...f, name: e.target.value })} /></label>
-            <MasterSelect master="categories" label="Category" required value={f.categoryCode} disabled={!canManage} onChange={(v) => setF({ ...f, categoryCode: v })} />
-            <label className="field">
-              <span className="label">Custom fields form</span>
-              {forms.data ? (
-                <select className="select" value={f.formCode} disabled={!canManage} onChange={(e) => setF({ ...f, formCode: e.target.value })}>
-                  <option value="">None</option>
-                  {forms.data.map((x) => <option key={x.code} value={x.code}>{x.name} ({x.code})</option>)}
-                </select>
-              ) : (
-                <input className="input mono" value={f.formCode} disabled={!canManage} onChange={(e) => setF({ ...f, formCode: e.target.value.toUpperCase() })} />
-              )}
-              <span className="help">Build the form under Configuration → Forms, publish it, then pick it here.</span>
-            </label>
-          </div>
-          <label className="field"><span className="label">Description</span><textarea className="textarea" value={f.description} disabled={!canManage} maxLength={500} onChange={(e) => setF({ ...f, description: e.target.value })} /></label>
-          <label className="check"><input type="checkbox" checked={f.isActive} disabled={!canManage} onChange={(e) => setF({ ...f, isActive: e.target.checked })} /> Active</label>
-        </>
-      )}
-      {tab === 'history' && item && <HistoryPanel module="Asset" entityType="AssetType" entityId={item.code} />}
-    </Dialog>
-  );
-}
-

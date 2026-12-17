@@ -43,11 +43,10 @@ public class AuditTests(AmsApiFixture fixture)
         await DataAsync(await c.PutAsJsonAsync($"/api/v1/platform/locations/{p}HQ", new { name = "HQ " + p, locationType = "Building", isActive = true }));
         await DataAsync(await c.PutAsJsonAsync($"/api/v1/platform/locations/{p}ST", new { name = "Store " + p, locationType = "Building", isActive = true }));
         await DataAsync(await c.PutAsJsonAsync($"/api/v1/asset/categories/{p}C", new { name = "Audit cat " + p, isActive = true }));
-        await DataAsync(await c.PutAsJsonAsync($"/api/v1/asset/types/{p}T", new { name = "Desk " + p, categoryCode = p + "C", isActive = true }));
         var tags = new string[3];
         for (var i = 0; i < 3; i++)
         {
-            var a = await DataAsync(await c.PostAsJsonAsync("/api/v1/asset/assets", new { name = $"Desk {i} {p}", typeCode = p + "T", serialNumber = $"{p}-SN{i}", locationCode = p + "HQ" }));
+            var a = await DataAsync(await c.PostAsJsonAsync("/api/v1/asset/assets", new { name = $"Desk {i} {p}", categoryCode = p + "C", serialNumber = $"{p}-SN{i}", locationCode = p + "HQ" }));
             tags[i] = a.GetProperty("assetTag").GetString()!;
         }
 
@@ -163,7 +162,7 @@ public class AuditTests(AmsApiFixture fixture)
         await DataAsync(await admin.PostAsJsonAsync($"/api/v1/audit/campaigns/{code}/items/{missing}/resolve", new { resolution = "MarkedLost" }));
         Assert.Equal("Lost", (await DataAsync(await admin.GetAsync($"/api/v1/asset/assets/{tags[2]}"))).GetProperty("status").GetString());
 
-        var cabinet = await DataAsync(await admin.PostAsJsonAsync("/api/v1/asset/assets", new { name = "Filing cabinet " + p, typeCode = p + "T", locationCode = hq }));
+        var cabinet = await DataAsync(await admin.PostAsJsonAsync("/api/v1/asset/assets", new { name = "Filing cabinet " + p, categoryCode = p + "C", locationCode = hq }));
         var cabinetTag = cabinet.GetProperty("assetTag").GetString();
         await DataAsync(await admin.PostAsJsonAsync($"/api/v1/audit/campaigns/{code}/items/{Id(i => i.GetProperty("result").GetString() == "Unregistered")}/resolve", new { resolution = "Registered", assetTag = cabinetTag }));
 

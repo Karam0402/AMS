@@ -2,13 +2,12 @@ import { useEffect, useState } from 'react';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { useNavigate, useSearchParams } from 'react-router';
 import { api } from '../../api/client';
-import { STATUSES, StatusChip, dateOnly, money, type AssetListItem, type AssetTypeItem } from '../../api/asset';
+import { StatusChip, dateOnly, money, type AssetListItem } from '../../api/asset';
 import { qs } from '../../api/platform';
 import type { PagedList } from '../../api/types';
 import { useAuth } from '../../auth/AuthContext';
 import { MasterSelect } from '../../components/SearchSelect';
 import { ErrorAlert, Pager, SearchBox, useDebounced } from '../../components/ui';
-import { AssetForm } from './AssetForm';
 import { PrintLabelsDialog } from '../../labels/LazyPrint';
 import { assetRows } from '../../labels/rows';
 
@@ -20,7 +19,6 @@ export function AssetsPage() {
   const navigate = useNavigate();
   const [printing, setPrinting] = useState(false);
   const [params, setParams] = useSearchParams();
-  const [registering, setRegistering] = useState(false);
   const [showFilters, setShowFilters] = useState(false);
   const get = (k: string) => params.get(k) ?? '';
   const page = Number(params.get('page') ?? '1') || 1;
@@ -41,12 +39,10 @@ export function AssetsPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [term]);
 
-  const types = useQuery({ queryKey: ['asset-types'], queryFn: () => api.get<AssetTypeItem[]>('/asset/types') });
   const filters = {
     search: get('search'),
     categoryCode: get('category'),
-    typeCode: get('type'),
-    status: get('status'),
+    statusCode: get('status'),
     locationCode: get('location'),
     departmentCode: get('department'),
     warrantyWithinDays: get('warranty'),
@@ -57,7 +53,7 @@ export function AssetsPage() {
     queryFn: () => api.get<PagedList<AssetListItem>>(`/asset/assets${qs({ ...filters, page, pageSize: PAGE_SIZE })}`),
     placeholderData: keepPreviousData,
   });
-  const active = ['category', 'type', 'status', 'location', 'department', 'warranty'].filter((k) => get(k)).length;
+  const active = ['category', 'status', 'location', 'department', 'warranty'].filter((k) => get(k)).length;
 
   return (
     <>
@@ -69,16 +65,13 @@ export function AssetsPage() {
         </div>
         <div className="actions">
           <button type="button" className="btn" disabled={!assets.data?.items.length} onClick={() => setPrinting(true)} title="Print barcode labels for the assets on this page">Print labels</button>
-          {can('Asset.Assets.Manage') && <button type="button" className="btn primary" onClick={() => setRegistering(true)}>Register asset</button>}
+          {can('Asset.Assets.Manage') && <button type="button" className="btn primary" onClick={() => navigate('/assets/new')}>Add asset</button>}
         </div>
       </div>
 
       <div className="toolbar">
         <SearchBox busy={assets.isFetching} value={search} onChange={setSearch} placeholder="Search tag, name, serial number or model" label="Search assets" />
-        <select className="select" aria-label="Status" value={get('status')} onChange={(e) => set({ status: e.target.value })} style={{ width: 150 }}>
-          <option value="">All statuses</option>
-          {STATUSES.map((s) => <option key={s.code} value={s.code}>{s.label}</option>)}
-        </select>
+        <div style={{ width: 200 }}><MasterSelect master="statuses" emptyLabel="All statuses" value={get('status')} onChange={(v) => set({ status: v })} /></div>
         <select className="select" aria-label="Sort by" value={get('sort') || 'Recent'} onChange={(e) => set({ sort: e.target.value === 'Recent' ? '' : e.target.value })} style={{ width: 170 }}>
           <option value="Recent">Newest first</option>
           <option value="Tag">Asset tag</option>
@@ -92,13 +85,6 @@ export function AssetsPage() {
       {showFilters && (
         <div className="panel filter-panel">
           <MasterSelect master="categories" label="Category (includes sub-categories)" emptyLabel="All categories" value={get('category')} onChange={(v) => set({ category: v })} />
-          <label className="field">
-            <span className="label">Asset type</span>
-            <select className="select" value={get('type')} onChange={(e) => set({ type: e.target.value })}>
-              <option value="">All types</option>
-              {types.data?.map((t) => <option key={t.code} value={t.code}>{t.name}</option>)}
-            </select>
-          </label>
           <MasterSelect master="locations" label="Location (includes everything inside)" emptyLabel="All locations" value={get('location')} onChange={(v) => set({ location: v })} />
           <MasterSelect master="departments" label="Department (includes sub-departments)" emptyLabel="All departments" value={get('department')} onChange={(v) => set({ department: v })} />
           <label className="field">
@@ -118,18 +104,19 @@ export function AssetsPage() {
       <div className="table-wrap">
         <table className="t clickable">
           <thead>
-            <tr><th>Asset</th><th>Type</th><th>Status</th><th>With</th><th>Location</th><th>Warranty end</th><th style={{ textAlign: 'right' }}>Cost</th></tr>
+            <tr><th>Asset</th><th>Category</th><th>Status</th><th>Brand / model</th><th>Transferred to</th><th>Location</th><th>Warranty end</th><th style={{ textAlign: 'right' }}>Purchase price</th></tr>
           </thead>
           <tbody>
             {assets.data?.items.map((a) => (
               <tr key={a.assetTag} tabIndex={0} onClick={() => navigate(`/assets/${encodeURIComponent(a.assetTag)}`)} onKeyDown={(e) => e.key === 'Enter' && navigate(`/assets/${encodeURIComponent(a.assetTag)}`)}>
                 <td><div className="num">{a.assetTag}</div><div>{a.name}</div>{a.serialNumber && <div className="help">SN {a.serialNumber}</div>}</td>
-                <td>{a.typeName}<div className="help">{a.categoryName}</div></td>
-                <td><StatusChip status={a.status} /><div className="help">{a.condition}</div></td>
+                <td>{a.categoryName}</td>
+                <td><StatusChip status={a.status} name={a.statusName} /><div className="help">{a.condition}</div></td>
+                <td>{a.brandName ?? <span className="help">–</span>}{a.modelName && <div className="help">{a.modelName}</div>}</td>
                 <td>{a.assignedUserDisplayName ?? <span className="help">Nobody</span>}<div className="help">{a.departmentName}</div></td>
                 <td>{a.locationName ?? <span className="help">Not set</span>}</td>
                 <td className={warrantyClass(a.warrantyExpiry)}>{dateOnly(a.warrantyExpiry)}</td>
-                <td style={{ textAlign: 'right' }}>{money(a.purchaseCost)}</td>
+                <td style={{ textAlign: 'right' }}>{money(a.purchaseCost, a.currencyCode)}</td>
               </tr>
             ))}
           </tbody>
@@ -141,7 +128,6 @@ export function AssetsPage() {
       </div>
       {assets.data && <Pager busy={assets.isFetching} page={page} pageSize={PAGE_SIZE} total={assets.data.total} onPage={(p) => set({ page: String(p) })} />}
 
-      {registering && <AssetForm onClose={() => setRegistering(false)} onSaved={(a) => navigate(`/assets/${encodeURIComponent(a.assetTag)}`)} />}
       {printing && assets.data && <PrintLabelsDialog source="Asset" rows={assetRows(assets.data.items, user?.tenantName ?? '')} onClose={() => setPrinting(false)} />}
     </>
   );
