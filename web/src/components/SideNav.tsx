@@ -53,6 +53,7 @@ export const Icons = {
   taxSearch: svg(<><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" /><path d="M9 13l4-4" /><circle cx="9.2" cy="9.2" r=".6" fill="currentColor" /><circle cx="12.8" cy="12.8" r=".6" fill="currentColor" /></>),
   percent: svg(<><rect x="3" y="6" width="18" height="12" rx="2" /><path d="m9.5 14.5 5-5" /><circle cx="9.5" cy="9.8" r=".8" fill="currentColor" /><circle cx="14.5" cy="14.2" r=".8" fill="currentColor" /></>),
   layers: svg(<><path d="m12 3 9 5-9 5-9-5z" /><path d="m3 13 9 5 9-5" /></>),
+  userCog: svg(<><circle cx="10" cy="8" r="4" /><path d="M3 21a7 7 0 0 1 10.5-6" /><circle cx="18" cy="17" r="2.5" /><path d="M18 13v1.5M18 19.5V21M14 17h1.5M20.5 17H22M15.2 14.2l1 1M19.8 18.8l1 1M15.2 19.8l1-1M19.8 15.2l1-1" /></>),
   search: <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" /></svg>,
   chevron: <svg className="nav-chevron" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6" /></svg>,
 };
@@ -102,8 +103,10 @@ export function SideNav({ collapsed = false, onExpand }: { collapsed?: boolean; 
       { to: '/lists', label: 'Dropdown lists', icon: Icons.list, show: can('Configuration.Forms.View') },
     ] },
     { key: 'admin', label: 'Administration', icon: Icons.shield, items: [
-      { to: '/admin/users', label: 'Users', icon: Icons.user, show: can('Platform.Users.Read') },
-      { to: '/admin/roles', label: 'Roles', icon: Icons.key, show: can('Platform.Roles.Read') },
+      { to: '/admin/manage-user', label: 'Manage User', icon: Icons.userCog, show: any('Platform.Users.Read', 'Platform.Roles.Read'), children: [
+        { to: '/admin/users', label: 'Users', icon: Icons.user, show: can('Platform.Users.Read') },
+        { to: '/admin/roles', label: 'Roles', icon: Icons.key, show: can('Platform.Roles.Read') },
+      ] },
       { to: '/admin/masters', label: 'Application Master', icon: Icons.database, show: can('Platform.Organization.Read'), children: [
         { to: '/admin/masters/locations', label: 'Locations', icon: Icons.pin, show: can('Platform.Organization.Read') },
         { to: '/admin/masters/departments', label: 'Departments', icon: Icons.team, show: can('Platform.Organization.Read') },
