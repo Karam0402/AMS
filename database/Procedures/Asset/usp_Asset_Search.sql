@@ -38,8 +38,8 @@ BEGIN
     IF @CategoryCode IS NOT NULL
     BEGIN
         SET @UseCat = 1;
-        WITH t AS (SELECT CategoryId FROM Asset.Category WHERE TenantId = @TenantId AND Code = @CategoryCode
-                   UNION ALL SELECT c.CategoryId FROM Asset.Category c INNER JOIN t ON c.ParentCategoryId = t.CategoryId WHERE c.TenantId = @TenantId)
+        WITH t AS (SELECT CategoryId FROM Core.Category WHERE TenantId = @TenantId AND Code = @CategoryCode
+                   UNION ALL SELECT c.CategoryId FROM Core.Category c INNER JOIN t ON c.ParentCategoryId = t.CategoryId WHERE c.TenantId = @TenantId)
         INSERT INTO #Cat SELECT CategoryId FROM t;
     END;
     IF @LocationCode IS NOT NULL
@@ -80,7 +80,7 @@ BEGIN
            a.WarrantyExpiry, a.PurchaseCost, a.CreatedAt
     FROM #Hit h
     INNER JOIN Asset.Asset a ON a.AssetId = h.AssetId
-    INNER JOIN Asset.Category c ON c.CategoryId = a.CategoryId
+    INNER JOIN Core.Category c ON c.CategoryId = a.CategoryId
     INNER JOIN Asset.AssetType t ON t.AssetTypeId = a.AssetTypeId
     LEFT JOIN Core.Location l ON l.LocationId = a.LocationId
     LEFT JOIN Core.Department d ON d.DepartmentId = a.DepartmentId

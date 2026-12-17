@@ -18,7 +18,7 @@ BEGIN
            a.Status, a.Condition, l.Name AS Location, d.Name AS Department, u.DisplayName AS AssignedTo, v.Name AS Vendor,
            a.PurchaseDate, a.PurchaseCost, a.CurrencyCode AS Currency, a.InvoiceNumber, a.WarrantyExpiry, a.CreatedAt AS RegisteredAt
     FROM Asset.Asset a
-    INNER JOIN Asset.Category c ON c.CategoryId = a.CategoryId
+    INNER JOIN Core.Category c ON c.CategoryId = a.CategoryId
     INNER JOIN Asset.AssetType t ON t.AssetTypeId = a.AssetTypeId
     LEFT JOIN Core.Location l ON l.LocationId = a.LocationId
     LEFT JOIN Core.Department d ON d.DepartmentId = a.DepartmentId

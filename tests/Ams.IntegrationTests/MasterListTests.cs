@@ -125,4 +125,35 @@ public class MasterListTests(AmsApiFixture fixture)
         var list = (await DataAsync(await acme.GetAsync($"/api/v1/configuration/lookups/SYS_LOCATIONS?codes={p}X"))).GetProperty("data");
         Assert.DoesNotContain(list.GetProperty("items").EnumerateArray(), i => i.GetProperty("code").GetString() == p + "X");
     }
+
+    [Fact]
+    public async Task Status_types_are_fixed_and_statuses_belong_to_one_type_and_optional_categories()
+    {
+        var c = await AdminAsync();
+        var p = Prefix();
+        var types = (await DataAsync(await c.GetAsync("/api/v1/platform/status-types"))).GetProperty("data").EnumerateArray().Select(t => t.GetProperty("code").GetString()).ToList();
+        Assert.Equal(["Allotted", "Unallotted", "Discarded"], types);
+
+        // A new organisation starts with the standard statuses.
+        var standard = (await DataAsync(await c.GetAsync("/api/v1/platform/statuses"))).GetProperty("data").EnumerateArray().ToList();
+        Assert.Contains(standard, s => s.GetProperty("code").GetString() == "ALLOCATED" && s.GetProperty("statusTypeCode").GetString() == "Allotted");
+
+        await DataAsync(await c.PutAsJsonAsync($"/api/v1/asset/categories/{p}VEH", new { name = "Vehicles " + p, isActive = true }));
+        await DataAsync(await c.PutAsJsonAsync($"/api/v1/platform/statuses/{p}SCRAP", new { name = "Scrapped " + p, statusTypeCode = "Discarded", isActive = true, categoryCodes = new[] { p + "VEH" } }));
+        var saved = (await DataAsync(await c.GetAsync("/api/v1/platform/statuses"))).GetProperty("data").EnumerateArray().Single(s => s.GetProperty("code").GetString() == p + "SCRAP");
+        Assert.Equal("Discarded", saved.GetProperty("statusTypeCode").GetString());
+        Assert.Equal([p + "VEH"], saved.GetProperty("categoryCodes").EnumerateArray().Select(x => x.GetString()).ToList());
+
+        var badType = await c.PutAsJsonAsync($"/api/v1/platform/statuses/{p}X", new { name = "X", statusTypeCode = "Broken", isActive = true });
+        Assert.Equal("UNKNOWN_STATUS_TYPE", (await DataAsync(badType, HttpStatusCode.BadRequest)).ErrorCode());
+        var badCategory = await c.PutAsJsonAsync($"/api/v1/platform/statuses/{p}Y", new { name = "Y", statusTypeCode = "Allotted", isActive = true, categoryCodes = new[] { "NOPE" + p } });
+        Assert.Equal("UNKNOWN_CATEGORY", (await DataAsync(badCategory, HttpStatusCode.BadRequest)).ErrorCode());
+
+        // Statuses are a shared master list too, and stay inside the organisation.
+        var list = (await DataAsync(await c.GetAsync($"/api/v1/configuration/lookups/SYS_STATUSES"))).GetProperty("data");
+        Assert.Equal("Discarded assets", Item(list, p + "SCRAP").GetProperty("hint").GetString());
+        var acme = await AdminAsync("ACME");
+        var other = (await DataAsync(await acme.GetAsync("/api/v1/platform/statuses"))).GetProperty("data").EnumerateArray();
+        Assert.DoesNotContain(other, s => s.GetProperty("code").GetString() == p + "SCRAP");
+    }
 }

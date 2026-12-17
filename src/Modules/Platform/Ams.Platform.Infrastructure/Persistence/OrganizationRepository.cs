@@ -1,6 +1,7 @@
 using System.Text.Json;
 using Ams.Infrastructure.Data.Sql;
 using Ams.Platform.Application.Abstractions;
+using Ams.Platform.Application.Organization;
 using Ams.SharedKernel.Api;
 
 namespace Ams.Platform.Infrastructure.Persistence;
@@ -27,6 +28,41 @@ internal sealed class OrganizationRepository(IStoredProcedureExecutor sp) : IOrg
     public async Task<bool> SaveOrganizationAsync(string code, string name, bool isActive, string? extraJson, byte[]? expectedRowVersion, CancellationToken cancellationToken) =>
         await sp.QuerySingleOrDefaultAsync<bool>(
             new SpCommand("Core.usp_Organization_Save", new { Code = code, Name = name, IsActive = isActive, ExtraJson = extraJson, ExpectedRowVer = expectedRowVersion }),
+            cancellationToken).ConfigureAwait(false);
+
+    public Task<IReadOnlyList<StatusTypeItem>> ListStatusTypesAsync(CancellationToken cancellationToken) =>
+        sp.QueryAsync<StatusTypeItem>(new SpCommand("Core.usp_StatusType_List"), cancellationToken);
+
+    public async Task<IReadOnlyList<StatusItem>> ListStatusesAsync(bool includeInactive, CancellationToken cancellationToken)
+    {
+        var rows = await sp.QueryAsync<StatusRow>(new SpCommand("Core.usp_Status_List", new { IncludeInactive = includeInactive }), cancellationToken).ConfigureAwait(false);
+        return rows.Select(r => new StatusItem
+        {
+            Code = r.Code,
+            Name = r.Name,
+            StatusTypeCode = r.StatusTypeCode,
+            StatusTypeName = r.StatusTypeName,
+            Description = r.Description,
+            SortOrder = r.SortOrder,
+            IsActive = r.IsActive,
+            CategoryCodes = string.IsNullOrEmpty(r.CategoryCodes) ? [] : r.CategoryCodes.Split(','),
+            RowVersion = RowVersion.Encode(r.RowVer),
+        }).ToList();
+    }
+
+    public async Task<bool> SaveStatusAsync(string code, SaveStatusRequest request, byte[]? expectedRowVersion, CancellationToken cancellationToken) =>
+        await sp.QuerySingleOrDefaultAsync<bool>(
+            new SpCommand("Core.usp_Status_Save", new
+            {
+                Code = code,
+                Name = request.Name.Trim(),
+                StatusTypeCode = request.StatusTypeCode,
+                Description = string.IsNullOrWhiteSpace(request.Description) ? null : request.Description.Trim(),
+                SortOrder = request.SortOrder ?? 0,
+                request.IsActive,
+                CategoryCodesJson = JsonSerializer.Serialize(request.CategoryCodes ?? []),
+                ExpectedRowVer = expectedRowVersion,
+            }),
             cancellationToken).ConfigureAwait(false);
 
     public Task<PagedList<TreeNode>> ChildrenAsync(TreeMaster master, string? parentCode, bool includeInactive, int page, int pageSize, CancellationToken cancellationToken) =>
@@ -119,6 +155,19 @@ internal sealed class OrganizationRepository(IStoredProcedureExecutor sp) : IOrg
         TreeMaster.Department => $"Core.usp_Department_{action}",
         _ => throw new ArgumentOutOfRangeException(nameof(master)),
     };
+
+    private sealed class StatusRow
+    {
+        public string Code { get; init; } = string.Empty;
+        public string Name { get; init; } = string.Empty;
+        public string StatusTypeCode { get; init; } = string.Empty;
+        public string StatusTypeName { get; init; } = string.Empty;
+        public string? Description { get; init; }
+        public int SortOrder { get; init; }
+        public bool IsActive { get; init; }
+        public string? CategoryCodes { get; init; }
+        public byte[] RowVer { get; init; } = [];
+    }
 
     private sealed class OrganizationRow
     {

@@ -36,6 +36,29 @@ internal static class OrganizationEndpoints
             .WithSummary("Create or update an organisation. Deactivate instead of delete.")
             .Produces<ApiResponse<Saved>>();
 
+        platform.MapGet("/status-types", async (IOrganizationService service, HttpContext http, IRequestContext ctx, CancellationToken ct) =>
+                (await service.ListStatusTypesAsync(ct)).ToHttpResult(http, ctx))
+            .RequireAuthorization()
+            .WithName("Platform.StatusTypes.List")
+            .WithSummary("The fixed status types (Allotted, Unallotted, Discarded). They cannot be added or changed.")
+            .Produces<ApiResponse<IReadOnlyList<StatusTypeItem>>>();
+
+        // Every module's screens show statuses, so anyone signed in can read them.
+        platform.MapGet("/statuses", async (bool? includeInactive, IOrganizationService service, HttpContext http, IRequestContext ctx, CancellationToken ct) =>
+                (await service.ListStatusesAsync(includeInactive ?? false, ct)).ToHttpResult(http, ctx))
+            .RequireAuthorization()
+            .WithName("Platform.Statuses.List")
+            .WithSummary("The organisation's statuses, each of one status type, with the categories it is limited to.")
+            .Produces<ApiResponse<IReadOnlyList<StatusItem>>>();
+
+        platform.MapPut("/statuses/{code}", async (string code, SaveStatusRequest request, IOrganizationService service, HttpContext http, IRequestContext ctx, CancellationToken ct) =>
+                (await service.SaveStatusAsync(code, request, ct)).ToHttpResult(http, ctx))
+            .Validate<SaveStatusRequest>()
+            .RequirePermission(Manage)
+            .WithName("Platform.Statuses.Save")
+            .WithSummary("Create or update a status. Deactivate instead of delete.")
+            .Produces<ApiResponse<Saved>>();
+
         MapTree(platform, "departments", TreeMaster.Department);
         MapTree(platform, "locations", TreeMaster.Location);
 

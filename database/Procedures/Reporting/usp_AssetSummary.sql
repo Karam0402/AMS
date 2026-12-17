@@ -24,7 +24,7 @@ BEGIN
            SUM(CASE WHEN a.Status = 'Retired' THEN 1 ELSE 0 END) AS Retired,
            SUM(ISNULL(a.PurchaseCost, 0)) AS PurchaseValue
     FROM Asset.Asset a
-    INNER JOIN Asset.Category c ON c.CategoryId = a.CategoryId
+    INNER JOIN Core.Category c ON c.CategoryId = a.CategoryId
     LEFT JOIN Core.Location l ON l.LocationId = a.LocationId
     LEFT JOIN Core.Department d ON d.DepartmentId = a.DepartmentId
     CROSS APPLY (SELECT CASE @GroupBy WHEN 'Category' THEN c.Name WHEN 'Location' THEN ISNULL(l.Name, N'(no location)')

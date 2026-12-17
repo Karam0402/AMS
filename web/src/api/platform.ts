@@ -188,3 +188,25 @@ export function qs(params: Record<string, string | number | boolean | null | und
   const s = p.toString();
   return s ? `?${s}` : '';
 }
+
+/** A fixed status type (Allotted, Unallotted, Discarded). Cannot be added or changed. */
+export interface StatusTypeItem {
+  code: string;
+  name: string;
+  description: string;
+  sortOrder: number;
+  statusCount: number;
+}
+
+export interface StatusItem {
+  code: string;
+  name: string;
+  statusTypeCode: string;
+  statusTypeName: string;
+  description?: string | null;
+  sortOrder: number;
+  isActive: boolean;
+  /** Empty: the status applies to every category. */
+  categoryCodes: string[];
+  rowVersion: string;
+}

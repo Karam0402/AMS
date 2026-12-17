@@ -61,6 +61,30 @@ public sealed class OrganizationItem
     public required string RowVersion { get; init; }
 }
 
+/// <summary>A fixed status type (Allotted, Unallotted, Discarded). These cannot be added or changed.</summary>
+public sealed class StatusTypeItem
+{
+    public required string Code { get; init; }
+    public required string Name { get; init; }
+    public required string Description { get; init; }
+    public int SortOrder { get; init; }
+    public int StatusCount { get; init; }
+}
+
+/// <summary>An organisation's status. CategoryCodes empty: the status applies to every category.</summary>
+public sealed class StatusItem
+{
+    public required string Code { get; init; }
+    public required string Name { get; init; }
+    public required string StatusTypeCode { get; init; }
+    public required string StatusTypeName { get; init; }
+    public string? Description { get; init; }
+    public int SortOrder { get; init; }
+    public bool IsActive { get; init; }
+    public IReadOnlyList<string> CategoryCodes { get; init; } = [];
+    public required string RowVersion { get; init; }
+}
+
 public sealed record ImportRow(string? Code, string? Name, string? ParentCode, string? LocationType, string? Address);
 
 public sealed record ImportProblem(int RowNo, string? Code, string Message);

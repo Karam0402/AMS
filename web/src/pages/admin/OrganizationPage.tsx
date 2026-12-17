@@ -12,32 +12,38 @@ import { Dialog, ErrorAlert, SearchBox, useDebounced } from '../../components/ui
 import { initialData, missingRequired, toPayload } from '../../forms/definition';
 import { RecordForm } from '../../forms/RecordForm';
 import { useLookups } from '../../forms/useLookups';
-import { parseCsv } from './csv';
+import { IMPORT_TEMPLATES, downloadCsv, parseCsv, toCsvText } from './csv';
+import { CategoriesScreen } from '../asset/AssetSetupPage';
+import { StatusesScreen } from './StatusesScreen';
 
-type OrgTab = 'locations' | 'departments' | 'organizations' | 'forms';
+type OrgTab = 'locations' | 'departments' | 'categories' | 'statuses' | 'organizations' | 'forms';
+const ORG_TABS: OrgTab[] = ['locations', 'departments', 'categories', 'statuses', 'organizations', 'forms'];
 const CODE = /^[A-Z0-9][A-Z0-9._/-]{0,49}$/;
 const LOCATION_TYPES = ['Country', 'State', 'District', 'SubDistrict', 'City', 'Town', 'Village', 'Site', 'Building', 'Floor', 'Room', 'Area'];
 
 export function OrganizationPage() {
-  const [params] = useSearchParams();
-  const [tab, setTab] = useState<OrgTab>(() => (['locations', 'departments', 'organizations', 'forms'] as const).find((t) => t === params.get('tab')) ?? 'locations');
+  const [params, setParams] = useSearchParams();
+  const tab = ORG_TABS.find((t) => t === params.get('tab')) ?? 'locations';
+  const setTab = (t: OrgTab) => setParams({ tab: t }, { replace: true });
   return (
     <>
       <div className="page-head">
         <div>
           <p className="crumbs">Administration</p>
           <h1 className="page-title">Organisation</h1>
-          <p className="sub">Locations and departments are trees up to 10 levels deep. Each level loads when you open it, so very large trees stay fast.</p>
+          <p className="sub">The masters every module uses. Locations, departments and categories are trees; statuses each belong to a fixed status type.</p>
         </div>
       </div>
       <Tabs
-        tabs={[{ id: 'locations', label: 'Locations' }, { id: 'departments', label: 'Departments' }, { id: 'organizations', label: 'Companies' }, { id: 'forms', label: 'Extra fields' }]}
+        tabs={[{ id: 'locations', label: 'Locations' }, { id: 'departments', label: 'Departments' }, { id: 'categories', label: 'Categories' }, { id: 'statuses', label: 'Statuses' }, { id: 'organizations', label: 'Companies' }, { id: 'forms', label: 'Extra fields' }]}
         value={tab}
         onChange={setTab}
         label="Organisation masters"
       />
       {tab === 'locations' && <TreeScreen key="locations" master="locations" />}
       {tab === 'departments' && <TreeScreen key="departments" master="departments" />}
+      {tab === 'categories' && <CategoriesScreen />}
+      {tab === 'statuses' && <StatusesScreen />}
       {tab === 'organizations' && <OrganizationsScreen />}
       {tab === 'forms' && <MasterFormsScreen />}
     </>
@@ -310,7 +316,18 @@ function ImportDialog({ master, onClose }: { master: TreeMasterRoute; onClose: (
       </>
     }>
       <p className="note">CSV with a header row: Code, Name, ParentCode{master === 'locations' && ', LocationType, Address'}. Parents can be in the same file. Existing codes are updated. Nothing is saved if any row has a problem.</p>
-      <input type="file" accept=".csv,text/csv" onChange={(e) => void onFile(e)} aria-label="CSV file" />
+      <div className="import-steps">
+        <div>
+          <span className="label">1. Get the template</span>
+          <button type="button" className="btn" onClick={() => downloadCsv(`${master}-import-template.csv`, toCsvText(IMPORT_TEMPLATES[master]))}>Download CSV template</button>
+          <span className="help">Header row and example rows. Replace the examples with your own data.</span>
+        </div>
+        <div>
+          <span className="label">2. Choose your filled-in file</span>
+          <input type="file" accept=".csv,text/csv" onChange={(e) => void onFile(e)} aria-label="CSV file" />
+        </div>
+      </div>
+      {master === 'locations' && <p className="help">LocationType: {LOCATION_TYPES.join(', ')}. Leave ParentCode empty for a top-level location.</p>}
       {fileError && <div className="alert">{fileError}</div>}
       <ErrorAlert error={run.error} />
       {rows.length > 0 && !result && <p className="help">{rows.length.toLocaleString()} rows read. Press "Check file" first.</p>}

@@ -1,3 +1,4 @@
+using Ams.Platform.Application.Organization;
 using Ams.Platform.Domain.Tenants;
 using Ams.Platform.Domain.Users;
 using Ams.SharedKernel.Api;
@@ -64,6 +65,12 @@ public interface IRoleRepository
 public interface IOrganizationRepository
 {
     Task<IReadOnlyList<OrganizationItem>> ListOrganizationsAsync(bool includeInactive, CancellationToken cancellationToken);
+
+    Task<IReadOnlyList<StatusTypeItem>> ListStatusTypesAsync(CancellationToken cancellationToken);
+
+    Task<IReadOnlyList<StatusItem>> ListStatusesAsync(bool includeInactive, CancellationToken cancellationToken);
+
+    Task<bool> SaveStatusAsync(string code, SaveStatusRequest request, byte[]? expectedRowVersion, CancellationToken cancellationToken);
 
     Task<bool> SaveOrganizationAsync(string code, string name, bool isActive, string? extraJson, byte[]? expectedRowVersion, CancellationToken cancellationToken);
 

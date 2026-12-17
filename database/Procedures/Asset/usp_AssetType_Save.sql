@@ -17,7 +17,7 @@ BEGIN
     IF @TenantId IS NULL OR @TenantId <> CAST(SESSION_CONTEXT(N'TenantId') AS INT)
         THROW 53001, 'TENANT_MISMATCH|The request tenant does not match the connection tenant.', 1;
 
-    DECLARE @CategoryId INT = (SELECT CategoryId FROM Asset.Category WHERE TenantId = @TenantId AND Code = @CategoryCode);
+    DECLARE @CategoryId INT = (SELECT CategoryId FROM Core.Category WHERE TenantId = @TenantId AND Code = @CategoryCode);
     IF @CategoryId IS NULL THROW 50404, 'UNKNOWN_CATEGORY|The category does not exist.', 1;
     IF @FormCode IS NOT NULL AND NOT EXISTS (SELECT 1 FROM Configuration.Form WHERE TenantId = @TenantId AND Code = @FormCode)
         THROW 50405, 'UNKNOWN_FORM|The custom-field form does not exist.', 1;

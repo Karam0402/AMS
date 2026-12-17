@@ -38,7 +38,7 @@ BEGIN
         THROW 50704, 'UNKNOWN_LOCATION|The location does not exist.', 1;
     IF @ScopeType = 'Department' AND NOT EXISTS (SELECT 1 FROM Core.Department WHERE TenantId = @TenantId AND Code = @ScopeCode AND IsDeleted = 0)
         THROW 50705, 'UNKNOWN_DEPARTMENT|The department does not exist.', 1;
-    IF @ScopeType = 'Category' AND NOT EXISTS (SELECT 1 FROM Asset.Category WHERE TenantId = @TenantId AND Code = @ScopeCode)
+    IF @ScopeType = 'Category' AND NOT EXISTS (SELECT 1 FROM Core.Category WHERE TenantId = @TenantId AND Code = @ScopeCode)
         THROW 50706, 'UNKNOWN_CATEGORY|The category does not exist.', 1;
     IF @ScopeType = 'Employee' AND NOT EXISTS (SELECT 1 FROM Security.UserAccount WHERE TenantId = @TenantId AND NormalizedUserName = UPPER(@ScopeCode))
         THROW 50707, 'UNKNOWN_USER|The employee does not exist.', 1;

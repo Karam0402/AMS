@@ -11,6 +11,7 @@ export const MASTER_LISTS = {
   locations: 'SYS_LOCATIONS',
   departments: 'SYS_DEPARTMENTS',
   categories: 'SYS_ASSET_CATEGORIES',
+  statuses: 'SYS_STATUSES',
 } as const;
 
 export type MasterKind = keyof typeof MASTER_LISTS;
@@ -19,7 +20,8 @@ export type MasterKind = keyof typeof MASTER_LISTS;
 export const MASTER_HOME: Record<string, { label: string; to: string }> = {
   SYS_LOCATIONS: { label: 'Organisation › Locations', to: '/admin/organisation?tab=locations' },
   SYS_DEPARTMENTS: { label: 'Organisation › Departments', to: '/admin/organisation?tab=departments' },
-  SYS_ASSET_CATEGORIES: { label: 'Asset setup › Categories', to: '/assets/setup' },
+  SYS_ASSET_CATEGORIES: { label: 'Organisation › Categories', to: '/admin/organisation?tab=categories' },
+  SYS_STATUSES: { label: 'Organisation › Statuses', to: '/admin/organisation?tab=statuses' },
 };
 
 export const isSystemList = (code: string | null | undefined) => !!code && code.startsWith('SYS_');

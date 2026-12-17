@@ -1,3 +1,4 @@
+import { Link } from 'react-router';
 import { useState } from 'react';
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api } from '../../api/client';
@@ -10,23 +11,22 @@ import { Tabs } from '../../components/Tabs';
 import { MasterSelect } from '../../components/SearchSelect';
 import { Dialog, ErrorAlert, Pager, SearchBox, useDebounced } from '../../components/ui';
 
-type SetupTab = 'categories' | 'types' | 'vendors';
+type SetupTab = 'types' | 'vendors';
 const CODE = /^[A-Z0-9][A-Z0-9._-]{0,49}$/;
 
-/** Asset categories, types and vendors. */
+/** Asset types and vendors. Categories are an organisation master (Administration › Organisation › Categories). */
 export function AssetSetupPage() {
-  const [tab, setTab] = useState<SetupTab>('categories');
+  const [tab, setTab] = useState<SetupTab>('types');
   return (
     <>
       <div className="page-head">
         <div>
           <p className="crumbs">Assets</p>
           <h1 className="page-title">Asset setup</h1>
-          <p className="sub">Categories group assets (up to five levels). Each type belongs to a category and can have its own custom fields from a form. Vendors are who you buy from.</p>
+          <p className="sub">Each type belongs to a category (kept under <Link to="/admin/organisation?tab=categories">Organisation › Categories</Link>) and can have its own custom fields from a form. Vendors are who you buy from.</p>
         </div>
       </div>
-      <Tabs tabs={[{ id: 'categories', label: 'Categories' }, { id: 'types', label: 'Asset types' }, { id: 'vendors', label: 'Vendors' }]} value={tab} onChange={setTab} label="Asset setup" />
-      {tab === 'categories' && <Categories />}
+      <Tabs tabs={[{ id: 'types', label: 'Asset types' }, { id: 'vendors', label: 'Vendors' }]} value={tab} onChange={setTab} label="Asset setup" />
       {tab === 'types' && <Types />}
       {tab === 'vendors' && <Vendors />}
     </>
@@ -50,7 +50,8 @@ function CodeField({ value, onChange, locked }: { value: string; onChange: (v: s
 
 // ---------- Categories ----------
 
-function Categories() {
+/** The category master (Core.Category), shown on the Organisation page. */
+export function CategoriesScreen() {
   const { can } = useAuth();
   const [inactive, setInactive] = useState(false);
   const [open, setOpen] = useState<CategoryItem | 'new' | null>(null);

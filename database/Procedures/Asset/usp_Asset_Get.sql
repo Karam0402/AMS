@@ -18,7 +18,7 @@ BEGIN
            a.WarrantyStart, a.WarrantyExpiry, a.WarrantyNotes, a.ExtraJson, a.FormCode, a.FormVersionNo,
            a.DisposedAt, a.DisposalMethod, a.DisposalValue, a.CreatedAt, a.ModifiedAt, a.RowVer
     FROM Asset.Asset a
-    INNER JOIN Asset.Category c ON c.CategoryId = a.CategoryId
+    INNER JOIN Core.Category c ON c.CategoryId = a.CategoryId
     INNER JOIN Asset.AssetType t ON t.AssetTypeId = a.AssetTypeId
     LEFT JOIN Core.Location l ON l.LocationId = a.LocationId
     LEFT JOIN Core.Department d ON d.DepartmentId = a.DepartmentId

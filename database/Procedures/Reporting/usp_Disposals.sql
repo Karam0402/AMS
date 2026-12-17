@@ -20,7 +20,7 @@ BEGIN
     SELECT TOP (@MaxRows) a.DisposedAt, a.AssetTag, a.Name, c.Name AS Category, a.SerialNumber, a.DisposalMethod, a.DisposalValue,
            a.PurchaseDate, a.PurchaseCost, ISNULL(a.DisposalValue, 0) - ISNULL(a.PurchaseCost, 0) AS GainOrLoss, l.Name AS LastLocation
     FROM Asset.Asset a
-    INNER JOIN Asset.Category c ON c.CategoryId = a.CategoryId
+    INNER JOIN Core.Category c ON c.CategoryId = a.CategoryId
     LEFT JOIN Core.Location l ON l.LocationId = a.LocationId
     WHERE a.TenantId = @TenantId AND a.IsDeleted = 0 AND a.Status = 'Disposed' AND a.DisposedAt BETWEEN @FromDate AND @ToDate
       AND (@LocationCode IS NULL OR a.LocationId IN (SELECT LocationId FROM Reporting.fn_LocationTree(@TenantId, @LocationCode)))

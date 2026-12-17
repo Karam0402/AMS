@@ -12,7 +12,10 @@ BEGIN
     SELECT Code, Name, IsActive, ItemCount, IsSystem
     FROM (
         SELECT N'SYS_ASSET_CATEGORIES' AS Code, N'Asset categories' AS Name, CAST(1 AS BIT) AS IsActive,
-               (SELECT COUNT(*) FROM Asset.Category WHERE TenantId = @TenantId AND IsActive = 1) AS ItemCount, CAST(1 AS BIT) AS IsSystem, 0 AS Grp
+               (SELECT COUNT(*) FROM Core.Category WHERE TenantId = @TenantId AND IsActive = 1) AS ItemCount, CAST(1 AS BIT) AS IsSystem, 0 AS Grp
+        UNION ALL
+        SELECT N'SYS_STATUSES', N'Statuses', 1,
+               (SELECT COUNT(*) FROM Core.Status WHERE TenantId = @TenantId AND IsActive = 1), 1, 0
         UNION ALL
         SELECT N'SYS_DEPARTMENTS', N'Departments', 1,
                (SELECT COUNT(*) FROM Core.Department WHERE TenantId = @TenantId AND IsDeleted = 0 AND IsActive = 1), 1, 0

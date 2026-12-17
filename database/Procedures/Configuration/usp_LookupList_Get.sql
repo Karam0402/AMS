@@ -1,8 +1,8 @@
 /*
   One dropdown list. Result 1: the list (no row if not found). Result 2: its items, in display order.
   Codes starting with SYS_ are master-data lists, read live from their master tables so every module and every
-  Form Builder dropdown shares one source: SYS_LOCATIONS (Core.Location), SYS_DEPARTMENTS (Core.Department)
-  and SYS_ASSET_CATEGORIES (Asset.Category). They are read-only here; they are kept in their own master screens.
+  Form Builder dropdown shares one source: SYS_LOCATIONS (Core.Location), SYS_DEPARTMENTS (Core.Department),
+  SYS_ASSET_CATEGORIES (Core.Category) and SYS_STATUSES (Core.Status). They are read-only here; they are kept in their own master screens.
   Hint is the parent path, so two places with the same name can be told apart.
 
   Locations and departments can hold hundreds of thousands of rows, so they are ServerSearch lists: they return only
@@ -153,12 +153,12 @@ BEGIN
 
         WITH Tree AS (
             SELECT CategoryId, Code, Name, IsActive, CAST(N'' AS NVARCHAR(MAX)) AS Path, CAST(Name AS NVARCHAR(MAX)) AS SortKey
-            FROM Asset.Category WHERE TenantId = @TenantId AND ParentCategoryId IS NULL
+            FROM Core.Category WHERE TenantId = @TenantId AND ParentCategoryId IS NULL
             UNION ALL
             SELECT c.CategoryId, c.Code, c.Name, CAST(c.IsActive & t.IsActive AS BIT),
                    CASE WHEN t.Path = N'' THEN CAST(t.Name AS NVARCHAR(MAX)) ELSE t.Path + N' / ' + t.Name END,
                    t.SortKey + NCHAR(1) + c.Name
-            FROM Asset.Category AS c JOIN Tree AS t ON c.ParentCategoryId = t.CategoryId
+            FROM Core.Category AS c JOIN Tree AS t ON c.ParentCategoryId = t.CategoryId
             WHERE c.TenantId = @TenantId
         )
         SELECT Code, Name AS Label, CAST(ROW_NUMBER() OVER (ORDER BY SortKey, Code) AS INT) AS SortOrder, IsActive, NULLIF(Path, N'') AS Hint
@@ -166,6 +166,19 @@ BEGIN
         WHERE @CodesJson IS NULL OR Code IN (SELECT j.value FROM OPENJSON(@CodesJson) AS j)
         ORDER BY SortOrder
         OPTION (MAXRECURSION 32);
+        RETURN;
+    END;
+
+    IF @ListCode = N'SYS_STATUSES'
+    BEGIN
+        SELECT N'SYS_STATUSES' AS Code, N'Statuses' AS Name, CAST(1 AS BIT) AS IsActive, CAST(1 AS BIT) AS IsSystem, CAST(0 AS BIT) AS ServerSearch;
+
+        SELECT s.Code, s.Name AS Label, CAST(ROW_NUMBER() OVER (ORDER BY t.SortOrder, s.SortOrder, s.Name) AS INT) AS SortOrder, s.IsActive,
+               t.Name AS Hint
+        FROM Core.Status AS s JOIN Core.StatusType AS t ON t.StatusTypeId = s.StatusTypeId
+        WHERE s.TenantId = @TenantId
+          AND (@CodesJson IS NULL OR s.Code IN (SELECT j.value FROM OPENJSON(@CodesJson) AS j))
+        ORDER BY SortOrder;
         RETURN;
     END;
 

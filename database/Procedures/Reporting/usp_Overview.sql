@@ -41,7 +41,7 @@ BEGIN
     GROUP BY Status ORDER BY COUNT(*) DESC;
 
     SELECT TOP (8) c.Name AS Category, COUNT(*) AS Assets, SUM(ISNULL(a.PurchaseCost, 0)) AS Value
-    FROM Asset.Asset a INNER JOIN Asset.Category c ON c.CategoryId = a.CategoryId
+    FROM Asset.Asset a INNER JOIN Core.Category c ON c.CategoryId = a.CategoryId
     WHERE a.TenantId = @TenantId AND a.IsDeleted = 0 AND a.Status <> 'Disposed'
     GROUP BY c.Name ORDER BY COUNT(*) DESC, c.Name;
 
