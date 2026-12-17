@@ -72,6 +72,7 @@ internal sealed class LogQueryRepository(IStoredProcedureExecutor sp) : ILogQuer
                 filter.EntityType,
                 filter.EntityId,
                 filter.Action,
+                filter.Search,
                 BeforeId = beforeId,
                 PageSize = take,
             }),

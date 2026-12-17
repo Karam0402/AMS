@@ -117,11 +117,11 @@ internal static class OrganizationEndpoints
             .WithSummary($"One level of the {route} tree: children of ?parent=, or the top level. Paged (up to 500).")
             .Produces<ApiResponse<PagedList<TreeNode>>>();
 
-        group.MapGet("/table", async (string? q, bool? includeInactive, int? page, int? pageSize, IOrganizationService service, HttpContext http, IRequestContext ctx, CancellationToken ct) =>
-                (await service.TableAsync(master, q, includeInactive ?? false, page ?? 1, pageSize ?? 50, ct)).ToHttpResult(http, ctx, list => list.PageInfo))
+        group.MapGet("/table", async (string? q, bool? includeInactive, int? page, int? pageSize, string? sort, bool? desc, IOrganizationService service, HttpContext http, IRequestContext ctx, CancellationToken ct) =>
+                (await service.TableAsync(master, q, includeInactive ?? false, page ?? 1, pageSize ?? 50, sort, desc ?? false, ct)).ToHttpResult(http, ctx, list => list.PageInfo))
             .RequirePermission(Read)
             .WithName($"Platform.{name}s.Table")
-            .WithSummary($"All {route} as a flat table in code order (code or name starting with ?q=), with parent and last change. Paged.")
+            .WithSummary($"All {route} as a flat table (code or name starting with ?q=), with parent and last change. Sorted by ?sort=code|name|parent|type|active|changed and ?desc=true. Paged.")
             .Produces<ApiResponse<PagedList<TreeTableRow>>>();
 
         group.MapGet("/search", async (string? q, bool? includeInactive, int? top, IOrganizationService service, HttpContext http, IRequestContext ctx, CancellationToken ct) =>

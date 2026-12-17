@@ -9,7 +9,7 @@ import { MasterSelect } from '../../components/SearchSelect';
 import { HistoryPanel } from '../../components/History';
 import { Tabs } from '../../components/Tabs';
 import { Dialog, ErrorAlert, Pager, SearchBox, useDebounced } from '../../components/ui';
-import { ChangedCell, MasterHistory, ViewSwitch } from '../../components/MasterParts';
+import { ChangedCell, MasterHistory, SortTh, ViewSwitch, sortRows, type SortState } from '../../components/MasterParts';
 import { initialData, missingRequired, toPayload } from '../../forms/definition';
 import { RecordForm } from '../../forms/RecordForm';
 import { useLookups } from '../../forms/useLookups';
@@ -75,16 +75,18 @@ function TreeScreen({ master }: { master: TreeMasterRoute }) {
   const [search, setSearch] = useState('');
   const [page, setPage] = useState(1);
   const [includeInactive, setIncludeInactive] = useState(false);
+  const [sort, setSort] = useState<SortState>(null);
   const [editing, setEditing] = useState<{ code: string | null; parent: string | null } | null>(null);
   const [importing, setImporting] = useState(false);
   const term = useDebounced(search.trim(), 300);
   const table = useQuery({
-    queryKey: ['tree-table', master, term, includeInactive, page],
-    queryFn: () => api.get<PagedList<TreeTableRow>>(`/platform/${master}/table${qs({ q: term, includeInactive, page, pageSize: PAGE_SIZE })}`),
+    queryKey: ['tree-table', master, term, includeInactive, page, sort?.by, sort?.desc],
+    queryFn: () => api.get<PagedList<TreeTableRow>>(`/platform/${master}/table${qs({ q: term, includeInactive, page, pageSize: PAGE_SIZE, sort: sort?.by, desc: sort?.desc })}`),
     placeholderData: keepPreviousData,
     enabled: view === 'table',
   });
   const noun = master === 'locations' ? 'location' : 'department';
+  const onSort = (s: SortState) => { setSort(s); setPage(1); };
   const addBelow = canManage ? (parent: string) => setEditing({ code: null, parent }) : undefined;
 
   return (
@@ -104,7 +106,15 @@ function TreeScreen({ master }: { master: TreeMasterRoute }) {
           <ErrorAlert error={table.error} />
           <div className="table-wrap">
             <table className="t clickable">
-              <thead><tr><th>Code</th><th>Name</th><th>Under</th>{master === 'locations' && <th>Type</th>}<th>Active</th><th>Last changed</th><th><span className="sr-only">Actions</span></th></tr></thead>
+              <thead><tr>
+                <SortTh label="Code" by="code" sort={sort} onSort={onSort} />
+                <SortTh label="Name" by="name" sort={sort} onSort={onSort} />
+                <SortTh label="Under" by="parent" sort={sort} onSort={onSort} />
+                {master === 'locations' && <SortTh label="Type" by="type" sort={sort} onSort={onSort} />}
+                <SortTh label="Active" by="active" sort={sort} onSort={onSort} />
+                <SortTh label="Last changed" by="changed" sort={sort} onSort={onSort} />
+                <th><span className="sr-only">Actions</span></th>
+              </tr></thead>
               <tbody>
                 {table.data?.items.map((n) => (
                   <tr key={n.code} tabIndex={0} onClick={() => setEditing({ code: n.code, parent: null })} onKeyDown={(e) => e.key === 'Enter' && setEditing({ code: n.code, parent: null })}>
@@ -387,6 +397,8 @@ function OrganizationsScreen() {
     },
   });
   const [view, setView] = useState<'list' | 'history'>('list');
+  const [sort, setSort] = useState<SortState>(null);
+  const rows = sortRows(list.data ?? [], sort, (o, by) => ({ code: o.code, name: o.name, departments: o.departmentCount, locations: o.locationCount, active: o.isActive })[by]);
   return (
     <>
       <div className="master-bar">
@@ -397,9 +409,15 @@ function OrganizationsScreen() {
       {view === 'history' && <MasterHistory module="Platform" entityType="Organization" noun="companies" />}
       {view === 'list' && <div className="table-wrap">
         <table className="t">
-          <thead><tr><th>Code</th><th>Name</th><th>Departments</th><th>Locations</th><th>Status</th></tr></thead>
+          <thead><tr>
+            <SortTh label="Code" by="code" sort={sort} onSort={setSort} />
+            <SortTh label="Name" by="name" sort={sort} onSort={setSort} />
+            <SortTh label="Departments" by="departments" sort={sort} onSort={setSort} />
+            <SortTh label="Locations" by="locations" sort={sort} onSort={setSort} />
+            <SortTh label="Status" by="active" sort={sort} onSort={setSort} />
+          </tr></thead>
           <tbody>
-            {list.data?.map((o) => (
+            {rows.map((o) => (
               <tr key={o.code} className="clickable" onClick={() => setEdit({ code: o.code, name: o.name, isActive: o.isActive, rowVersion: o.rowVersion, isNew: false })}>
                 <td className="num">{o.code}</td><td>{o.name}</td><td>{o.departmentCount}</td><td>{o.locationCount}</td>
                 <td>{o.isActive ? <span className="chip published">Active</span> : <span className="chip neutral">Inactive</span>}</td>

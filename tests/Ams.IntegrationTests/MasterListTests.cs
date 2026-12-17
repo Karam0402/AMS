@@ -195,4 +195,38 @@ public class MasterListTests(AmsApiFixture fixture)
         Assert.Equal("Alpha " + p, second.GetProperty("parentName").GetString());
         Assert.False(string.IsNullOrEmpty(second.GetProperty("changedBy").GetString()));
     }
+
+    [Fact]
+    public async Task Master_tables_sort_on_any_column_and_history_is_searchable_by_name()
+    {
+        var c = await AdminAsync();
+        var p = Prefix();
+        await DataAsync(await c.PutAsJsonAsync($"/api/v1/platform/locations/{p}A", new { name = "Zulu " + p, locationType = "Site", isActive = true }));
+        await DataAsync(await c.PutAsJsonAsync($"/api/v1/platform/locations/{p}B", new { name = "Alpha " + p, locationType = "Building", isActive = true }));
+        await DataAsync(await c.PutAsJsonAsync($"/api/v1/platform/locations/{p}C", new { name = "Mike " + p, parentCode = p + "A", locationType = "Area", isActive = true }));
+
+        async Task<string> Codes(string sort)
+        {
+            var items = (await DataAsync(await c.GetAsync($"/api/v1/platform/locations/table?q={p}&{sort}"))).GetProperty("data").GetProperty("items");
+            return string.Join(",", items.EnumerateArray().Select(i => i.GetProperty("code").GetString()![p.Length..]));
+        }
+        Assert.Equal("A,B,C", await Codes(""));
+        Assert.Equal("C,B,A", await Codes("sort=code&desc=true"));
+        Assert.Equal("B,C,A", await Codes("sort=name"));
+        Assert.Equal("A,C,B", await Codes("sort=name&desc=true"));
+        Assert.Equal("C,B,A", await Codes("sort=type"));            // Area, Building, Site
+        Assert.Equal("A,B,C", await Codes("sort=parent"));          // top level first, then by parent name
+        Assert.Equal("A,B,C", await Codes("sort=nonsense"));        // unknown columns fall back to code order
+
+        var from = Uri.EscapeDataString(DateTime.UtcNow.AddDays(-1).ToString("O"));
+        var to = Uri.EscapeDataString(DateTime.UtcNow.AddDays(1).ToString("O"));
+        async Task<string[]> History(string q)
+        {
+            var items = (await DataAsync(await c.GetAsync($"/api/v1/platform/audit?module=Platform&entityType=Location&from={from}&to={to}&q={Uri.EscapeDataString(q)}"))).GetProperty("data").GetProperty("items");
+            return items.EnumerateArray().Select(i => i.GetProperty("entityId").GetString()!).ToArray();
+        }
+        Assert.Equal([p + "C"], await History("Mike " + p));    // by name, inside the saved values
+        Assert.Equal(3, (await History(p)).Length);              // by code prefix
+        Assert.Empty(await History("nothing-like-this-" + p));
+    }
 }

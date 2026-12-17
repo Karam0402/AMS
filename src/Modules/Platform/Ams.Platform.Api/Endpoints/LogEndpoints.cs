@@ -91,9 +91,9 @@ internal static class LogEndpoints
 
         var audit = api.MapGroup("/platform/audit").WithTags("Logs and audit");
 
-        audit.MapGet("", async (DateTime? from, DateTime? to, long? before, int? pageSize, string? user, string? module, string? entityType, string? entityId, string? action,
+        audit.MapGet("", async (DateTime? from, DateTime? to, long? before, int? pageSize, string? user, string? module, string? entityType, string? entityId, string? action, string? q,
                 ILogQueries queries, HttpContext http, IRequestContext ctx, CancellationToken ct) =>
-                (await queries.ListAuditAsync(new AuditFilter(user, module, entityType, entityId, action), Window(from, to, before, pageSize), ct)).ToHttpResult(http, ctx))
+                (await queries.ListAuditAsync(new AuditFilter(user, module, entityType, entityId, action, q), Window(from, to, before, pageSize), ct)).ToHttpResult(http, ctx))
             .RequirePermission("Platform.Audit.Read")
             .WithName("Platform.Audit.List")
             .WithSummary("Who changed what: business audit history, newest first, with old and new values.")

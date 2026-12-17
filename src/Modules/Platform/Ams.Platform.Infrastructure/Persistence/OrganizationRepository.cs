@@ -70,9 +70,9 @@ internal sealed class OrganizationRepository(IStoredProcedureExecutor sp) : IOrg
             }),
             cancellationToken).ConfigureAwait(false);
 
-    public Task<PagedList<TreeTableRow>> TableAsync(TreeMaster master, string? search, bool includeInactive, int page, int pageSize, CancellationToken cancellationToken) =>
+    public Task<PagedList<TreeTableRow>> TableAsync(TreeMaster master, string? search, bool includeInactive, int page, int pageSize, string sortBy, bool sortDesc, CancellationToken cancellationToken) =>
         sp.QueryMultipleAsync(
-            new SpCommand(Proc(master, "Table"), new { Search = search, IncludeInactive = includeInactive, PageNumber = page, PageSize = pageSize }),
+            new SpCommand(Proc(master, "Table"), new { Search = search, IncludeInactive = includeInactive, PageNumber = page, PageSize = pageSize, SortBy = sortBy, SortDesc = sortDesc }),
             async grid =>
             {
                 var items = (await grid.ReadAsync<TreeTableRow>().ConfigureAwait(false)).ToList();

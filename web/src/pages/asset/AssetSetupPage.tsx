@@ -9,7 +9,7 @@ import { useAuth } from '../../auth/AuthContext';
 import { HistoryPanel } from '../../components/History';
 import { Tabs } from '../../components/Tabs';
 import { MasterSelect } from '../../components/SearchSelect';
-import { ChangedCell, MasterHistory, ViewSwitch, treeOrder } from '../../components/MasterParts';
+import { ChangedCell, MasterHistory, SortTh, ViewSwitch, sortRows, treeOrder, type SortState } from '../../components/MasterParts';
 import { Dialog, ErrorAlert, Pager, SearchBox, useDebounced } from '../../components/ui';
 
 type SetupTab = 'types' | 'vendors';
@@ -59,7 +59,8 @@ export function CategoriesScreen() {
   const [inactive, setInactive] = useState(false);
   const [open, setOpen] = useState<{ item: CategoryItem | null; parent?: string } | null>(null);
   const list = useQuery({ queryKey: ['asset-categories', inactive], queryFn: () => api.get<CategoryItem[]>(`/asset/categories${qs({ includeInactive: inactive })}`) });
-  const rows = treeOrder(list.data ?? []);
+  const [sort, setSort] = useState<SortState>(null);
+  const rows = sortRows(treeOrder(list.data ?? []), sort, (c, by) => ({ name: c.name, code: c.code, life: c.usefulLifeMonths, assets: c.assetCount, active: c.isActive, changed: c.changedAt })[by]);
   return (
     <>
       <div className="master-bar">
@@ -73,11 +74,21 @@ export function CategoriesScreen() {
           <ErrorAlert error={list.error} />
           <div className="table-wrap">
             <table className="t clickable">
-              <thead><tr><th>Category</th><th>Code</th><th>Useful life</th><th>Assets</th><th>Active</th><th>Last changed</th><th><span className="sr-only">Actions</span></th></tr></thead>
+              <thead><tr>
+                <SortTh label="Category" by="name" sort={sort} onSort={setSort} />
+                <SortTh label="Code" by="code" sort={sort} onSort={setSort} />
+                <SortTh label="Useful life" by="life" sort={sort} onSort={setSort} />
+                <SortTh label="Assets" by="assets" sort={sort} onSort={setSort} />
+                <SortTh label="Active" by="active" sort={sort} onSort={setSort} />
+                <SortTh label="Last changed" by="changed" sort={sort} onSort={setSort} />
+                <th><span className="sr-only">Actions</span></th>
+              </tr></thead>
               <tbody>
                 {rows.map((c) => (
                   <tr key={c.code} tabIndex={0} onClick={() => setOpen({ item: c })} onKeyDown={(e) => e.key === 'Enter' && setOpen({ item: c })}>
-                    <td style={{ paddingLeft: 16 + (c.level - 1) * 22 }}>{c.level > 1 && <span className="tree-indent">└ </span>}{c.name}</td>
+                    {sort
+                      ? <td>{c.name}{c.parentCode && <span className="help"> · under {list.data?.find((p) => p.code === c.parentCode)?.name ?? c.parentCode}</span>}</td>
+                      : <td style={{ paddingLeft: 16 + (c.level - 1) * 22 }}>{c.level > 1 && <span className="tree-indent">└ </span>}{c.name}</td>}
                     <td className="num">{c.code}</td>
                     <td>{c.usefulLifeMonths ? `${c.usefulLifeMonths} months` : ''}</td>
                     <td>{c.assetCount}</td>

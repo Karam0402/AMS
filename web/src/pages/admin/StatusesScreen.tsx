@@ -5,7 +5,7 @@ import { qs, type StatusItem, type StatusTypeItem } from '../../api/platform';
 import { useAuth } from '../../auth/AuthContext';
 import { HistoryPanel } from '../../components/History';
 import { LookupSelect, SearchSelect, type SelectItem } from '../../components/SearchSelect';
-import { ChangedCell, MasterHistory, ViewSwitch, treeOrder } from '../../components/MasterParts';
+import { ChangedCell, MasterHistory, SortTh, ViewSwitch, sortRows, treeOrder, type SortState } from '../../components/MasterParts';
 import { Tabs } from '../../components/Tabs';
 import { Dialog, ErrorAlert } from '../../components/ui';
 import { MASTER_LISTS, useLookupList } from '../../forms/masters';
@@ -26,7 +26,8 @@ export function StatusesScreen() {
   const list = useQuery({ queryKey: ['statuses', inactive], queryFn: () => api.get<StatusItem[]>(`/platform/statuses${qs({ includeInactive: inactive })}`) });
   const categories = useLookupList(MASTER_LISTS.categories);
   const categoryName = (code: string) => categories.data?.find((c) => c.code === code)?.label ?? code;
-  const rows = treeOrder(list.data ?? []);
+  const [sort, setSort] = useState<SortState>(null);
+  const rows = sortRows(treeOrder(list.data ?? []), sort, (s, by) => ({ name: s.name, code: s.code, type: s.statusTypeName, categories: s.categoryCodes.map(categoryName).join(', '), active: s.isActive, changed: s.changedAt })[by]);
 
   return (
     <>
@@ -48,11 +49,19 @@ export function StatusesScreen() {
       {view === 'history' && <MasterHistory module="Platform" entityType="Status" noun="statuses" />}
       {view === 'list' && <div className="table-wrap">
         <table className="t clickable">
-          <thead><tr><th>Status</th><th>Code</th><th>Status type</th><th>Visible for categories</th><th>Active</th><th>Last changed</th><th><span className="sr-only">Actions</span></th></tr></thead>
+          <thead><tr>
+            <SortTh label="Status" by="name" sort={sort} onSort={setSort} />
+            <SortTh label="Code" by="code" sort={sort} onSort={setSort} />
+            <SortTh label="Status type" by="type" sort={sort} onSort={setSort} />
+            <SortTh label="Visible for categories" by="categories" sort={sort} onSort={setSort} />
+            <SortTh label="Active" by="active" sort={sort} onSort={setSort} />
+            <SortTh label="Last changed" by="changed" sort={sort} onSort={setSort} />
+            <th><span className="sr-only">Actions</span></th>
+          </tr></thead>
           <tbody>
             {rows.map((s) => (
               <tr key={s.code} tabIndex={0} onClick={() => setOpen({ item: s })} onKeyDown={(e) => e.key === 'Enter' && setOpen({ item: s })}>
-                <td style={{ paddingLeft: 16 + (s.level - 1) * 22 }}>{s.level > 1 && <span className="tree-indent">└ </span>}<strong>{s.name}</strong>{s.description && <div className="help">{s.description}</div>}</td>
+                <td style={sort ? undefined : { paddingLeft: 16 + (s.level - 1) * 22 }}>{!sort && s.level > 1 && <span className="tree-indent">└ </span>}<strong>{s.name}</strong>{sort && s.parentName && <span className="help"> · under {s.parentName}</span>}{s.description && <div className="help">{s.description}</div>}</td>
                 <td className="num">{s.code}</td>
                 <td><span className={`chip st-chip st-${s.statusTypeCode.toLowerCase()}`}>{s.statusTypeName}</span></td>
                 <td>{s.categoryCodes.length ? s.categoryCodes.map(categoryName).join(', ') : <span className="help">All categories</span>}</td>

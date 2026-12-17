@@ -13,7 +13,7 @@ public interface IOrganizationService
 
     Task<Result<IReadOnlyList<StatusTypeItem>>> ListStatusTypesAsync(CancellationToken cancellationToken);
 
-    Task<Result<PagedList<TreeTableRow>>> TableAsync(TreeMaster master, string? search, bool includeInactive, int page, int pageSize, CancellationToken cancellationToken);
+    Task<Result<PagedList<TreeTableRow>>> TableAsync(TreeMaster master, string? search, bool includeInactive, int page, int pageSize, string? sortBy, bool sortDesc, CancellationToken cancellationToken);
 
     Task<Result<IReadOnlyList<StatusItem>>> ListStatusesAsync(bool includeInactive, CancellationToken cancellationToken);
 
@@ -62,8 +62,13 @@ public sealed partial class OrganizationService(IOrganizationRepository reposito
         return new Saved(normalized, created);
     }
 
-    public async Task<Result<PagedList<TreeTableRow>>> TableAsync(TreeMaster master, string? search, bool includeInactive, int page, int pageSize, CancellationToken cancellationToken) =>
-        Result<PagedList<TreeTableRow>>.Success(await repository.TableAsync(master, search?.Trim(), includeInactive, Math.Max(page, 1), Math.Clamp(pageSize, 1, 500), cancellationToken).ConfigureAwait(false));
+    private static readonly string[] TableSorts = ["code", "name", "parent", "type", "active", "changed"];
+
+    private static string TableSort(string? sortBy) =>
+        TableSorts.FirstOrDefault(s => string.Equals(s, sortBy?.Trim(), StringComparison.OrdinalIgnoreCase)) ?? "code";
+
+    public async Task<Result<PagedList<TreeTableRow>>> TableAsync(TreeMaster master, string? search, bool includeInactive, int page, int pageSize, string? sortBy, bool sortDesc, CancellationToken cancellationToken) =>
+        Result<PagedList<TreeTableRow>>.Success(await repository.TableAsync(master, search?.Trim(), includeInactive, Math.Max(page, 1), Math.Clamp(pageSize, 1, 500), TableSort(sortBy), sortDesc, cancellationToken).ConfigureAwait(false));
 
     public async Task<Result<IReadOnlyList<StatusTypeItem>>> ListStatusTypesAsync(CancellationToken cancellationToken) =>
         Result<IReadOnlyList<StatusTypeItem>>.Success(await repository.ListStatusTypesAsync(cancellationToken).ConfigureAwait(false));
