@@ -1,95 +1,34 @@
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Link } from 'react-router';
+import { Link, useParams } from 'react-router';
 import { api } from '../../api/client';
-import { PRIORITIES, PriorityChip, TICKET_STATUSES, label, minutesText, type TicketCategory, type TicketSettings } from '../../api/maintenance';
+import { PRIORITIES, PriorityChip, TICKET_STATUSES, label, minutesText, type TicketSettings } from '../../api/maintenance';
 import { useAuth } from '../../auth/AuthContext';
-import { Tabs } from '../../components/Tabs';
-import { UserPicker } from '../../components/UserPicker';
-import { Dialog, ErrorAlert } from '../../components/ui';
+import { ErrorAlert } from '../../components/ui';
+
+/*
+  Help desk › Desk Settings: SLA targets and Workflow, each its own menu item and page (/tickets/settings/sla and
+  /tickets/settings/workflow) so each can be given to people separately.
+*/
+const PAGES = {
+  sla: { title: 'SLA Targets', sub: 'How quickly each priority must get a first response and be resolved.' },
+  workflow: { title: 'Workflow', sub: 'Which status changes are allowed, and who may make them.' },
+} as const;
 
 export function TicketSettingsPage() {
-  const [tab, setTab] = useState<'categories' | 'sla' | 'workflow'>('categories');
+  const { kind } = useParams();
+  const page = kind === 'workflow' ? 'workflow' : 'sla';
   return (
     <>
       <div className="page-head">
         <div>
-          <p className="crumbs"><Link to="/tickets">Tickets</Link></p>
-          <h1 className="page-title">Desk settings</h1>
-          <p className="sub">Categories and who handles them, response and resolution targets, and which status changes are allowed.</p>
+          <p className="crumbs"><Link to="/tickets">Help desk</Link> › Desk Settings</p>
+          <h1 className="page-title">{PAGES[page].title}</h1>
+          <p className="sub">{PAGES[page].sub}</p>
         </div>
       </div>
-      <Tabs tabs={[{ id: 'categories', label: 'Categories' }, { id: 'sla', label: 'SLA targets' }, { id: 'workflow', label: 'Workflow' }]} value={tab} onChange={setTab} label="Desk settings" />
-      {tab === 'categories' && <Categories />}
-      {tab === 'sla' && <SlaTargets />}
-      {tab === 'workflow' && <Workflow />}
+      {page === 'sla' ? <SlaTargets /> : <Workflow />}
     </>
-  );
-}
-
-function Categories() {
-  const { can } = useAuth();
-  const [open, setOpen] = useState<TicketCategory | 'new' | null>(null);
-  const list = useQuery({ queryKey: ['ticket-categories', 'all'], queryFn: () => api.get<TicketCategory[]>('/tickets/categories?includeInactive=true') });
-  return (
-    <>
-      <div className="toolbar" style={{ justifyContent: 'flex-end' }}>
-        {can('Ticket.Settings.Manage') && <button type="button" className="btn primary" onClick={() => setOpen('new')}>Add category</button>}
-      </div>
-      <ErrorAlert error={list.error} />
-      <div className="table-wrap">
-        <table className="t clickable">
-          <thead><tr><th>Category</th><th>Default priority</th><th>Assigned to</th><th>Escalates to</th><th>Tickets</th><th>Status</th></tr></thead>
-          <tbody>
-            {list.data?.map((c) => (
-              <tr key={c.code} tabIndex={0} onClick={() => setOpen(c)} onKeyDown={(e) => e.key === 'Enter' && setOpen(c)}>
-                <td><div>{c.name}</div><div className="num help">{c.code}</div></td>
-                <td><PriorityChip priority={c.defaultPriority} /></td>
-                <td>{c.defaultAssigneeDisplayName ?? <span className="help">Desk queue</span>}</td>
-                <td>{c.escalationDisplayName ?? <span className="help">–</span>}</td>
-                <td>{c.ticketCount}</td>
-                <td>{c.isActive ? 'Active' : <span className="help">Inactive</span>}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-        {list.data?.length === 0 && <div className="empty">No categories yet. Add one so people can raise tickets.</div>}
-      </div>
-      {open && <CategoryDialog category={open === 'new' ? null : open} onClose={() => setOpen(null)} />}
-    </>
-  );
-}
-
-function CategoryDialog({ category, onClose }: { category: TicketCategory | null; onClose: () => void }) {
-  const queryClient = useQueryClient();
-  const [f, setF] = useState({
-    code: category?.code ?? '', name: category?.name ?? '', defaultPriority: category?.defaultPriority ?? 'Medium',
-    defaultAssigneeUserName: category?.defaultAssigneeUserName ?? '', escalationUserName: category?.escalationUserName ?? '',
-    description: category?.description ?? '', isActive: category?.isActive ?? true,
-  });
-  const save = useMutation({
-    mutationFn: () => api.put(`/tickets/categories/${encodeURIComponent(f.code.trim())}`, {
-      name: f.name.trim(), defaultPriority: f.defaultPriority, defaultAssigneeUserName: f.defaultAssigneeUserName.trim() || null,
-      escalationUserName: f.escalationUserName.trim() || null, description: f.description.trim() || null, isActive: f.isActive, rowVersion: category?.rowVersion ?? null,
-    }),
-    onSuccess: async () => { await queryClient.invalidateQueries({ queryKey: ['ticket-categories'] }); onClose(); },
-  });
-  return (
-    <Dialog title={category ? `Category ${category.code}` : 'Add category'} onClose={onClose}
-      footer={<><button type="button" className="btn" onClick={onClose}>Cancel</button><button type="button" className="btn primary" disabled={save.isPending || !f.code.trim() || !f.name.trim()} onClick={() => save.mutate()}>Save</button></>}>
-      <ErrorAlert error={save.error} />
-      <div className="row2">
-        <label className="field"><span className="label">Code<span className="req">*</span></span><input className="input mono" value={f.code} disabled={!!category} maxLength={30} onChange={(e) => setF({ ...f, code: e.target.value.toUpperCase() })} /></label>
-        <label className="field"><span className="label">Name<span className="req">*</span></span><input className="input" value={f.name} maxLength={100} onChange={(e) => setF({ ...f, name: e.target.value })} /></label>
-      </div>
-      <label className="field"><span className="label">Default priority</span><select className="select" value={f.defaultPriority} onChange={(e) => setF({ ...f, defaultPriority: e.target.value })}>{PRIORITIES.map((p) => <option key={p}>{p}</option>)}</select></label>
-      <div className="row2">
-        <UserPicker label="Assign new tickets to" value={f.defaultAssigneeUserName} onChange={(v) => setF({ ...f, defaultAssigneeUserName: v })} />
-        <UserPicker label="Escalation contact" value={f.escalationUserName} onChange={(v) => setF({ ...f, escalationUserName: v })} />
-      </div>
-      <label className="field"><span className="label">Description</span><textarea className="textarea" value={f.description} maxLength={500} onChange={(e) => setF({ ...f, description: e.target.value })} /></label>
-      <label className="check"><input type="checkbox" checked={f.isActive} onChange={(e) => setF({ ...f, isActive: e.target.checked })} /> Active (people can choose it when raising a ticket)</label>
-    </Dialog>
   );
 }
 

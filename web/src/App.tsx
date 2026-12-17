@@ -82,7 +82,8 @@ export function App() {
           <Route path="maintenance/work-orders/:no" element={<Guard permission={WO_ANY}><WorkOrderPage /></Guard>} />
           <Route path="maintenance/plans" element={<Guard permission={WO_ANY}><PlansPage /></Guard>} />
           <Route path="tickets" element={<Guard permission={TICKET_ANY}><TicketsPage /></Guard>} />
-          <Route path="tickets/settings" element={<Guard permission={['Ticket.Settings.Manage', 'Ticket.Tickets.Read']}><TicketSettingsPage /></Guard>} />
+          <Route path="tickets/settings/:kind" element={<Guard permission={['Ticket.Settings.Manage', 'Ticket.Tickets.Read']}><TicketSettingsPage /></Guard>} />
+          <Route path="tickets/settings" element={<Navigate to="/tickets/settings/sla" replace />} />
           <Route path="tickets/:no" element={<Guard permission={TICKET_ANY}><TicketPage /></Guard>} />
           <Route path="dashboard" element={<Guard permission="Reporting.Reports.View"><DashboardPage /></Guard>} />
           <Route path="reports" element={<Guard permission="Reporting.Reports.View"><ReportsPage /></Guard>} />
