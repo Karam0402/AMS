@@ -26,7 +26,7 @@ export const MASTER_HOME: Record<string, { label: string; to: string }> = {
   SYS_ASSET_CATEGORIES: { label: 'Organisation › Categories', to: '/admin/organisation?tab=categories' },
   SYS_STATUSES: { label: 'Organisation › Statuses', to: '/admin/organisation?tab=statuses' },
   SYS_VENDORS: { label: 'Organisation › Vendors', to: '/admin/organisation?tab=vendors' },
-  SYS_BRANCHES: { label: 'Organisation › Branches', to: '/admin/organisation?tab=branches' },
+  SYS_BRANCHES: { label: 'Organisation › Branch', to: '/admin/organisation?tab=branches' },
   SYS_MODELS: { label: 'Organisation › Models', to: '/admin/organisation?tab=models' },
 };
 

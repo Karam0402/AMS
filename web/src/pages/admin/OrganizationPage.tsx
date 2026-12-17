@@ -39,7 +39,7 @@ export function OrganizationPage() {
         </div>
       </div>
       <Tabs
-        tabs={[{ id: 'locations', label: 'Locations' }, { id: 'departments', label: 'Departments' }, { id: 'categories', label: 'Categories' }, { id: 'statuses', label: 'Statuses' }, { id: 'vendors', label: 'Vendors' }, { id: 'branches', label: 'Branches' }, { id: 'models', label: 'Models' }, { id: 'organizations', label: 'Companies' }, { id: 'forms', label: 'Extra fields' }]}
+        tabs={[{ id: 'locations', label: 'Locations' }, { id: 'departments', label: 'Departments' }, { id: 'categories', label: 'Categories' }, { id: 'statuses', label: 'Statuses' }, { id: 'vendors', label: 'Vendors' }, { id: 'branches', label: 'Branch' }, { id: 'models', label: 'Models' }, { id: 'organizations', label: 'Companies' }, { id: 'forms', label: 'Extra fields' }]}
         value={tab}
         onChange={setTab}
         label="Organisation masters"

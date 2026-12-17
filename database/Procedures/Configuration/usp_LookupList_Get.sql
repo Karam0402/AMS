@@ -198,7 +198,7 @@ BEGIN
 
     IF @ListCode = N'SYS_BRANCHES'
     BEGIN
-        SELECT N'SYS_BRANCHES' AS Code, N'Branches' AS Name, CAST(1 AS BIT) AS IsActive, CAST(1 AS BIT) AS IsSystem, CAST(0 AS BIT) AS ServerSearch;
+        SELECT N'SYS_BRANCHES' AS Code, N'Branch' AS Name, CAST(1 AS BIT) AS IsActive, CAST(1 AS BIT) AS IsSystem, CAST(0 AS BIT) AS ServerSearch;
 
         SELECT b.Code, b.Name AS Label, CAST(ROW_NUMBER() OVER (ORDER BY b.Name, b.Code) AS INT) AS SortOrder, b.IsActive, b.City AS Hint
         FROM Core.Branch AS b
