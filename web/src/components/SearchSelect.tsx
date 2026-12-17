@@ -259,7 +259,7 @@ export function LookupSelect(props: LookupSelectProps) {
   return props.multiple ? <SearchSelect {...props} {...common} /> : <SearchSelect {...props} {...common} />;
 }
 
-const MASTER_NAMES: Record<MasterKind, string> = { locations: 'location', departments: 'department', categories: 'category', statuses: 'status', vendors: 'vendor' };
+const MASTER_NAMES: Record<MasterKind, string> = { locations: 'location', departments: 'department', categories: 'category', statuses: 'status', vendors: 'vendor', branches: 'branch', models: 'model' };
 
 /** A searchable dropdown fed by one of the shared masters (locations, departments, asset categories). */
 export function MasterSelect({ master, value, onChange, label, emptyLabel, required, disabled, exclude, id }: {

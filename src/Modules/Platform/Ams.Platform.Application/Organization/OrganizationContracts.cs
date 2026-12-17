@@ -85,3 +85,42 @@ public sealed class ImportRequestValidator : AbstractValidator<ImportRequest>
             .Must(r => r is null || r.Count <= 5000).WithMessage("Import at most 5,000 rows at a time.").WithErrorCode("IMPORT_TOO_LARGE");
     }
 }
+
+public sealed record SaveBranchRequest(
+    string Name, string? OrganizationCode, string? LocationCode, string? ContactName, string? Email, string? Phone,
+    string? AddressLine1, string? AddressLine2, string? City, string? State, string? PostalCode, string? Country, bool IsActive, string? RowVersion);
+
+public sealed class SaveBranchRequestValidator : AbstractValidator<SaveBranchRequest>
+{
+    public SaveBranchRequestValidator()
+    {
+        RuleFor(x => x.Name).NotEmpty().MaximumLength(200).WithErrorCode("INVALID_NAME");
+        RuleFor(x => x.OrganizationCode).MaximumLength(50).WithErrorCode("UNKNOWN_ORGANIZATION");
+        RuleFor(x => x.LocationCode).MaximumLength(50).WithErrorCode("UNKNOWN_LOCATION");
+        RuleFor(x => x.ContactName).MaximumLength(200).WithErrorCode("INVALID_CONTACT");
+        RuleFor(x => x.Email).MaximumLength(256).EmailAddress().When(x => !string.IsNullOrWhiteSpace(x.Email)).WithErrorCode("INVALID_EMAIL");
+        RuleFor(x => x.Phone).MaximumLength(50).WithErrorCode("INVALID_PHONE");
+        RuleFor(x => x.AddressLine1).MaximumLength(200).WithErrorCode("INVALID_ADDRESS");
+        RuleFor(x => x.AddressLine2).MaximumLength(200).WithErrorCode("INVALID_ADDRESS");
+        RuleFor(x => x.City).MaximumLength(100).WithErrorCode("INVALID_ADDRESS");
+        RuleFor(x => x.State).MaximumLength(100).WithErrorCode("INVALID_ADDRESS");
+        RuleFor(x => x.PostalCode).MaximumLength(20).WithErrorCode("INVALID_ADDRESS");
+        RuleFor(x => x.Country).MaximumLength(100).WithErrorCode("INVALID_ADDRESS");
+        RuleFor(x => x.RowVersion).MaximumLength(20).WithErrorCode("INVALID_ROW_VERSION");
+    }
+}
+
+public sealed record SaveModelRequest(string Name, string? CategoryCode, string? Manufacturer, string? ModelNumber, string? Description, bool IsActive, string? RowVersion);
+
+public sealed class SaveModelRequestValidator : AbstractValidator<SaveModelRequest>
+{
+    public SaveModelRequestValidator()
+    {
+        RuleFor(x => x.Name).NotEmpty().MaximumLength(200).WithErrorCode("INVALID_NAME");
+        RuleFor(x => x.CategoryCode).MaximumLength(50).WithErrorCode("UNKNOWN_CATEGORY");
+        RuleFor(x => x.Manufacturer).MaximumLength(200).WithErrorCode("INVALID_MANUFACTURER");
+        RuleFor(x => x.ModelNumber).MaximumLength(100).WithErrorCode("INVALID_MODEL_NUMBER");
+        RuleFor(x => x.Description).MaximumLength(1000).WithErrorCode("INVALID_DESCRIPTION");
+        RuleFor(x => x.RowVersion).MaximumLength(20).WithErrorCode("INVALID_ROW_VERSION");
+    }
+}

@@ -70,6 +70,53 @@ internal sealed class OrganizationRepository(IStoredProcedureExecutor sp) : IOrg
             }),
             cancellationToken).ConfigureAwait(false);
 
+    public Task<IReadOnlyList<BranchItem>> ListBranchesAsync(bool includeInactive, CancellationToken cancellationToken) =>
+        sp.QueryAsync<BranchItem>(new SpCommand("Core.usp_Branch_List", new { IncludeInactive = includeInactive }), cancellationToken);
+
+    public async Task<bool> SaveBranchAsync(string code, SaveBranchRequest request, byte[]? expectedRowVersion, CancellationToken cancellationToken) =>
+        await sp.QuerySingleOrDefaultAsync<bool>(
+            new SpCommand("Core.usp_Branch_Save", new
+            {
+                Code = code,
+                Name = request.Name.Trim(),
+                OrganizationCode = Upper(request.OrganizationCode),
+                LocationCode = Upper(request.LocationCode),
+                ContactName = Text(request.ContactName),
+                Email = Text(request.Email),
+                Phone = Text(request.Phone),
+                AddressLine1 = Text(request.AddressLine1),
+                AddressLine2 = Text(request.AddressLine2),
+                City = Text(request.City),
+                State = Text(request.State),
+                PostalCode = Text(request.PostalCode),
+                Country = Text(request.Country),
+                request.IsActive,
+                ExpectedRowVer = expectedRowVersion,
+            }),
+            cancellationToken).ConfigureAwait(false);
+
+    public Task<IReadOnlyList<ModelItem>> ListModelsAsync(bool includeInactive, CancellationToken cancellationToken) =>
+        sp.QueryAsync<ModelItem>(new SpCommand("Core.usp_Model_List", new { IncludeInactive = includeInactive }), cancellationToken);
+
+    public async Task<bool> SaveModelAsync(string code, SaveModelRequest request, byte[]? expectedRowVersion, CancellationToken cancellationToken) =>
+        await sp.QuerySingleOrDefaultAsync<bool>(
+            new SpCommand("Core.usp_Model_Save", new
+            {
+                Code = code,
+                Name = request.Name.Trim(),
+                CategoryCode = Upper(request.CategoryCode),
+                Manufacturer = Text(request.Manufacturer),
+                ModelNumber = Text(request.ModelNumber),
+                Description = Text(request.Description),
+                request.IsActive,
+                ExpectedRowVer = expectedRowVersion,
+            }),
+            cancellationToken).ConfigureAwait(false);
+
+    private static string? Text(string? value) => string.IsNullOrWhiteSpace(value) ? null : value.Trim();
+
+    private static string? Upper(string? value) => Text(value)?.ToUpperInvariant();
+
     public Task<PagedList<TreeTableRow>> TableAsync(TreeMaster master, string? search, bool includeInactive, int page, int pageSize, string sortBy, bool sortDesc, CancellationToken cancellationToken) =>
         sp.QueryMultipleAsync(
             new SpCommand(Proc(master, "Table"), new { Search = search, IncludeInactive = includeInactive, PageNumber = page, PageSize = pageSize, SortBy = sortBy, SortDesc = sortDesc }),

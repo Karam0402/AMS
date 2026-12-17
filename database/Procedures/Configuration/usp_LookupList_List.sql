@@ -17,6 +17,12 @@ BEGIN
         SELECT N'SYS_STATUSES', N'Statuses', 1,
                (SELECT COUNT(*) FROM Core.Status WHERE TenantId = @TenantId AND IsActive = 1), 1, 0
         UNION ALL
+        SELECT N'SYS_BRANCHES', N'Branches', 1,
+               (SELECT COUNT(*) FROM Core.Branch WHERE TenantId = @TenantId AND IsActive = 1), 1, 0
+        UNION ALL
+        SELECT N'SYS_MODELS', N'Models', 1,
+               (SELECT COUNT(*) FROM Core.Model WHERE TenantId = @TenantId AND IsActive = 1), 1, 0
+        UNION ALL
         SELECT N'SYS_VENDORS', N'Vendors', 1,
                (SELECT COUNT(*) FROM Core.Vendor WHERE TenantId = @TenantId AND IsActive = 1), 1, 0
         UNION ALL

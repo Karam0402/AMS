@@ -19,6 +19,14 @@ public interface IOrganizationService
 
     Task<Result<Saved>> SaveStatusAsync(string code, SaveStatusRequest request, CancellationToken cancellationToken);
 
+    Task<Result<IReadOnlyList<BranchItem>>> ListBranchesAsync(bool includeInactive, CancellationToken cancellationToken);
+
+    Task<Result<Saved>> SaveBranchAsync(string code, SaveBranchRequest request, CancellationToken cancellationToken);
+
+    Task<Result<IReadOnlyList<ModelItem>>> ListModelsAsync(bool includeInactive, CancellationToken cancellationToken);
+
+    Task<Result<Saved>> SaveModelAsync(string code, SaveModelRequest request, CancellationToken cancellationToken);
+
     Task<Result<PagedList<TreeNode>>> ChildrenAsync(TreeMaster master, string? parentCode, bool includeInactive, int page, int pageSize, CancellationToken cancellationToken);
 
     Task<Result<IReadOnlyList<TreeNode>>> SearchAsync(TreeMaster master, string? search, bool includeInactive, int top, CancellationToken cancellationToken);
@@ -90,6 +98,46 @@ public sealed partial class OrganizationService(IOrganizationRepository reposito
         }
 
         var created = await repository.SaveStatusAsync(normalized, request, expected, cancellationToken).ConfigureAwait(false);
+        return new Saved(normalized, created);
+    }
+
+    public async Task<Result<IReadOnlyList<BranchItem>>> ListBranchesAsync(bool includeInactive, CancellationToken cancellationToken) =>
+        Result<IReadOnlyList<BranchItem>>.Success(await repository.ListBranchesAsync(includeInactive, cancellationToken).ConfigureAwait(false));
+
+    public async Task<Result<Saved>> SaveBranchAsync(string code, SaveBranchRequest request, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        if (!TryCode(code, out var normalized))
+        {
+            return InvalidCode;
+        }
+
+        if (!TryRowVersion(request.RowVersion, out var expected))
+        {
+            return InvalidRowVersion;
+        }
+
+        var created = await repository.SaveBranchAsync(normalized, request, expected, cancellationToken).ConfigureAwait(false);
+        return new Saved(normalized, created);
+    }
+
+    public async Task<Result<IReadOnlyList<ModelItem>>> ListModelsAsync(bool includeInactive, CancellationToken cancellationToken) =>
+        Result<IReadOnlyList<ModelItem>>.Success(await repository.ListModelsAsync(includeInactive, cancellationToken).ConfigureAwait(false));
+
+    public async Task<Result<Saved>> SaveModelAsync(string code, SaveModelRequest request, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        if (!TryCode(code, out var normalized))
+        {
+            return InvalidCode;
+        }
+
+        if (!TryRowVersion(request.RowVersion, out var expected))
+        {
+            return InvalidRowVersion;
+        }
+
+        var created = await repository.SaveModelAsync(normalized, request, expected, cancellationToken).ConfigureAwait(false);
         return new Saved(normalized, created);
     }
 

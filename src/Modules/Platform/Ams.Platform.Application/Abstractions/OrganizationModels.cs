@@ -134,3 +134,53 @@ public sealed class TenantUsage
     public long FormRecords { get; init; }
     public DateTime? LastSignInAt { get; init; }
 }
+
+/// <summary>A branch office: optionally of one company and at one location. Flat (no parent/child).</summary>
+public sealed class BranchItem
+{
+    public required string Code { get; init; }
+    public required string Name { get; init; }
+    public string? OrganizationCode { get; init; }
+    public string? OrganizationName { get; init; }
+    public string? LocationCode { get; init; }
+    public string? LocationName { get; init; }
+    public string? ContactName { get; init; }
+    public string? Email { get; init; }
+    public string? Phone { get; init; }
+    public string? AddressLine1 { get; init; }
+    public string? AddressLine2 { get; init; }
+    public string? City { get; init; }
+    public string? State { get; init; }
+    public string? PostalCode { get; init; }
+    public string? Country { get; init; }
+    public bool IsActive { get; init; }
+    public string? ChangedBy { get; init; }
+    public DateTime? ChangedAt { get; init; }
+
+    /// <summary>The row version as SQL Server returns it; clients see <see cref="RowVersion"/>.</summary>
+    [System.Text.Json.Serialization.JsonIgnore]
+    public byte[] RowVer { get; init; } = [];
+
+    public string RowVersion => Ams.SharedKernel.Api.RowVersion.Encode(RowVer);
+}
+
+/// <summary>An asset model (make and model number), optionally of one category. Flat (no parent/child).</summary>
+public sealed class ModelItem
+{
+    public required string Code { get; init; }
+    public required string Name { get; init; }
+    public string? CategoryCode { get; init; }
+    public string? CategoryName { get; init; }
+    public string? Manufacturer { get; init; }
+    public string? ModelNumber { get; init; }
+    public string? Description { get; init; }
+    public bool IsActive { get; init; }
+    public string? ChangedBy { get; init; }
+    public DateTime? ChangedAt { get; init; }
+
+    /// <summary>The row version as SQL Server returns it; clients see <see cref="RowVersion"/>.</summary>
+    [System.Text.Json.Serialization.JsonIgnore]
+    public byte[] RowVer { get; init; } = [];
+
+    public string RowVersion => Ams.SharedKernel.Api.RowVersion.Encode(RowVer);
+}
