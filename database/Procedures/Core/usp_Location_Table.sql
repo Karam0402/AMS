@@ -24,7 +24,7 @@ BEGIN
     CREATE TABLE #Page (RowNo INT IDENTITY(1,1) PRIMARY KEY, Id INT NOT NULL, Code NVARCHAR(50) NOT NULL);
     INSERT INTO #Page (Id, Code)
     SELECT x.LocationId, x.Code
-    FROM Core.Location AS x
+    FROM Core.Location AS x WITH (INDEX (IX_Location_Tenant_Code))  -- covering: deep pages skip rows inside the index
     WHERE x.TenantId = @TenantId AND x.IsDeleted = 0 AND (@IncludeInactive = 1 OR x.IsActive = 1)
       AND (@Search IS NULL OR x.Code LIKE @Prefix OR x.Name LIKE @Prefix)
     ORDER BY x.Code
