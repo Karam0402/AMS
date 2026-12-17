@@ -28,6 +28,7 @@ export const Icons = {
   sliders: svg(<><path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0" /><circle cx="16" cy="6" r="2" /><circle cx="10" cy="12" r="2" /><circle cx="18" cy="18" r="2" /></>),
   admin: svg(<><circle cx="12" cy="7" r="4" /><path d="M4 21a8 8 0 0 1 16 0" /></>),
   logs: svg(<><path d="M9 4h6v3H9z" /><path d="M8 5H6a1 1 0 0 0-1 1v14a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V6a1 1 0 0 0-1-1h-2" /><path d="m9 14 2 2 4-4" /></>),
+  database: svg(<><ellipse cx="12" cy="5" rx="8" ry="3" /><path d="M4 5v14c0 1.7 3.6 3 8 3s8-1.3 8-3V5" /><path d="M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3" /></>),
   building: svg(<><rect x="5" y="3" width="14" height="18" rx="1.5" /><path d="M9 7h2M13 7h2M9 11h2M13 11h2M10 21v-4h4v4" /></>),
   search: <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" /></svg>,
   chevron: <svg className="nav-chevron" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6" /></svg>,
@@ -77,10 +78,19 @@ export function SideNav({ collapsed = false, onExpand }: { collapsed?: boolean; 
       { to: '/forms', label: 'Forms', show: can('Configuration.Forms.View') },
       { to: '/lists', label: 'Dropdown lists', show: can('Configuration.Forms.View') },
     ] },
+    { key: 'masters', label: 'Application Master', icon: Icons.database, items: [
+      { to: '/admin/masters/locations', label: 'Locations', show: can('Platform.Organization.Read') },
+      { to: '/admin/masters/departments', label: 'Departments', show: can('Platform.Organization.Read') },
+      { to: '/admin/masters/categories', label: 'Categories', show: can('Platform.Organization.Read') },
+      { to: '/admin/masters/statuses', label: 'Statuses', show: can('Platform.Organization.Read') },
+      { to: '/admin/masters/vendors', label: 'Vendors', show: can('Platform.Organization.Read') },
+      { to: '/admin/masters/brands', label: 'Brands', show: can('Platform.Organization.Read') },
+      { to: '/admin/masters/models', label: 'Models', show: can('Platform.Organization.Read') },
+      { to: '/admin/masters/companies', label: 'Companies', show: can('Platform.Organization.Read') },
+    ] },
     { key: 'admin', label: 'Administration', icon: Icons.admin, items: [
       { to: '/admin/users', label: 'Users', show: can('Platform.Users.Read') },
       { to: '/admin/roles', label: 'Roles', show: can('Platform.Roles.Read') },
-      { to: '/admin/organisation', label: 'Organisation', show: can('Platform.Organization.Read') },
       { to: '/admin/settings', label: 'Organisation settings', show: can('Platform.Tenant.Manage') },
     ] },
     { key: 'logs', label: 'System logs', icon: Icons.logs, items: [

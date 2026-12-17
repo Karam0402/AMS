@@ -16,6 +16,7 @@ const UsersPage = lazy(() => import('./pages/admin/UsersPage').then((m) => ({ de
 const RolesPage = lazy(() => import('./pages/admin/RolesPage').then((m) => ({ default: m.RolesPage })));
 const SettingsPage = lazy(() => import('./pages/admin/SettingsPage').then((m) => ({ default: m.SettingsPage })));
 const OrganizationPage = lazy(() => import('./pages/admin/OrganizationPage').then((m) => ({ default: m.OrganizationPage })));
+const OldOrganisationRedirect = lazy(() => import('./pages/admin/OrganizationPage').then((m) => ({ default: m.OldOrganisationRedirect })));
 const LogsPage = lazy(() => import('./pages/admin/LogsPage').then((m) => ({ default: m.LogsPage })));
 const TenantsPage = lazy(() => import('./pages/admin/TenantsPage').then((m) => ({ default: m.TenantsPage })));
 const AssetsPage = lazy(() => import('./pages/asset/AssetsPage').then((m) => ({ default: m.AssetsPage })));
@@ -86,7 +87,9 @@ export function App() {
           <Route path="audits/:code" element={<Guard permission={AUDIT_ANY}><CampaignPage /></Guard>} />
           <Route path="admin/users" element={<Guard permission="Platform.Users.Read"><UsersPage /></Guard>} />
           <Route path="admin/roles" element={<Guard permission="Platform.Roles.Read"><RolesPage /></Guard>} />
-          <Route path="admin/organisation" element={<Guard permission="Platform.Organization.Read"><OrganizationPage /></Guard>} />
+          <Route path="admin/masters/:master" element={<Guard permission="Platform.Organization.Read"><OrganizationPage /></Guard>} />
+          <Route path="admin/masters" element={<Navigate to="/admin/masters/locations" replace />} />
+          <Route path="admin/organisation" element={<OldOrganisationRedirect />} />
           <Route path="admin/settings" element={<Guard permission="Platform.Tenant.Manage"><SettingsPage /></Guard>} />
           <Route path="admin/logs" element={<Guard permission={['Platform.Logs.Read', 'Platform.Audit.Read']}><LogsPage /></Guard>} />
           <Route path="system/tenants" element={<Guard permission="System.Tenants.Manage"><TenantsPage /></Guard>} />

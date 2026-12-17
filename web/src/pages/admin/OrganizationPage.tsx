@@ -1,8 +1,8 @@
-import { useSearchParams } from 'react-router';
+import { Navigate, useParams, useSearchParams } from 'react-router';
 import { useState, type ChangeEvent } from 'react';
 import { keepPreviousData, useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api } from '../../api/client';
-import type { FormSummary, FormVersionDefinition, PagedList, RecordData } from '../../api/types';
+import type { FormVersionDefinition, PagedList, RecordData } from '../../api/types';
 import { qs, type ImportResult, type MasterFormLink, type OrganizationItem, type TreeMasterRoute, type TreeNode, type TreeNodeDetails, type TreeTableRow } from '../../api/platform';
 import { useAuth } from '../../auth/AuthContext';
 import { MasterSelect } from '../../components/SearchSelect';
@@ -19,42 +19,54 @@ import { StatusesScreen } from './StatusesScreen';
 import { VendorsScreen } from './VendorsScreen';
 import { BrandsScreen, ModelsScreen } from './BrandModelScreens';
 
-type OrgTab = 'locations' | 'departments' | 'categories' | 'statuses' | 'vendors' | 'brands' | 'models' | 'organizations' | 'forms';
 const PAGE_SIZE = 50;
-const ORG_TABS: OrgTab[] = ['locations', 'departments', 'categories', 'statuses', 'vendors', 'brands', 'models', 'organizations', 'forms'];
 const CODE = /^[A-Z0-9][A-Z0-9._/-]{0,49}$/;
 const LOCATION_TYPES = ['Country', 'State', 'District', 'SubDistrict', 'City', 'Town', 'Village', 'Site', 'Building', 'Floor', 'Room', 'Area'];
 
+/** The Application Master menu: one page per master, so each can later get its own permission. */
+export const APP_MASTERS = [
+  { key: 'locations', label: 'Locations', sub: 'Places where assets are kept, as a tree (country, site, building, room and so on).' },
+  { key: 'departments', label: 'Departments', sub: 'Departments that own and use assets, as a tree.' },
+  { key: 'categories', label: 'Categories', sub: 'Asset categories, as a tree.' },
+  { key: 'statuses', label: 'Statuses', sub: 'Statuses, each belonging to a fixed status type.' },
+  { key: 'vendors', label: 'Vendors', sub: 'Suppliers and service providers. A flat list.' },
+  { key: 'brands', label: 'Brands', sub: 'Brands of the assets you buy. A flat list.' },
+  { key: 'models', label: 'Models', sub: 'Models, each belonging to a brand and a category.' },
+  { key: 'companies', label: 'Companies', sub: 'The companies in your organisation. Most need just one.' },
+] as const;
+export type AppMasterKey = (typeof APP_MASTERS)[number]['key'];
+
 export function OrganizationPage() {
-  const [params, setParams] = useSearchParams();
-  const tab = ORG_TABS.find((t) => t === params.get('tab')) ?? 'locations';
-  const setTab = (t: OrgTab) => setParams({ tab: t }, { replace: true });
+  const { master } = useParams();
+  const m = APP_MASTERS.find((x) => x.key === master);
+  if (!m) return <Navigate to="/admin/masters/locations" replace />;
   return (
     <>
       <div className="page-head">
         <div>
-          <p className="crumbs">Administration</p>
-          <h1 className="page-title">Organisation</h1>
-          <p className="sub">The masters every module uses. Locations, departments and categories are trees; statuses each belong to a fixed status type; vendors, brands and models are flat lists.</p>
+          <p className="crumbs">Application Master</p>
+          <h1 className="page-title">{m.label}</h1>
+          <p className="sub">{m.sub}</p>
         </div>
       </div>
-      <Tabs
-        tabs={[{ id: 'locations', label: 'Locations' }, { id: 'departments', label: 'Departments' }, { id: 'categories', label: 'Categories' }, { id: 'statuses', label: 'Statuses' }, { id: 'vendors', label: 'Vendors' }, { id: 'brands', label: 'Brands' }, { id: 'models', label: 'Models' }, { id: 'organizations', label: 'Companies' }, { id: 'forms', label: 'Extra fields' }]}
-        value={tab}
-        onChange={setTab}
-        label="Organisation masters"
-      />
-      {tab === 'locations' && <TreeScreen key="locations" master="locations" />}
-      {tab === 'departments' && <TreeScreen key="departments" master="departments" />}
-      {tab === 'categories' && <CategoriesScreen />}
-      {tab === 'statuses' && <StatusesScreen />}
-      {tab === 'vendors' && <VendorsScreen />}
-      {tab === 'brands' && <BrandsScreen />}
-      {tab === 'models' && <ModelsScreen />}
-      {tab === 'organizations' && <OrganizationsScreen />}
-      {tab === 'forms' && <MasterFormsScreen />}
+      {m.key === 'locations' && <TreeScreen key="locations" master="locations" />}
+      {m.key === 'departments' && <TreeScreen key="departments" master="departments" />}
+      {m.key === 'categories' && <CategoriesScreen />}
+      {m.key === 'statuses' && <StatusesScreen />}
+      {m.key === 'vendors' && <VendorsScreen />}
+      {m.key === 'brands' && <BrandsScreen />}
+      {m.key === 'models' && <ModelsScreen />}
+      {m.key === 'companies' && <OrganizationsScreen />}
     </>
   );
+}
+
+/** Old links (/admin/organisation?tab=...) go to the master's own page. */
+export function OldOrganisationRedirect() {
+  const [params] = useSearchParams();
+  const tab = params.get('tab');
+  const key = tab === 'organizations' ? 'companies' : APP_MASTERS.find((x) => x.key === tab)?.key ?? 'locations';
+  return <Navigate to={`/admin/masters/${key}`} replace />;
 }
 
 const MASTER_TYPE: Record<TreeMasterRoute, 'Location' | 'Department'> = { locations: 'Location', departments: 'Department' };
@@ -439,37 +451,5 @@ function OrganizationsScreen() {
         </Dialog>
       )}
     </>
-  );
-}
-
-function MasterFormsScreen() {
-  const { can } = useAuth();
-  const canManage = can('Platform.Organization.Manage');
-  const queryClient = useQueryClient();
-  const links = useQuery({ queryKey: ['master-forms'], queryFn: () => api.get<MasterFormLink[]>('/platform/master-forms') });
-  const forms = useQuery({ queryKey: ['forms-published'], queryFn: () => api.get<PagedList<FormSummary>>('/configuration/forms?page=1&pageSize=100'), enabled: can('Configuration.Forms.View') });
-  const save = useMutation({
-    mutationFn: ({ type, formCode }: { type: string; formCode: string | null }) => api.put(`/platform/master-forms/${type}`, { formCode }),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['master-forms'] }),
-  });
-  const published = (forms.data?.items ?? []).filter((f) => f.publishedVersionNo);
-  return (
-    <div className="panel stack">
-      <p className="sub">Link a published Form Builder form to a master to add your own fields to it (for example GST number on locations). The fields appear on the edit screen.</p>
-      <ErrorAlert error={links.error ?? forms.error ?? save.error} />
-      {(['Organization', 'Department', 'Location'] as const).map((type) => {
-        const link = links.data?.find((l) => l.masterType === type);
-        return (
-          <label key={type} className="field" style={{ maxWidth: 420 }}>
-            <span className="label">{type === 'Organization' ? 'Companies' : `${type}s`}</span>
-            <select className="select" value={link?.formCode ?? ''} disabled={!canManage || save.isPending} onChange={(e) => save.mutate({ type, formCode: e.target.value || null })}>
-              <option value="">No extra fields</option>
-              {link && !published.some((f) => f.code === link.formCode) && <option value={link.formCode}>{link.formName ?? link.formCode}</option>}
-              {published.map((f) => <option key={f.code} value={f.code}>{f.name}</option>)}
-            </select>
-          </label>
-        );
-      })}
-    </div>
   );
 }

@@ -22,7 +22,7 @@ function matches(v: VendorItem, term: string): boolean {
   return [v.code, v.name, v.contactName, v.email, v.phone, v.taxNumber, v.city].some((x) => !!x && x.toLocaleLowerCase().includes(t));
 }
 
-/** The vendor master (Core.Vendor), shown on the Organisation page. Vendors are flat: no parent/child. */
+/** The vendor master (Core.Vendor), shown under Application Master. Vendors are flat: no parent/child. */
 export function VendorsScreen() {
   const { can } = useAuth();
   const canManage = can(MANAGE);

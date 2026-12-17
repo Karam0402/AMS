@@ -21,13 +21,13 @@ export type MasterKind = keyof typeof MASTER_LISTS;
 
 /** Where each master list is maintained. */
 export const MASTER_HOME: Record<string, { label: string; to: string }> = {
-  SYS_LOCATIONS: { label: 'Organisation › Locations', to: '/admin/organisation?tab=locations' },
-  SYS_DEPARTMENTS: { label: 'Organisation › Departments', to: '/admin/organisation?tab=departments' },
-  SYS_ASSET_CATEGORIES: { label: 'Organisation › Categories', to: '/admin/organisation?tab=categories' },
-  SYS_STATUSES: { label: 'Organisation › Statuses', to: '/admin/organisation?tab=statuses' },
-  SYS_VENDORS: { label: 'Organisation › Vendors', to: '/admin/organisation?tab=vendors' },
-  SYS_BRANDS: { label: 'Organisation › Brands', to: '/admin/organisation?tab=brands' },
-  SYS_MODELS: { label: 'Organisation › Models', to: '/admin/organisation?tab=models' },
+  SYS_LOCATIONS: { label: 'Application Master › Locations', to: '/admin/masters/locations' },
+  SYS_DEPARTMENTS: { label: 'Application Master › Departments', to: '/admin/masters/departments' },
+  SYS_ASSET_CATEGORIES: { label: 'Application Master › Categories', to: '/admin/masters/categories' },
+  SYS_STATUSES: { label: 'Application Master › Statuses', to: '/admin/masters/statuses' },
+  SYS_VENDORS: { label: 'Application Master › Vendors', to: '/admin/masters/vendors' },
+  SYS_BRANDS: { label: 'Application Master › Brands', to: '/admin/masters/brands' },
+  SYS_MODELS: { label: 'Application Master › Models', to: '/admin/masters/models' },
 };
 
 export const isSystemList = (code: string | null | undefined) => !!code && code.startsWith('SYS_');

@@ -14,7 +14,7 @@ import { Dialog, ErrorAlert } from '../../components/ui';
 
 export const CODE = /^[A-Z0-9][A-Z0-9._-]{0,49}$/;
 
-/** Asset types. Categories and vendors are organisation masters (Administration › Organisation). */
+/** Asset types. Categories and vendors are organisation masters (Application Master menu). */
 export function AssetSetupPage() {
   return (
     <>
@@ -22,7 +22,7 @@ export function AssetSetupPage() {
         <div>
           <p className="crumbs">Assets</p>
           <h1 className="page-title">Asset setup</h1>
-          <p className="sub">Each type belongs to a category and can have its own custom fields from a form. Categories and vendors are kept under <Link to="/admin/organisation?tab=categories">Organisation › Categories</Link> and <Link to="/admin/organisation?tab=vendors">Organisation › Vendors</Link>.</p>
+          <p className="sub">Each type belongs to a category and can have its own custom fields from a form. Categories and vendors are kept under <Link to="/admin/masters/categories">Application Master › Categories</Link> and <Link to="/admin/masters/vendors">Application Master › Vendors</Link>.</p>
         </div>
       </div>
       <Types />
@@ -47,7 +47,7 @@ export function CodeField({ value, onChange, locked }: { value: string; onChange
 
 // ---------- Categories ----------
 
-/** The category master (Core.Category), shown on the Organisation page. */
+/** The category master (Core.Category), shown under Application Master. */
 export function CategoriesScreen() {
   const { can } = useAuth();
   const canManage = can('Asset.Masters.Manage');
