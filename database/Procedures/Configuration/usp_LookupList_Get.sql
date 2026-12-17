@@ -174,8 +174,9 @@ BEGIN
         SELECT N'SYS_STATUSES' AS Code, N'Statuses' AS Name, CAST(1 AS BIT) AS IsActive, CAST(1 AS BIT) AS IsSystem, CAST(0 AS BIT) AS ServerSearch;
 
         SELECT s.Code, s.Name AS Label, CAST(ROW_NUMBER() OVER (ORDER BY t.SortOrder, s.SortOrder, s.Name) AS INT) AS SortOrder, s.IsActive,
-               t.Name AS Hint
+               t.Name + COALESCE(N' / ' + p.Name, N'') AS Hint
         FROM Core.Status AS s JOIN Core.StatusType AS t ON t.StatusTypeId = s.StatusTypeId
+        LEFT JOIN Core.Status AS p ON p.StatusId = s.ParentStatusId
         WHERE s.TenantId = @TenantId
           AND (@CodesJson IS NULL OR s.Code IN (SELECT j.value FROM OPENJSON(@CodesJson) AS j))
         ORDER BY SortOrder;

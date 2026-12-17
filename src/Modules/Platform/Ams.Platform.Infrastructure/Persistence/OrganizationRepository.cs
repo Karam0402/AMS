@@ -40,12 +40,16 @@ internal sealed class OrganizationRepository(IStoredProcedureExecutor sp) : IOrg
         {
             Code = r.Code,
             Name = r.Name,
+            ParentCode = r.ParentCode,
+            ParentName = r.ParentName,
             StatusTypeCode = r.StatusTypeCode,
             StatusTypeName = r.StatusTypeName,
             Description = r.Description,
             SortOrder = r.SortOrder,
             IsActive = r.IsActive,
             CategoryCodes = string.IsNullOrEmpty(r.CategoryCodes) ? [] : r.CategoryCodes.Split(','),
+            ChangedBy = r.ChangedBy,
+            ChangedAt = r.ChangedAt,
             RowVersion = RowVersion.Encode(r.RowVer),
         }).ToList();
     }
@@ -57,6 +61,7 @@ internal sealed class OrganizationRepository(IStoredProcedureExecutor sp) : IOrg
                 Code = code,
                 Name = request.Name.Trim(),
                 StatusTypeCode = request.StatusTypeCode,
+                ParentCode = string.IsNullOrWhiteSpace(request.ParentCode) ? null : request.ParentCode.Trim().ToUpperInvariant(),
                 Description = string.IsNullOrWhiteSpace(request.Description) ? null : request.Description.Trim(),
                 SortOrder = request.SortOrder ?? 0,
                 request.IsActive,
@@ -64,6 +69,17 @@ internal sealed class OrganizationRepository(IStoredProcedureExecutor sp) : IOrg
                 ExpectedRowVer = expectedRowVersion,
             }),
             cancellationToken).ConfigureAwait(false);
+
+    public Task<PagedList<TreeTableRow>> TableAsync(TreeMaster master, string? search, bool includeInactive, int page, int pageSize, CancellationToken cancellationToken) =>
+        sp.QueryMultipleAsync(
+            new SpCommand(Proc(master, "Table"), new { Search = search, IncludeInactive = includeInactive, PageNumber = page, PageSize = pageSize }),
+            async grid =>
+            {
+                var items = (await grid.ReadAsync<TreeTableRow>().ConfigureAwait(false)).ToList();
+                var total = await grid.ReadSingleAsync<long>().ConfigureAwait(false);
+                return new PagedList<TreeTableRow>(items, page, pageSize, total);
+            },
+            cancellationToken);
 
     public Task<PagedList<TreeNode>> ChildrenAsync(TreeMaster master, string? parentCode, bool includeInactive, int page, int pageSize, CancellationToken cancellationToken) =>
         sp.QueryMultipleAsync(
@@ -166,6 +182,10 @@ internal sealed class OrganizationRepository(IStoredProcedureExecutor sp) : IOrg
         public int SortOrder { get; init; }
         public bool IsActive { get; init; }
         public string? CategoryCodes { get; init; }
+        public string? ParentCode { get; init; }
+        public string? ParentName { get; init; }
+        public string? ChangedBy { get; init; }
+        public DateTime? ChangedAt { get; init; }
         public byte[] RowVer { get; init; } = [];
     }
 

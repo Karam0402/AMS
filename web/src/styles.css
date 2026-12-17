@@ -559,3 +559,16 @@ main:has(.search.busy) .t tbody, .panel:has(.pager.busy) .t tbody, main:has(.pag
 .st-chip.st-allotted { background: #EFF6FF; color: #1E40AF; }
 .st-chip.st-unallotted { background: var(--accent-soft); color: var(--accent-ink); }
 .st-chip.st-discarded { background: #F3F4F6; color: #374151; }
+/* Core master screens */
+.master-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 12px; margin: 4px 0 14px; }
+.master-bar .grow { flex: 1 1 260px; min-width: 220px; }
+.master-bar .right { margin-left: auto; display: flex; gap: 8px; flex-wrap: wrap; }
+.view-switch button { min-height: 38px; padding: 7px 14px; }
+.changed { display: flex; flex-direction: column; line-height: 1.25; }
+.changed .help { font-size: 12px; }
+.row-actions { white-space: nowrap; text-align: right; }
+.btn.tiny { min-height: 28px; padding: 3px 10px; font-size: 12.5px; }
+.tree-indent { display: inline-block; color: var(--muted); }
+.history-table ul { margin: 0; padding-left: 16px; }
+.history-table td { vertical-align: top; }
+.nowrap { white-space: nowrap; }

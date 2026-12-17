@@ -1,14 +1,15 @@
 import { useSearchParams } from 'react-router';
 import { useState, type ChangeEvent } from 'react';
-import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { keepPreviousData, useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api } from '../../api/client';
 import type { FormSummary, FormVersionDefinition, PagedList, RecordData } from '../../api/types';
-import { qs, type ImportResult, type MasterFormLink, type OrganizationItem, type TreeMasterRoute, type TreeNode, type TreeNodeDetails } from '../../api/platform';
+import { qs, type ImportResult, type MasterFormLink, type OrganizationItem, type TreeMasterRoute, type TreeNode, type TreeNodeDetails, type TreeTableRow } from '../../api/platform';
 import { useAuth } from '../../auth/AuthContext';
 import { MasterSelect } from '../../components/SearchSelect';
 import { HistoryPanel } from '../../components/History';
 import { Tabs } from '../../components/Tabs';
-import { Dialog, ErrorAlert, SearchBox, useDebounced } from '../../components/ui';
+import { Dialog, ErrorAlert, Pager, SearchBox, useDebounced } from '../../components/ui';
+import { ChangedCell, MasterHistory, ViewSwitch } from '../../components/MasterParts';
 import { initialData, missingRequired, toPayload } from '../../forms/definition';
 import { RecordForm } from '../../forms/RecordForm';
 import { useLookups } from '../../forms/useLookups';
@@ -17,6 +18,7 @@ import { CategoriesScreen } from '../asset/AssetSetupPage';
 import { StatusesScreen } from './StatusesScreen';
 
 type OrgTab = 'locations' | 'departments' | 'categories' | 'statuses' | 'organizations' | 'forms';
+const PAGE_SIZE = 50;
 const ORG_TABS: OrgTab[] = ['locations', 'departments', 'categories', 'statuses', 'organizations', 'forms'];
 const CODE = /^[A-Z0-9][A-Z0-9._/-]{0,49}$/;
 const LOCATION_TYPES = ['Country', 'State', 'District', 'SubDistrict', 'City', 'Town', 'Village', 'Site', 'Building', 'Floor', 'Room', 'Area'];
@@ -64,52 +66,70 @@ function useMasterForm(masterType: string) {
   return definition.data?.definition;
 }
 
+type TreeView = 'table' | 'tree' | 'history';
+
 function TreeScreen({ master }: { master: TreeMasterRoute }) {
   const { can } = useAuth();
   const canManage = can('Platform.Organization.Manage');
+  const [view, setView] = useState<TreeView>('table');
   const [search, setSearch] = useState('');
+  const [page, setPage] = useState(1);
   const [includeInactive, setIncludeInactive] = useState(false);
   const [editing, setEditing] = useState<{ code: string | null; parent: string | null } | null>(null);
   const [importing, setImporting] = useState(false);
   const term = useDebounced(search.trim(), 300);
-  const found = useQuery({
-    queryKey: ['tree-search', master, term, includeInactive],
-    queryFn: () => api.get<TreeNode[]>(`/platform/${master}/search${qs({ q: term, top: 50, includeInactive })}`),
-    enabled: term.length >= 2,
+  const table = useQuery({
+    queryKey: ['tree-table', master, term, includeInactive, page],
+    queryFn: () => api.get<PagedList<TreeTableRow>>(`/platform/${master}/table${qs({ q: term, includeInactive, page, pageSize: PAGE_SIZE })}`),
+    placeholderData: keepPreviousData,
+    enabled: view === 'table',
   });
   const noun = master === 'locations' ? 'location' : 'department';
+  const addBelow = canManage ? (parent: string) => setEditing({ code: null, parent }) : undefined;
 
   return (
     <>
-      <div className="filters">
-        <SearchBox busy={found.isFetching} value={search} onChange={setSearch} placeholder={`Find a ${noun} by code or name (start of the word)`} label={`Search ${master}`} />
-        <label className="check"><input type="checkbox" checked={includeInactive} onChange={(e) => setIncludeInactive(e.target.checked)} /> Show inactive</label>
-        {canManage && <button type="button" className="btn" onClick={() => setImporting(true)}>Import CSV</button>}
-        {canManage && <button type="button" className="btn primary" onClick={() => setEditing({ code: null, parent: null })}>New {noun}</button>}
-      </div>
-      {term.length >= 2 ? (
-        <div className="table-wrap">
-          <ErrorAlert error={found.error} />
-          <table className="t">
-            <thead><tr><th>Code</th><th>Name</th><th>Path</th>{master === 'locations' && <th>Type</th>}</tr></thead>
-            <tbody>
-              {found.data?.map((n) => (
-                <tr key={n.code} className="clickable" onClick={() => setEditing({ code: n.code, parent: null })}>
-                  <td className="num"><button type="button" className="row-link" onClick={() => setEditing({ code: n.code, parent: null })}>{n.code}</button></td>
-                  <td>{n.name}{!n.isActive && <span className="chip neutral">Inactive</span>}</td>
-                  <td className="help">{n.parentPath}</td>
-                  {master === 'locations' && <td>{n.locationType}</td>}
-                </tr>
-              ))}
-            </tbody>
-          </table>
-          {found.data?.length === 0 && <div className="empty">Nothing starts with "{term}".</div>}
+      <div className="master-bar">
+        <ViewSwitch label={`Show ${master} as`} value={view} onChange={setView}
+          options={[{ id: 'table', label: 'Table' }, { id: 'tree', label: 'Tree' }, { id: 'history', label: 'History' }]} />
+        {view === 'table' && <div className="grow"><SearchBox busy={table.isFetching} value={search} onChange={(v) => { setSearch(v); setPage(1); }} placeholder={`Find a ${noun} by code or name (start of the word)`} label={`Search ${master}`} /></div>}
+        {view !== 'history' && <label className="check"><input type="checkbox" checked={includeInactive} onChange={(e) => { setIncludeInactive(e.target.checked); setPage(1); }} /> Show inactive</label>}
+        <div className="right">
+          {canManage && <button type="button" className="btn" onClick={() => setImporting(true)}>Import CSV</button>}
+          {canManage && <button type="button" className="btn primary" onClick={() => setEditing({ code: null, parent: null })}>New {noun}</button>}
         </div>
-      ) : (
+      </div>
+      {view === 'table' && (
+        <>
+          <ErrorAlert error={table.error} />
+          <div className="table-wrap">
+            <table className="t clickable">
+              <thead><tr><th>Code</th><th>Name</th><th>Under</th>{master === 'locations' && <th>Type</th>}<th>Active</th><th>Last changed</th><th><span className="sr-only">Actions</span></th></tr></thead>
+              <tbody>
+                {table.data?.items.map((n) => (
+                  <tr key={n.code} tabIndex={0} onClick={() => setEditing({ code: n.code, parent: null })} onKeyDown={(e) => e.key === 'Enter' && setEditing({ code: n.code, parent: null })}>
+                    <td className="num">{n.code}</td>
+                    <td><strong>{n.name}</strong>{n.hasChildren && <span className="help"> · has sub-{master}</span>}</td>
+                    <td>{n.parentName ? <>{n.parentName} <span className="help num">{n.parentCode}</span></> : <span className="help">Top level</span>}</td>
+                    {master === 'locations' && <td>{n.locationType}</td>}
+                    <td>{n.isActive ? <span className="chip published">Active</span> : <span className="chip neutral">Inactive</span>}</td>
+                    <td><ChangedCell by={n.changedBy} at={n.changedAt} /></td>
+                    <td className="row-actions">{addBelow && <button type="button" className="btn tiny" onClick={(e) => { e.stopPropagation(); addBelow(n.code); }} title={`Add a ${noun} under ${n.name}`}>Add below</button>}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+            {table.data?.items.length === 0 && <div className="empty">{term ? `No ${noun} code or name starts with "${term}".` : `No ${master} yet.`}</div>}
+          </div>
+          {table.data && <Pager busy={table.isFetching} page={page} pageSize={PAGE_SIZE} total={table.data.total} onPage={setPage} />}
+        </>
+      )}
+      {view === 'tree' && (
         <div className="panel tree" role="tree" aria-label={master}>
-          <TreeLevel master={master} parent={null} includeInactive={includeInactive} onOpen={(code) => setEditing({ code, parent: null })} onAddChild={canManage ? (parent) => setEditing({ code: null, parent }) : undefined} />
+          <TreeLevel master={master} parent={null} includeInactive={includeInactive} onOpen={(code) => setEditing({ code, parent: null })} onAddChild={addBelow} />
         </div>
       )}
+      {view === 'history' && <MasterHistory module="Platform" entityType={MASTER_TYPE[master]} noun={master} />}
       {editing && <NodeDrawer master={master} code={editing.code} parent={editing.parent} canManage={canManage} onClose={() => setEditing(null)} />}
       {importing && <ImportDialog master={master} onClose={() => setImporting(false)} />}
     </>
@@ -199,6 +219,8 @@ function NodeDrawer({ master, code, parent, canManage, onClose }: { master: Tree
       await queryClient.invalidateQueries({ queryKey: ['tree', master] });
       await queryClient.invalidateQueries({ queryKey: ['tree-node', master] });
       await queryClient.invalidateQueries({ queryKey: ['tree-search', master] });
+      await queryClient.invalidateQueries({ queryKey: ['tree-table', master] });
+      await queryClient.invalidateQueries({ queryKey: ['master-history'] });
       await queryClient.invalidateQueries({ queryKey: ['lookup'] });
       onClose();
     },
@@ -275,6 +297,7 @@ function ImportDialog({ master, onClose }: { master: TreeMasterRoute; onClose: (
       else {
         setDone(r);
         await queryClient.invalidateQueries({ queryKey: ['tree', master] });
+        await queryClient.invalidateQueries({ queryKey: ['tree-table', master] });
         await queryClient.invalidateQueries({ queryKey: ['lookup'] });
       }
     },
@@ -360,13 +383,19 @@ function OrganizationsScreen() {
     onSuccess: async () => {
       setEdit(null);
       await queryClient.invalidateQueries({ queryKey: ['organizations'] });
+      await queryClient.invalidateQueries({ queryKey: ['master-history'] });
     },
   });
+  const [view, setView] = useState<'list' | 'history'>('list');
   return (
     <>
-      {canManage && <div className="actions"><button type="button" className="btn primary" onClick={() => setEdit({ code: '', name: '', isActive: true, rowVersion: null, isNew: true })}>New company</button></div>}
+      <div className="master-bar">
+        <ViewSwitch label="Show companies as" value={view} onChange={setView} options={[{ id: 'list', label: 'Table' }, { id: 'history', label: 'History' }]} />
+        <div className="right">{canManage && <button type="button" className="btn primary" onClick={() => setEdit({ code: '', name: '', isActive: true, rowVersion: null, isNew: true })}>New company</button>}</div>
+      </div>
       <ErrorAlert error={list.error} />
-      <div className="table-wrap">
+      {view === 'history' && <MasterHistory module="Platform" entityType="Organization" noun="companies" />}
+      {view === 'list' && <div className="table-wrap">
         <table className="t">
           <thead><tr><th>Code</th><th>Name</th><th>Departments</th><th>Locations</th><th>Status</th></tr></thead>
           <tbody>
@@ -379,7 +408,7 @@ function OrganizationsScreen() {
           </tbody>
         </table>
         {list.data?.length === 0 && <div className="empty">No companies yet. Most organisations need just one.</div>}
-      </div>
+      </div>}
       {edit && (
         <Dialog title={edit.isNew ? 'New company' : edit.name} onClose={() => setEdit(null)} footer={canManage ? <><button type="button" className="btn" onClick={() => setEdit(null)}>Cancel</button><button type="button" className="btn primary" disabled={!edit.code || !edit.name.trim() || save.isPending} onClick={() => save.mutate()}>Save</button></> : undefined}>
           <ErrorAlert error={save.error} />

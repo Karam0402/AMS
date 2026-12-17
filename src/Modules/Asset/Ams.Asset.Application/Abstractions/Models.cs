@@ -12,6 +12,8 @@ public sealed class CategoryItem
     public string? Description { get; init; }
     public bool IsActive { get; init; }
     public long AssetCount { get; init; }
+    public string? ChangedBy { get; init; }
+    public DateTime? ChangedAt { get; init; }
     /// <summary>The row version as SQL Server returns it; clients see <see cref="RowVersion"/>.</summary>
     [JsonIgnore]
     public byte[] RowVer { get; init; } = [];

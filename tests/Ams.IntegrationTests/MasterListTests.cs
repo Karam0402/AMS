@@ -156,4 +156,43 @@ public class MasterListTests(AmsApiFixture fixture)
         var other = (await DataAsync(await acme.GetAsync("/api/v1/platform/statuses"))).GetProperty("data").EnumerateArray();
         Assert.DoesNotContain(other, s => s.GetProperty("code").GetString() == p + "SCRAP");
     }
+
+    [Fact]
+    public async Task Statuses_can_sit_under_a_parent_of_the_same_type_up_to_three_levels()
+    {
+        var c = await AdminAsync();
+        var p = Prefix();
+        Task<HttpResponseMessage> Save(string code, string type, string? parent) =>
+            c.PutAsJsonAsync($"/api/v1/platform/statuses/{p}{code}", new { name = code + " " + p, statusTypeCode = type, parentCode = parent is null ? null : p + parent, isActive = true });
+
+        await DataAsync(await Save("GONE", "Discarded", null));
+        await DataAsync(await Save("SOLD", "Discarded", "GONE"));
+        await DataAsync(await Save("AUCT", "Discarded", "SOLD"));
+        var row = (await DataAsync(await c.GetAsync("/api/v1/platform/statuses"))).GetProperty("data").EnumerateArray().Single(s => s.GetProperty("code").GetString() == p + "SOLD");
+        Assert.Equal(p + "GONE", row.GetProperty("parentCode").GetString());
+        Assert.False(string.IsNullOrEmpty(row.GetProperty("changedBy").GetString()));
+
+        Assert.Equal("PARENT_TYPE_MISMATCH", (await DataAsync(await Save("USE", "Allotted", "GONE"), HttpStatusCode.BadRequest)).ErrorCode());
+        Assert.Equal("STATUS_TOO_DEEP", (await DataAsync(await Save("DEEP", "Discarded", "AUCT"), HttpStatusCode.BadRequest)).ErrorCode());
+        Assert.Equal("STATUS_CYCLE", (await DataAsync(await Save("GONE", "Discarded", "SOLD"), HttpStatusCode.BadRequest)).ErrorCode());
+    }
+
+    [Fact]
+    public async Task Locations_list_as_a_paged_table_with_parent_and_last_change()
+    {
+        var c = await AdminAsync();
+        var p = Prefix();
+        await DataAsync(await c.PutAsJsonAsync($"/api/v1/platform/locations/{p}A", new { name = "Alpha " + p, locationType = "Site", isActive = true }));
+        await DataAsync(await c.PutAsJsonAsync($"/api/v1/platform/locations/{p}AB", new { name = "Beta " + p, parentCode = p + "A", locationType = "Building", isActive = true }));
+
+        var body = await DataAsync(await c.GetAsync($"/api/v1/platform/locations/table?q={p}&pageSize=1"));
+        var data = body.GetProperty("data");
+        Assert.Equal(2, data.GetProperty("total").GetInt64());
+        Assert.Equal(p + "A", data.GetProperty("items")[0].GetProperty("code").GetString());
+        Assert.True(data.GetProperty("items")[0].GetProperty("hasChildren").GetBoolean());
+
+        var second = (await DataAsync(await c.GetAsync($"/api/v1/platform/locations/table?q={p}&pageSize=1&page=2"))).GetProperty("data").GetProperty("items")[0];
+        Assert.Equal("Alpha " + p, second.GetProperty("parentName").GetString());
+        Assert.False(string.IsNullOrEmpty(second.GetProperty("changedBy").GetString()));
+    }
 }

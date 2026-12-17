@@ -201,6 +201,8 @@ export interface StatusTypeItem {
 export interface StatusItem {
   code: string;
   name: string;
+  parentCode?: string | null;
+  parentName?: string | null;
   statusTypeCode: string;
   statusTypeName: string;
   description?: string | null;
@@ -208,5 +210,22 @@ export interface StatusItem {
   isActive: boolean;
   /** Empty: the status applies to every category. */
   categoryCodes: string[];
+  changedBy?: string | null;
+  changedAt?: string | null;
   rowVersion: string;
+}
+
+/** One row of the location or department table view. */
+export interface TreeTableRow {
+  code: string;
+  name: string;
+  parentCode?: string | null;
+  parentName?: string | null;
+  depth: number;
+  isActive: boolean;
+  locationType?: string | null;
+  address?: string | null;
+  hasChildren: boolean;
+  changedBy?: string | null;
+  changedAt?: string | null;
 }

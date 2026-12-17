@@ -9,6 +9,8 @@ export interface CategoryItem {
   description?: string | null;
   isActive: boolean;
   assetCount: number;
+  changedBy?: string | null;
+  changedAt?: string | null;
   rowVersion: string;
 }
 

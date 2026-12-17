@@ -13,6 +13,8 @@ public interface IOrganizationService
 
     Task<Result<IReadOnlyList<StatusTypeItem>>> ListStatusTypesAsync(CancellationToken cancellationToken);
 
+    Task<Result<PagedList<TreeTableRow>>> TableAsync(TreeMaster master, string? search, bool includeInactive, int page, int pageSize, CancellationToken cancellationToken);
+
     Task<Result<IReadOnlyList<StatusItem>>> ListStatusesAsync(bool includeInactive, CancellationToken cancellationToken);
 
     Task<Result<Saved>> SaveStatusAsync(string code, SaveStatusRequest request, CancellationToken cancellationToken);
@@ -59,6 +61,9 @@ public sealed partial class OrganizationService(IOrganizationRepository reposito
         var created = await repository.SaveOrganizationAsync(normalized, request.Name.Trim(), request.IsActive, OrganizationRules.ToJson(request.ExtraFields), expected, cancellationToken).ConfigureAwait(false);
         return new Saved(normalized, created);
     }
+
+    public async Task<Result<PagedList<TreeTableRow>>> TableAsync(TreeMaster master, string? search, bool includeInactive, int page, int pageSize, CancellationToken cancellationToken) =>
+        Result<PagedList<TreeTableRow>>.Success(await repository.TableAsync(master, search?.Trim(), includeInactive, Math.Max(page, 1), Math.Clamp(pageSize, 1, 500), cancellationToken).ConfigureAwait(false));
 
     public async Task<Result<IReadOnlyList<StatusTypeItem>>> ListStatusTypesAsync(CancellationToken cancellationToken) =>
         Result<IReadOnlyList<StatusTypeItem>>.Success(await repository.ListStatusTypesAsync(cancellationToken).ConfigureAwait(false));

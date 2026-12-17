@@ -34,7 +34,7 @@ internal static class OrganizationRules
         value is null || value.Value.ValueKind == System.Text.Json.JsonValueKind.Null ? null : value.Value.GetRawText();
 }
 
-public sealed record SaveStatusRequest(string Name, string StatusTypeCode, string? Description, int? SortOrder, bool IsActive, IReadOnlyList<string>? CategoryCodes, string? RowVersion);
+public sealed record SaveStatusRequest(string Name, string StatusTypeCode, string? ParentCode, string? Description, int? SortOrder, bool IsActive, IReadOnlyList<string>? CategoryCodes, string? RowVersion);
 
 public sealed class SaveStatusRequestValidator : AbstractValidator<SaveStatusRequest>
 {
@@ -42,6 +42,7 @@ public sealed class SaveStatusRequestValidator : AbstractValidator<SaveStatusReq
     {
         RuleFor(x => x.Name).NotEmpty().MaximumLength(100).WithErrorCode("INVALID_NAME");
         RuleFor(x => x.StatusTypeCode).NotEmpty().MaximumLength(20).WithMessage("Choose a status type.").WithErrorCode("UNKNOWN_STATUS_TYPE");
+        RuleFor(x => x.ParentCode).MaximumLength(50).WithErrorCode("UNKNOWN_PARENT");
         RuleFor(x => x.Description).MaximumLength(500).WithErrorCode("INVALID_DESCRIPTION");
         RuleFor(x => x.SortOrder).InclusiveBetween(0, 100000).When(x => x.SortOrder is not null).WithErrorCode("INVALID_SORT_ORDER");
         RuleFor(x => x.CategoryCodes).Must(c => c is null || c.Count <= 500).WithMessage("At most 500 categories.").WithErrorCode("INVALID_CATEGORIES");

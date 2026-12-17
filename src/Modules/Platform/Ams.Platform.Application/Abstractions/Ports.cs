@@ -66,6 +66,8 @@ public interface IOrganizationRepository
 {
     Task<IReadOnlyList<OrganizationItem>> ListOrganizationsAsync(bool includeInactive, CancellationToken cancellationToken);
 
+    Task<PagedList<TreeTableRow>> TableAsync(TreeMaster master, string? search, bool includeInactive, int page, int pageSize, CancellationToken cancellationToken);
+
     Task<IReadOnlyList<StatusTypeItem>> ListStatusTypesAsync(CancellationToken cancellationToken);
 
     Task<IReadOnlyList<StatusItem>> ListStatusesAsync(bool includeInactive, CancellationToken cancellationToken);

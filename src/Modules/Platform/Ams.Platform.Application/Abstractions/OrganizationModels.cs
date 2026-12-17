@@ -76,13 +76,33 @@ public sealed class StatusItem
 {
     public required string Code { get; init; }
     public required string Name { get; init; }
+    public string? ParentCode { get; init; }
+    public string? ParentName { get; init; }
     public required string StatusTypeCode { get; init; }
     public required string StatusTypeName { get; init; }
     public string? Description { get; init; }
     public int SortOrder { get; init; }
     public bool IsActive { get; init; }
     public IReadOnlyList<string> CategoryCodes { get; init; } = [];
+    public string? ChangedBy { get; init; }
+    public DateTime? ChangedAt { get; init; }
     public required string RowVersion { get; init; }
+}
+
+/// <summary>One row of the location or department table view.</summary>
+public sealed class TreeTableRow
+{
+    public string Code { get; init; } = string.Empty;
+    public string Name { get; init; } = string.Empty;
+    public string? ParentCode { get; init; }
+    public string? ParentName { get; init; }
+    public int Depth { get; init; }
+    public bool IsActive { get; init; }
+    public string? LocationType { get; init; }
+    public string? Address { get; init; }
+    public bool HasChildren { get; init; }
+    public string? ChangedBy { get; init; }
+    public DateTime? ChangedAt { get; init; }
 }
 
 public sealed record ImportRow(string? Code, string? Name, string? ParentCode, string? LocationType, string? Address);

@@ -9,6 +9,7 @@ import { useAuth } from '../../auth/AuthContext';
 import { HistoryPanel } from '../../components/History';
 import { Tabs } from '../../components/Tabs';
 import { MasterSelect } from '../../components/SearchSelect';
+import { ChangedCell, MasterHistory, ViewSwitch, treeOrder } from '../../components/MasterParts';
 import { Dialog, ErrorAlert, Pager, SearchBox, useDebounced } from '../../components/ui';
 
 type SetupTab = 'types' | 'vendors';
@@ -53,39 +54,50 @@ function CodeField({ value, onChange, locked }: { value: string; onChange: (v: s
 /** The category master (Core.Category), shown on the Organisation page. */
 export function CategoriesScreen() {
   const { can } = useAuth();
+  const canManage = can('Asset.Masters.Manage');
+  const [view, setView] = useState<'list' | 'history'>('list');
   const [inactive, setInactive] = useState(false);
-  const [open, setOpen] = useState<CategoryItem | 'new' | null>(null);
+  const [open, setOpen] = useState<{ item: CategoryItem | null; parent?: string } | null>(null);
   const list = useQuery({ queryKey: ['asset-categories', inactive], queryFn: () => api.get<CategoryItem[]>(`/asset/categories${qs({ includeInactive: inactive })}`) });
+  const rows = treeOrder(list.data ?? []);
   return (
     <>
-      <div className="toolbar">
-        <label className="check"><input type="checkbox" checked={inactive} onChange={(e) => setInactive(e.target.checked)} /> Show inactive</label>
-        {can('Asset.Masters.Manage') && <button type="button" className="btn primary" style={{ marginLeft: 'auto' }} onClick={() => setOpen('new')}>New category</button>}
+      <div className="master-bar">
+        <ViewSwitch label="Show categories as" value={view} onChange={setView} options={[{ id: 'list', label: 'Table' }, { id: 'history', label: 'History' }]} />
+        {view === 'list' && <label className="check"><input type="checkbox" checked={inactive} onChange={(e) => setInactive(e.target.checked)} /> Show inactive</label>}
+        <div className="right">{canManage && <button type="button" className="btn primary" onClick={() => setOpen({ item: null })}>New category</button>}</div>
       </div>
-      <ErrorAlert error={list.error} />
-      <div className="table-wrap">
-        <table className="t clickable">
-          <thead><tr><th>Category</th><th>Code</th><th>Useful life</th><th>Assets</th><th>Status</th></tr></thead>
-          <tbody>
-            {list.data?.map((c) => (
-              <tr key={c.code} tabIndex={0} onClick={() => setOpen(c)} onKeyDown={(e) => e.key === 'Enter' && setOpen(c)}>
-                <td style={{ paddingLeft: 16 + (c.depth - 1) * 22 }}>{c.depth > 1 && <span className="help">└ </span>}{c.name}</td>
-                <td className="num">{c.code}</td>
-                <td>{c.usefulLifeMonths ? `${c.usefulLifeMonths} months` : ''}</td>
-                <td>{c.assetCount}</td>
-                <td><ActiveChip active={c.isActive} /></td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-        {list.data?.length === 0 && <div className="empty">No categories yet. Start with broad groups such as IT, Furniture and Vehicles.</div>}
-      </div>
-      {open && <CategoryDialog item={open === 'new' ? null : open} all={list.data ?? []} onClose={() => setOpen(null)} />}
+      {view === 'history' && <MasterHistory module="Asset" entityType="Category" noun="categories" />}
+      {view === 'list' && (
+        <>
+          <ErrorAlert error={list.error} />
+          <div className="table-wrap">
+            <table className="t clickable">
+              <thead><tr><th>Category</th><th>Code</th><th>Useful life</th><th>Assets</th><th>Active</th><th>Last changed</th><th><span className="sr-only">Actions</span></th></tr></thead>
+              <tbody>
+                {rows.map((c) => (
+                  <tr key={c.code} tabIndex={0} onClick={() => setOpen({ item: c })} onKeyDown={(e) => e.key === 'Enter' && setOpen({ item: c })}>
+                    <td style={{ paddingLeft: 16 + (c.level - 1) * 22 }}>{c.level > 1 && <span className="tree-indent">└ </span>}{c.name}</td>
+                    <td className="num">{c.code}</td>
+                    <td>{c.usefulLifeMonths ? `${c.usefulLifeMonths} months` : ''}</td>
+                    <td>{c.assetCount}</td>
+                    <td><ActiveChip active={c.isActive} /></td>
+                    <td><ChangedCell by={c.changedBy} at={c.changedAt} /></td>
+                    <td className="row-actions">{canManage && c.level < 5 && <button type="button" className="btn tiny" title={`Add a category under ${c.name}`} onClick={(e) => { e.stopPropagation(); setOpen({ item: null, parent: c.code }); }}>Add below</button>}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+            {list.data?.length === 0 && <div className="empty">No categories yet. Start with broad groups such as IT, Furniture and Vehicles.</div>}
+          </div>
+        </>
+      )}
+      {open && <CategoryDialog item={open.item} parent={open.parent} all={list.data ?? []} onClose={() => setOpen(null)} />}
     </>
   );
 }
 
-function CategoryDialog({ item, all, onClose }: { item: CategoryItem | null; all: CategoryItem[]; onClose: () => void }) {
+function CategoryDialog({ item, parent, all, onClose }: { item: CategoryItem | null; parent?: string; all: CategoryItem[]; onClose: () => void }) {
   const { can } = useAuth();
   const canManage = can('Asset.Masters.Manage');
   const queryClient = useQueryClient();
@@ -93,7 +105,7 @@ function CategoryDialog({ item, all, onClose }: { item: CategoryItem | null; all
   const [f, setF] = useState({
     code: item?.code ?? '',
     name: item?.name ?? '',
-    parentCode: item?.parentCode ?? '',
+    parentCode: item?.parentCode ?? parent ?? '',
     usefulLifeMonths: item?.usefulLifeMonths?.toString() ?? '',
     description: item?.description ?? '',
     isActive: item?.isActive ?? true,
@@ -107,7 +119,7 @@ function CategoryDialog({ item, all, onClose }: { item: CategoryItem | null; all
       isActive: f.isActive,
       rowVersion: item?.rowVersion ?? null,
     }),
-    onSuccess: async () => { await queryClient.invalidateQueries({ queryKey: ['asset-categories'] }); await queryClient.invalidateQueries({ queryKey: ['lookup'] }); onClose(); },
+    onSuccess: async () => { await queryClient.invalidateQueries({ queryKey: ['asset-categories'] }); await queryClient.invalidateQueries({ queryKey: ['lookup'] }); await queryClient.invalidateQueries({ queryKey: ['master-history'] }); onClose(); },
   });
   // A category cannot sit under itself or its own children, and the tree stops at five levels.
   const descendants = new Set<string>();
@@ -121,7 +133,7 @@ function CategoryDialog({ item, all, onClose }: { item: CategoryItem | null; all
   }
   const notParents = new Set([...descendants, ...all.filter((c) => c.depth >= 5).map((c) => c.code)]);
   return (
-    <Dialog title={item ? item.name : 'New category'} onClose={onClose} variant="drawer"
+    <Dialog title={item ? item.name : parent ? `New category under ${all.find((c) => c.code === parent)?.name ?? parent}` : 'New category'} onClose={onClose} variant="drawer"
       footer={canManage ? <><button type="button" className="btn" onClick={onClose}>Cancel</button><button type="button" className="btn primary" disabled={save.isPending || !CODE.test(f.code) || !f.name.trim()} onClick={() => save.mutate()}>Save</button></> : undefined}>
       {item && <Tabs tabs={[{ id: 'details', label: 'Details' }, { id: 'history', label: 'History' }]} value={tab} onChange={setTab} label="Sections" />}
       <ErrorAlert error={save.error} />
