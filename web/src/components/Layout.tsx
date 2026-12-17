@@ -71,6 +71,7 @@ export function Layout() {
   const [menuOpen, setMenuOpen] = useState(false);
   const location = useLocation();
   useEffect(() => setMenuOpen(false), [location.pathname, location.search]);
+  useFocusFirstField(location.pathname);
   useEffect(() => {
     if (!menuOpen) return;
     const esc = (e: KeyboardEvent) => { if (e.key === 'Escape') setMenuOpen(false); };
@@ -111,4 +112,29 @@ export function Layout() {
       </div>
     </div>
   );
+}
+
+const FIELD = 'input:not([type=checkbox]):not([type=radio]):not([type=file]):not([type=hidden]):not([disabled]):not([readonly]), textarea:not([disabled]):not([readonly]), select:not([disabled])';
+
+/**
+  Opening a page from the menu scrolls to the top and puts the cursor in the page's first field (usually its search
+  box), so the user can type straight away. Pages load lazily, so it waits up to two seconds for the field to appear.
+  Skipped on touch screens, where focusing a field would pop up the keyboard.
+*/
+function useFocusFirstField(pathname: string) {
+  useEffect(() => {
+    window.scrollTo({ top: 0 });
+    if (window.matchMedia('(pointer: coarse)').matches) return;
+    const main = document.getElementById('main');
+    if (!main) return;
+    let tries = 0;
+    const timer = window.setInterval(() => {
+      tries += 1;
+      if (main.contains(document.activeElement) && document.activeElement !== main) { window.clearInterval(timer); return; }
+      const field = [...main.querySelectorAll<HTMLElement>(FIELD)].find((el) => el.offsetParent !== null);
+      if (field) { field.focus({ preventScroll: true }); window.clearInterval(timer); }
+      else if (tries >= 20) window.clearInterval(timer);
+    }, 100);
+    return () => window.clearInterval(timer);
+  }, [pathname]);
 }
