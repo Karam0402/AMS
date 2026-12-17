@@ -41,7 +41,7 @@ export function UsersPage() {
     <>
       <div className="page-head">
         <div>
-          <p className="crumbs">Administration</p>
+          <p className="crumbs">Administration › Manage User</p>
           <h1 className="page-title">Users</h1>
           <p className="sub">People who can sign in to your organisation. New users get a temporary password and must change it within 72 hours.</p>
         </div>
