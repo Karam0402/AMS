@@ -44,7 +44,7 @@ export function OrganizationPage() {
     <>
       <div className="page-head">
         <div>
-          <p className="crumbs">Application Master</p>
+          <p className="crumbs">Administration › Application Master</p>
           <h1 className="page-title">{m.label}</h1>
           <p className="sub">{m.sub}</p>
         </div>

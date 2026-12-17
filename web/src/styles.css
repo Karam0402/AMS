@@ -590,3 +590,12 @@ main:has(.search.busy) .t tbody, .panel:has(.pager.busy) .t tbody, main:has(.pag
 .form-group-title { font-family: var(--heading); font-size: 13px; font-weight: 600; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); margin: 18px 0 8px; padding-top: 12px; border-top: 1px solid var(--line); }
 .form-group-title:first-of-type { border-top: 0; padding-top: 0; margin-top: 6px; }
 .stack-checks { display: grid; gap: 8px; margin-bottom: 12px; }
+
+/* A folding group inside a menu section (Administration › Application Master). */
+.nav-sub-head { display: flex; align-items: center; justify-content: space-between; width: 100%; padding: 7px 10px; border: 0; border-radius: 8px; background: none; font: inherit; font-size: 14px; color: var(--ink-2); text-align: left; cursor: pointer; }
+.nav-sub-head:hover { background: var(--subtle); color: var(--ink); }
+.nav-sub-head.current { color: var(--accent-ink); font-weight: 600; }
+.nav-sub-head[aria-expanded="true"] .nav-chevron { transform: rotate(90deg); }
+.nav-items.nav-subitems { margin: 1px 0 4px 12px; }
+.rail-flyout-sub { margin: 6px 10px 2px; font-size: 12px; font-weight: 600; color: var(--ink-3, #6b7280); text-transform: uppercase; letter-spacing: .04em; }
+.rail-flyout-group a.nav-item { padding-left: 18px; }

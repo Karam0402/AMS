@@ -8,7 +8,7 @@ import { useAuth } from '../auth/AuthContext';
   page across sections.
 */
 
-type Item = { to: string; label: string; end?: boolean; show: boolean };
+type Item = { to: string; label: string; end?: boolean; show: boolean; children?: Item[] };
 type Section = { key: string; label: string; icon: ReactNode; items: Item[] };
 
 const STORE = 'ams.nav.open';
@@ -28,7 +28,6 @@ export const Icons = {
   sliders: svg(<><path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0" /><circle cx="16" cy="6" r="2" /><circle cx="10" cy="12" r="2" /><circle cx="18" cy="18" r="2" /></>),
   admin: svg(<><circle cx="12" cy="7" r="4" /><path d="M4 21a8 8 0 0 1 16 0" /></>),
   logs: svg(<><path d="M9 4h6v3H9z" /><path d="M8 5H6a1 1 0 0 0-1 1v14a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V6a1 1 0 0 0-1-1h-2" /><path d="m9 14 2 2 4-4" /></>),
-  database: svg(<><ellipse cx="12" cy="5" rx="8" ry="3" /><path d="M4 5v14c0 1.7 3.6 3 8 3s8-1.3 8-3V5" /><path d="M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3" /></>),
   building: svg(<><rect x="5" y="3" width="14" height="18" rx="1.5" /><path d="M9 7h2M13 7h2M9 11h2M13 11h2M10 21v-4h4v4" /></>),
   search: <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" /></svg>,
   chevron: <svg className="nav-chevron" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6" /></svg>,
@@ -53,7 +52,7 @@ export function SideNav({ collapsed = false, onExpand }: { collapsed?: boolean; 
     { to: '/assets', label: 'Asset register', icon: Icons.laptop, end: true, show: can('Asset.Assets.Read') },
   ].filter((i) => i.show);
 
-  const sections: Section[] = [
+  const sections: Section[] = ([
     { key: 'assets', label: 'Asset management', icon: Icons.laptop, items: [
       { to: '/assets', label: 'Asset register', end: true, show: can('Asset.Assets.Read') },
       { to: '/assets/setup', label: 'Asset setup', show: can('Asset.Assets.Read') },
@@ -78,19 +77,19 @@ export function SideNav({ collapsed = false, onExpand }: { collapsed?: boolean; 
       { to: '/forms', label: 'Forms', show: can('Configuration.Forms.View') },
       { to: '/lists', label: 'Dropdown lists', show: can('Configuration.Forms.View') },
     ] },
-    { key: 'masters', label: 'Application Master', icon: Icons.database, items: [
-      { to: '/admin/masters/locations', label: 'Locations', show: can('Platform.Organization.Read') },
-      { to: '/admin/masters/departments', label: 'Departments', show: can('Platform.Organization.Read') },
-      { to: '/admin/masters/categories', label: 'Categories', show: can('Platform.Organization.Read') },
-      { to: '/admin/masters/statuses', label: 'Statuses', show: can('Platform.Organization.Read') },
-      { to: '/admin/masters/vendors', label: 'Vendors', show: can('Platform.Organization.Read') },
-      { to: '/admin/masters/brands', label: 'Brands', show: can('Platform.Organization.Read') },
-      { to: '/admin/masters/models', label: 'Models', show: can('Platform.Organization.Read') },
-      { to: '/admin/masters/companies', label: 'Companies', show: can('Platform.Organization.Read') },
-    ] },
     { key: 'admin', label: 'Administration', icon: Icons.admin, items: [
       { to: '/admin/users', label: 'Users', show: can('Platform.Users.Read') },
       { to: '/admin/roles', label: 'Roles', show: can('Platform.Roles.Read') },
+      { to: '/admin/masters', label: 'Application Master', show: can('Platform.Organization.Read'), children: [
+        { to: '/admin/masters/locations', label: 'Locations', show: can('Platform.Organization.Read') },
+        { to: '/admin/masters/departments', label: 'Departments', show: can('Platform.Organization.Read') },
+        { to: '/admin/masters/categories', label: 'Categories', show: can('Platform.Organization.Read') },
+        { to: '/admin/masters/statuses', label: 'Statuses', show: can('Platform.Organization.Read') },
+        { to: '/admin/masters/vendors', label: 'Vendors', show: can('Platform.Organization.Read') },
+        { to: '/admin/masters/brands', label: 'Brands', show: can('Platform.Organization.Read') },
+        { to: '/admin/masters/models', label: 'Models', show: can('Platform.Organization.Read') },
+        { to: '/admin/masters/companies', label: 'Companies', show: can('Platform.Organization.Read') },
+      ] },
       { to: '/admin/settings', label: 'Organisation settings', show: can('Platform.Tenant.Manage') },
     ] },
     { key: 'logs', label: 'System logs', icon: Icons.logs, items: [
@@ -99,17 +98,21 @@ export function SideNav({ collapsed = false, onExpand }: { collapsed?: boolean; 
     { key: 'platform', label: 'Platform', icon: Icons.building, items: [
       { to: '/system/tenants', label: 'Organisations', show: can('System.Tenants.Manage') },
     ] },
-  ].map((s) => ({ ...s, items: s.items.filter((i) => i.show) })).filter((s) => s.items.length > 0);
+  ] as Section[]).map((s) => ({ ...s, items: s.items.map((i) => (i.children ? { ...i, children: i.children.filter((c) => c.show) } : i)).filter((i) => i.show && (!i.children || i.children.length > 0)) })).filter((s) => s.items.length > 0);
+  const leaves = (s: Section) => s.items.flatMap((i) => i.children ?? [i]);
+  const matchPath = (i: Item) => (i.end ? location.pathname === i.to : location.pathname.startsWith(i.to));
 
   const [open, setOpen] = useState<Record<string, boolean>>(readOpen);
   const [query, setQuery] = useState('');
   const term = query.trim().toLowerCase();
 
   // Open the section that holds the current page.
-  const current = sections.find((s) => s.items.some((i) => (i.end ? location.pathname === i.to : location.pathname.startsWith(i.to))))?.key;
+  const current = sections.find((s) => leaves(s).some(matchPath))?.key;
+  const currentGroup = sections.flatMap((s) => s.items).find((i) => i.children?.some(matchPath))?.to;
   useEffect(() => {
     if (current && open[current] === undefined) setOpen((o) => ({ ...o, [current]: true }));
-  }, [current, open]);
+    if (currentGroup && open[currentGroup] === undefined) setOpen((o) => ({ ...o, [currentGroup]: true }));
+  }, [current, currentGroup, open]);
   useEffect(() => { localStorage.setItem(STORE, JSON.stringify(open)); }, [open]);
 
   const quickOpen = open.quick ?? true;
@@ -117,7 +120,8 @@ export function SideNav({ collapsed = false, onExpand }: { collapsed?: boolean; 
   const link = ({ isActive }: { isActive: boolean }) => (isActive ? 'nav-item active' : 'nav-item');
 
   const matches = term
-    ? sections.flatMap((s) => s.items.filter((i) => i.label.toLowerCase().includes(term) || s.label.toLowerCase().includes(term)).map((i) => ({ ...i, section: s })))
+    ? sections.flatMap((s) => s.items.flatMap((i) => (i.children ? i.children.map((c) => ({ ...c, group: i.label })) : [{ ...i, group: '' }]))
+      .filter((i) => i.label.toLowerCase().includes(term) || i.group.toLowerCase().includes(term) || s.label.toLowerCase().includes(term)).map((i) => ({ ...i, section: s })))
     : [];
 
   const [flyout, setFlyout] = useState<string | null>(null);
@@ -155,7 +159,12 @@ export function SideNav({ collapsed = false, onExpand }: { collapsed?: boolean; 
             {flyout === s.key && (
               <div className="rail-flyout" role="menu" aria-label={s.label}>
                 <p className="rail-flyout-title">{s.label}</p>
-                {s.items.map((i) => <NavLink key={i.to} to={i.to} end={i.end} className={link} role="menuitem">{i.label}</NavLink>)}
+                {s.items.map((i) => i.children ? (
+                  <div key={i.to} className="rail-flyout-group">
+                    <p className="rail-flyout-sub">{i.label}</p>
+                    {i.children.map((c) => <NavLink key={c.to} to={c.to} end={c.end} className={link} role="menuitem">{c.label}</NavLink>)}
+                  </div>
+                ) : <NavLink key={i.to} to={i.to} end={i.end} className={link} role="menuitem">{i.label}</NavLink>)}
               </div>
             )}
           </div>
@@ -177,7 +186,7 @@ export function SideNav({ collapsed = false, onExpand }: { collapsed?: boolean; 
           {matches.length === 0 && <p className="nav-empty">No page matches “{query.trim()}”.</p>}
           {matches.map((m) => (
             <NavLink key={m.section.key + m.to} to={m.to} end={m.end} className={link} role="listitem" onClick={() => setQuery('')}>
-              {m.section.icon}<span>{m.label}<small>{m.section.label}</small></span>
+              {m.section.icon}<span>{m.label}<small>{m.group ? `${m.section.label} › ${m.group}` : m.section.label}</small></span>
             </NavLink>
           ))}
         </div>
@@ -208,7 +217,18 @@ export function SideNav({ collapsed = false, onExpand }: { collapsed?: boolean; 
                 </button>
                 {isOpen && (
                   <div className="nav-items" id={id}>
-                    {s.items.map((i) => <NavLink key={i.to} to={i.to} end={i.end} className={link}>{i.label}</NavLink>)}
+                    {s.items.map((i) => {
+                      if (!i.children) return <NavLink key={i.to} to={i.to} end={i.end} className={link}>{i.label}</NavLink>;
+                      const groupOpen = open[i.to] ?? false;
+                      return (
+                        <div key={i.to} className="nav-group">
+                          <button type="button" className={i.to === currentGroup ? 'nav-sub-head current' : 'nav-sub-head'} aria-expanded={groupOpen} onClick={() => toggle(i.to)}>
+                            <span>{i.label}</span>{Icons.chevron}
+                          </button>
+                          {groupOpen && <div className="nav-items nav-subitems">{i.children.map((c) => <NavLink key={c.to} to={c.to} end={c.end} className={link}>{c.label}</NavLink>)}</div>}
+                        </div>
+                      );
+                    })}
                   </div>
                 )}
               </div>
