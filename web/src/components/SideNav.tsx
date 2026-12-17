@@ -8,7 +8,7 @@ import { useAuth } from '../auth/AuthContext';
   page across sections.
 */
 
-type Item = { to: string; label: string; end?: boolean; show: boolean; children?: Item[] };
+type Item = { to: string; label: string; icon?: ReactNode; end?: boolean; show: boolean; children?: Item[] };
 type Section = { key: string; label: string; icon: ReactNode; items: Item[] };
 
 const STORE = 'ams.nav.open';
@@ -29,6 +29,27 @@ export const Icons = {
   admin: svg(<><circle cx="12" cy="7" r="4" /><path d="M4 21a8 8 0 0 1 16 0" /></>),
   logs: svg(<><path d="M9 4h6v3H9z" /><path d="M8 5H6a1 1 0 0 0-1 1v14a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V6a1 1 0 0 0-1-1h-2" /><path d="m9 14 2 2 4-4" /></>),
   building: svg(<><rect x="5" y="3" width="14" height="18" rx="1.5" /><path d="M9 7h2M13 7h2M9 11h2M13 11h2M10 21v-4h4v4" /></>),
+  shield: svg(<><path d="M12 3 4 6v6c0 4.5 3.4 8.3 8 9 4.6-.7 8-4.5 8-9V6z" /><path d="m9 12 2 2 4-4" /></>),
+  gear: svg(<><circle cx="12" cy="12" r="3" /><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z" /></>),
+  spanner: svg(<path d="M14.7 6.3a4 4 0 0 0-5.4 5.2L3.5 17.3a1.4 1.4 0 0 0 2 2l5.8-5.8a4 4 0 0 0 5.2-5.4l-2.4 2.4-2-.5-.5-2z" />),
+  clipboardCheck: svg(<><rect x="5" y="4" width="14" height="17" rx="2" /><path d="M9 3h6v3H9z" /><path d="m9 13 2 2 4-4" /></>),
+  calendar: svg(<><rect x="3" y="5" width="18" height="16" rx="2" /><path d="M3 10h18M8 3v4M16 3v4" /></>),
+  headset: svg(<><path d="M4 14v-2a8 8 0 0 1 16 0v2" /><rect x="3" y="14" width="4" height="6" rx="1.5" /><rect x="17" y="14" width="4" height="6" rx="1.5" /></>),
+  chart: svg(<><path d="M4 20V10M10 20V4M16 20v-7M22 20H2" /></>),
+  form: svg(<><path d="M6 3h9l4 4v14H6z" /><path d="M14 3v5h5" /><path d="M9 12h6M9 16h6" /></>),
+  list: svg(<><path d="M9 6h11M9 12h11M9 18h11" /><circle cx="4.5" cy="6" r="1" /><circle cx="4.5" cy="12" r="1" /><circle cx="4.5" cy="18" r="1" /></>),
+  appSetting: svg(<><rect x="3" y="3" width="18" height="18" rx="2" /><path d="M7 8h10M7 12h10M7 16h6" /></>),
+  user: svg(<><circle cx="12" cy="8" r="4" /><path d="M4 21a8 8 0 0 1 16 0" /></>),
+  key: svg(<><circle cx="8" cy="15" r="4" /><path d="m11 12 9-9M17 6l3 3M14 9l2 2" /></>),
+  database: svg(<><ellipse cx="12" cy="5" rx="8" ry="3" /><path d="M4 5v14c0 1.7 3.6 3 8 3s8-1.3 8-3V5" /><path d="M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3" /></>),
+  pin: svg(<><path d="M12 21s-7-6.2-7-12a7 7 0 0 1 14 0c0 5.8-7 12-7 12z" /><circle cx="12" cy="9" r="2.5" /></>),
+  team: svg(<><circle cx="9" cy="8" r="3.5" /><path d="M2.5 20a6.5 6.5 0 0 1 13 0" /><path d="M16 4.5a3.5 3.5 0 0 1 0 7M18 14a6.5 6.5 0 0 1 3.5 6" /></>),
+  tag: svg(<><path d="M3 12V4a1 1 0 0 1 1-1h8l9 9-9 9z" /><circle cx="7.5" cy="7.5" r="1.5" /></>),
+  flag: svg(<><path d="M5 21V4" /><path d="M5 4h11l-2 4 2 4H5" /></>),
+  truck: svg(<><path d="M3 6h11v10H3z" /><path d="M14 9h4l3 3v4h-7" /><circle cx="7" cy="18" r="2" /><circle cx="17" cy="18" r="2" /></>),
+  award: svg(<><circle cx="12" cy="9" r="6" /><path d="m8.5 14-1.5 7 5-3 5 3-1.5-7" /></>),
+  cube: svg(<><path d="M12 3 4 7v10l8 4 8-4V7z" /><path d="m4 7 8 4 8-4M12 11v10" /></>),
+  globe: svg(<><circle cx="12" cy="12" r="9" /><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18" /></>),
   search: <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" /></svg>,
   chevron: <svg className="nav-chevron" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6" /></svg>,
 };
@@ -54,49 +75,49 @@ export function SideNav({ collapsed = false, onExpand }: { collapsed?: boolean; 
 
   const sections: Section[] = ([
     { key: 'assets', label: 'Asset management', icon: Icons.laptop, items: [
-      { to: '/assets', label: 'Asset register', end: true, show: can('Asset.Assets.Read') },
-      { to: '/assets/setup', label: 'Asset setup', show: can('Asset.Assets.Read') },
+      { to: '/assets', label: 'Asset register', end: true, icon: Icons.laptop, show: can('Asset.Assets.Read') },
+      { to: '/assets/setup', label: 'Asset setup', icon: Icons.gear, show: can('Asset.Assets.Read') },
     ] },
-    { key: 'maintenance', label: 'Schedules & maintenance', icon: Icons.wrench, items: [
-      { to: '/maintenance/work-orders', label: 'Work orders', show: any('Maintenance.WorkOrders.Read', 'Maintenance.WorkOrders.Manage', 'Maintenance.WorkOrders.Execute') },
-      { to: '/maintenance/plans', label: 'Maintenance plans', show: any('Maintenance.WorkOrders.Read', 'Maintenance.WorkOrders.Manage', 'Maintenance.WorkOrders.Execute') },
+    { key: 'maintenance', label: 'Schedules & maintenance', icon: Icons.spanner, items: [
+      { to: '/maintenance/work-orders', label: 'Work orders', icon: Icons.clipboardCheck, show: any('Maintenance.WorkOrders.Read', 'Maintenance.WorkOrders.Manage', 'Maintenance.WorkOrders.Execute') },
+      { to: '/maintenance/plans', label: 'Maintenance plans', icon: Icons.calendar, show: any('Maintenance.WorkOrders.Read', 'Maintenance.WorkOrders.Manage', 'Maintenance.WorkOrders.Execute') },
     ] },
     { key: 'desk', label: 'Help desk', icon: Icons.help, items: [
-      { to: '/tickets', label: 'Tickets', end: true, show: any('Ticket.Tickets.Read', 'Ticket.Tickets.Work', 'Ticket.Tickets.Raise') },
-      { to: '/tickets/settings', label: 'Desk settings', show: can('Ticket.Settings.Manage') },
+      { to: '/tickets', label: 'Tickets', end: true, icon: Icons.ticket, show: any('Ticket.Tickets.Read', 'Ticket.Tickets.Work', 'Ticket.Tickets.Raise') },
+      { to: '/tickets/settings', label: 'Desk settings', icon: Icons.headset, show: can('Ticket.Settings.Manage') },
     ] },
     { key: 'audit', label: 'Asset audit', icon: Icons.scan, items: [
-      { to: '/audits', label: 'Audit campaigns', show: any('Audit.Campaigns.Read', 'Audit.Campaigns.Manage', 'Audit.Campaigns.Conduct', 'Audit.Campaigns.Approve') },
+      { to: '/audits', label: 'Audit campaigns', icon: Icons.scan, show: any('Audit.Campaigns.Read', 'Audit.Campaigns.Manage', 'Audit.Campaigns.Conduct', 'Audit.Campaigns.Approve') },
     ] },
     { key: 'reports', label: 'Reports', icon: Icons.report, items: [
-      { to: '/dashboard', label: 'Dashboard', show: can('Reporting.Reports.View') },
-      { to: '/reports', label: 'All reports', show: can('Reporting.Reports.View') },
+      { to: '/dashboard', label: 'Dashboard', icon: Icons.dashboard, show: can('Reporting.Reports.View') },
+      { to: '/reports', label: 'All reports', icon: Icons.chart, show: can('Reporting.Reports.View') },
     ] },
     { key: 'config', label: 'Configuration', icon: Icons.sliders, items: [
-      { to: '/records', label: 'Application setting', show: true },
-      { to: '/forms', label: 'Forms', show: can('Configuration.Forms.View') },
-      { to: '/lists', label: 'Dropdown lists', show: can('Configuration.Forms.View') },
+      { to: '/records', label: 'Application setting', icon: Icons.appSetting, show: true },
+      { to: '/forms', label: 'Forms', icon: Icons.form, show: can('Configuration.Forms.View') },
+      { to: '/lists', label: 'Dropdown lists', icon: Icons.list, show: can('Configuration.Forms.View') },
     ] },
-    { key: 'admin', label: 'Administration', icon: Icons.admin, items: [
-      { to: '/admin/users', label: 'Users', show: can('Platform.Users.Read') },
-      { to: '/admin/roles', label: 'Roles', show: can('Platform.Roles.Read') },
-      { to: '/admin/masters', label: 'Application Master', show: can('Platform.Organization.Read'), children: [
-        { to: '/admin/masters/locations', label: 'Locations', show: can('Platform.Organization.Read') },
-        { to: '/admin/masters/departments', label: 'Departments', show: can('Platform.Organization.Read') },
-        { to: '/admin/masters/categories', label: 'Categories', show: can('Platform.Organization.Read') },
-        { to: '/admin/masters/statuses', label: 'Statuses', show: can('Platform.Organization.Read') },
-        { to: '/admin/masters/vendors', label: 'Vendors', show: can('Platform.Organization.Read') },
-        { to: '/admin/masters/brands', label: 'Brands', show: can('Platform.Organization.Read') },
-        { to: '/admin/masters/models', label: 'Models', show: can('Platform.Organization.Read') },
-        { to: '/admin/masters/companies', label: 'Companies', show: can('Platform.Organization.Read') },
+    { key: 'admin', label: 'Administration', icon: Icons.shield, items: [
+      { to: '/admin/users', label: 'Users', icon: Icons.user, show: can('Platform.Users.Read') },
+      { to: '/admin/roles', label: 'Roles', icon: Icons.key, show: can('Platform.Roles.Read') },
+      { to: '/admin/masters', label: 'Application Master', icon: Icons.database, show: can('Platform.Organization.Read'), children: [
+        { to: '/admin/masters/locations', label: 'Locations', icon: Icons.pin, show: can('Platform.Organization.Read') },
+        { to: '/admin/masters/departments', label: 'Departments', icon: Icons.team, show: can('Platform.Organization.Read') },
+        { to: '/admin/masters/categories', label: 'Categories', icon: Icons.tag, show: can('Platform.Organization.Read') },
+        { to: '/admin/masters/statuses', label: 'Statuses', icon: Icons.flag, show: can('Platform.Organization.Read') },
+        { to: '/admin/masters/vendors', label: 'Vendors', icon: Icons.truck, show: can('Platform.Organization.Read') },
+        { to: '/admin/masters/brands', label: 'Brands', icon: Icons.award, show: can('Platform.Organization.Read') },
+        { to: '/admin/masters/models', label: 'Models', icon: Icons.cube, show: can('Platform.Organization.Read') },
+        { to: '/admin/masters/companies', label: 'Companies', icon: Icons.building, show: can('Platform.Organization.Read') },
       ] },
-      { to: '/admin/settings', label: 'Organisation settings', show: can('Platform.Tenant.Manage') },
+      { to: '/admin/settings', label: 'Organisation settings', icon: Icons.gear, show: can('Platform.Tenant.Manage') },
     ] },
     { key: 'logs', label: 'System logs', icon: Icons.logs, items: [
-      { to: '/admin/logs', label: 'Logs and audit', show: any('Platform.Logs.Read', 'Platform.Audit.Read') },
+      { to: '/admin/logs', label: 'Logs and audit', icon: Icons.logs, show: any('Platform.Logs.Read', 'Platform.Audit.Read') },
     ] },
     { key: 'platform', label: 'Platform', icon: Icons.building, items: [
-      { to: '/system/tenants', label: 'Organisations', show: can('System.Tenants.Manage') },
+      { to: '/system/tenants', label: 'Organisations', icon: Icons.globe, show: can('System.Tenants.Manage') },
     ] },
   ] as Section[]).map((s) => ({ ...s, items: s.items.map((i) => (i.children ? { ...i, children: i.children.filter((c) => c.show) } : i)).filter((i) => i.show && (!i.children || i.children.length > 0)) })).filter((s) => s.items.length > 0);
   const leaves = (s: Section) => s.items.flatMap((i) => i.children ?? [i]);
@@ -162,9 +183,9 @@ export function SideNav({ collapsed = false, onExpand }: { collapsed?: boolean; 
                 {s.items.map((i) => i.children ? (
                   <div key={i.to} className="rail-flyout-group">
                     <p className="rail-flyout-sub">{i.label}</p>
-                    {i.children.map((c) => <NavLink key={c.to} to={c.to} end={c.end} className={link} role="menuitem">{c.label}</NavLink>)}
+                    {i.children.map((c) => <NavLink key={c.to} to={c.to} end={c.end} className={link} role="menuitem">{c.icon}<span>{c.label}</span></NavLink>)}
                   </div>
-                ) : <NavLink key={i.to} to={i.to} end={i.end} className={link} role="menuitem">{i.label}</NavLink>)}
+                ) : <NavLink key={i.to} to={i.to} end={i.end} className={link} role="menuitem">{i.icon}<span>{i.label}</span></NavLink>)}
               </div>
             )}
           </div>
@@ -186,7 +207,7 @@ export function SideNav({ collapsed = false, onExpand }: { collapsed?: boolean; 
           {matches.length === 0 && <p className="nav-empty">No page matches “{query.trim()}”.</p>}
           {matches.map((m) => (
             <NavLink key={m.section.key + m.to} to={m.to} end={m.end} className={link} role="listitem" onClick={() => setQuery('')}>
-              {m.section.icon}<span>{m.label}<small>{m.group ? `${m.section.label} › ${m.group}` : m.section.label}</small></span>
+              {m.icon ?? m.section.icon}<span>{m.label}<small>{m.group ? `${m.section.label} › ${m.group}` : m.section.label}</small></span>
             </NavLink>
           ))}
         </div>
@@ -218,14 +239,14 @@ export function SideNav({ collapsed = false, onExpand }: { collapsed?: boolean; 
                 {isOpen && (
                   <div className="nav-items" id={id}>
                     {s.items.map((i) => {
-                      if (!i.children) return <NavLink key={i.to} to={i.to} end={i.end} className={link}>{i.label}</NavLink>;
+                      if (!i.children) return <NavLink key={i.to} to={i.to} end={i.end} className={link}>{i.icon}<span>{i.label}</span></NavLink>;
                       const groupOpen = open[i.to] ?? false;
                       return (
                         <div key={i.to} className="nav-group">
                           <button type="button" className={i.to === currentGroup ? 'nav-sub-head current' : 'nav-sub-head'} aria-expanded={groupOpen} onClick={() => toggle(i.to)}>
-                            <span>{i.label}</span>{Icons.chevron}
+                            {i.icon}<span>{i.label}</span>{Icons.chevron}
                           </button>
-                          {groupOpen && <div className="nav-items nav-subitems">{i.children.map((c) => <NavLink key={c.to} to={c.to} end={c.end} className={link}>{c.label}</NavLink>)}</div>}
+                          {groupOpen && <div className="nav-items nav-subitems">{i.children.map((c) => <NavLink key={c.to} to={c.to} end={c.end} className={link}>{c.icon}<span>{c.label}</span></NavLink>)}</div>}
                         </div>
                       );
                     })}

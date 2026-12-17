@@ -592,10 +592,14 @@ main:has(.search.busy) .t tbody, .panel:has(.pager.busy) .t tbody, main:has(.pag
 .stack-checks { display: grid; gap: 8px; margin-bottom: 12px; }
 
 /* A folding group inside a menu section (Administration › Application Master). */
-.nav-sub-head { display: flex; align-items: center; justify-content: space-between; width: 100%; padding: 7px 10px; border: 0; border-radius: 8px; background: none; font: inherit; font-size: 14px; color: var(--ink-2); text-align: left; cursor: pointer; }
+.nav-sub-head { display: flex; align-items: center; gap: 10px; width: 100%; padding: 7px 10px; border: 0; border-radius: 8px; background: none; font: inherit; font-size: 14px; color: var(--ink-2); text-align: left; cursor: pointer; }
 .nav-sub-head:hover { background: var(--subtle); color: var(--ink); }
 .nav-sub-head.current { color: var(--accent-ink); font-weight: 600; }
 .nav-sub-head[aria-expanded="true"] .nav-chevron { transform: rotate(90deg); }
 .nav-items.nav-subitems { margin: 1px 0 4px 12px; }
 .rail-flyout-sub { margin: 6px 10px 2px; font-size: 12px; font-weight: 600; color: var(--ink-3, #6b7280); text-transform: uppercase; letter-spacing: .04em; }
 .rail-flyout-group a.nav-item { padding-left: 18px; }
+.nav-sub-head .nav-chevron { margin-left: auto; }
+.nav-sub-head span { flex: 1; }
+.nav-items .nav-icon, .rail-flyout .nav-icon { width: 16px; height: 16px; flex: none; opacity: .8; }
+.nav-items { margin-left: 22px; }
