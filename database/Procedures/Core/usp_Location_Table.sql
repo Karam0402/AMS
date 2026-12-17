@@ -20,9 +20,10 @@ BEGIN
     SET @Search = NULLIF(LTRIM(RTRIM(@Search)), N'');
     DECLARE @Prefix NVARCHAR(210) = REPLACE(REPLACE(REPLACE(@Search, N'[', N'[[]'), N'_', N'[_]'), N'%', N'[%]') + N'%';
 
-    -- Page on ids first (code order), then fetch details only for the page.
-    SELECT x.LocationId AS Id, x.Code
-    INTO #Page
+    -- Page on ids first (code order), then fetch details only for the page, row by row.
+    CREATE TABLE #Page (RowNo INT IDENTITY(1,1) PRIMARY KEY, Id INT NOT NULL, Code NVARCHAR(50) NOT NULL);
+    INSERT INTO #Page (Id, Code)
+    SELECT x.LocationId, x.Code
     FROM Core.Location AS x
     WHERE x.TenantId = @TenantId AND x.IsDeleted = 0 AND (@IncludeInactive = 1 OR x.IsActive = 1)
       AND (@Search IS NULL OR x.Code LIKE @Prefix OR x.Name LIKE @Prefix)
@@ -31,15 +32,18 @@ BEGIN
     OPTION (RECOMPILE);
 
     SELECT x.Code, x.Name, p.Code AS ParentCode, p.Name AS ParentName, x.Depth, x.IsActive, x.LocationType, x.Address,
-           CAST(CASE WHEN EXISTS (SELECT 1 FROM Core.Location AS c WHERE c.TenantId = @TenantId AND c.ParentLocationId = x.LocationId AND c.IsDeleted = 0) THEN 1 ELSE 0 END AS BIT) AS HasChildren,
-           COALESCE(mu.DisplayName, mu.UserName, cu.DisplayName, cu.UserName) AS ChangedBy,
+           CAST(CASE WHEN kid.One IS NULL THEN 0 ELSE 1 END AS BIT) AS HasChildren,
+           COALESCE(mu.DisplayName, cu.DisplayName) AS ChangedBy,
            COALESCE(x.ModifiedAt, x.CreatedAt) AS ChangedAt
     FROM #Page AS pg
-    JOIN Core.Location AS x ON x.LocationId = pg.Id
+    INNER LOOP JOIN Core.Location AS x ON x.LocationId = pg.Id
     LEFT JOIN Core.Location AS p ON p.LocationId = x.ParentLocationId
+    OUTER APPLY (SELECT TOP (1) 1 AS One FROM Core.Location AS c WITH (INDEX (IX_Location_Tenant_Parent))
+                 WHERE c.TenantId = @TenantId AND c.ParentLocationId = x.LocationId AND c.IsDeleted = 0) AS kid
     LEFT JOIN Security.UserAccount AS mu ON mu.UserId = x.ModifiedBy
     LEFT JOIN Security.UserAccount AS cu ON cu.UserId = x.CreatedBy
-    ORDER BY pg.Code;
+    ORDER BY pg.RowNo
+    OPTION (RECOMPILE, FORCE ORDER);  -- at most @PageSize rows: always seek per row, whatever the session settings
 
     SELECT COUNT_BIG(*) AS Total
     FROM Core.Location AS x
