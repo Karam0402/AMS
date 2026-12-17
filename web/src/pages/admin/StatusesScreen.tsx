@@ -5,7 +5,7 @@ import { qs, type StatusItem, type StatusTypeItem } from '../../api/platform';
 import { useAuth } from '../../auth/AuthContext';
 import { HistoryPanel } from '../../components/History';
 import { LookupSelect, SearchSelect, type SelectItem } from '../../components/SearchSelect';
-import { ChangedCell, MasterHistory, SortTh, ViewSwitch, sortRows, treeOrder, type SortState } from '../../components/MasterParts';
+import { ChangedCell, MasterHistory, MasterToolbar, MemoryTree, SortTh, filterByText, sortRows, treeOrder, type MasterView, type SortState } from '../../components/MasterParts';
 import { Tabs } from '../../components/Tabs';
 import { Dialog, ErrorAlert } from '../../components/ui';
 import { MASTER_LISTS, useLookupList } from '../../forms/masters';
@@ -19,7 +19,8 @@ const codeFrom = (name: string) => name.trim().toUpperCase().replace(/[^A-Z0-9]+
 export function StatusesScreen() {
   const { can } = useAuth();
   const canManage = can('Platform.Organization.Manage');
-  const [view, setView] = useState<'list' | 'history'>('list');
+  const [view, setView] = useState<MasterView>('table');
+  const [search, setSearch] = useState('');
   const [inactive, setInactive] = useState(false);
   const [open, setOpen] = useState<{ item: StatusItem | null; parent?: StatusItem } | null>(null);
   const types = useQuery({ queryKey: ['status-types'], queryFn: () => api.get<StatusTypeItem[]>('/platform/status-types') });
@@ -27,7 +28,7 @@ export function StatusesScreen() {
   const categories = useLookupList(MASTER_LISTS.categories);
   const categoryName = (code: string) => categories.data?.find((c) => c.code === code)?.label ?? code;
   const [sort, setSort] = useState<SortState>(null);
-  const rows = sortRows(treeOrder(list.data ?? []), sort, (s, by) => ({ name: s.name, code: s.code, type: s.statusTypeName, categories: s.categoryCodes.map(categoryName).join(', '), active: s.isActive, changed: s.changedAt })[by]);
+  const rows = sortRows(filterByText(treeOrder(list.data ?? []), search), sort, (s, by) => ({ name: s.name, code: s.code, type: s.statusTypeName, categories: s.categoryCodes.map(categoryName).join(', '), active: s.isActive, changed: s.changedAt })[by]);
 
   return (
     <>
@@ -40,14 +41,14 @@ export function StatusesScreen() {
           </div>
         ))}
       </div>
-      <div className="master-bar">
-        <ViewSwitch label="Show statuses as" value={view} onChange={setView} options={[{ id: 'list', label: 'Table' }, { id: 'history', label: 'History' }]} />
-        {view === 'list' && <label className="check"><input type="checkbox" checked={inactive} onChange={(e) => setInactive(e.target.checked)} /> Show inactive</label>}
-        <div className="right">{canManage && <button type="button" className="btn primary" onClick={() => setOpen({ item: null })}>New status</button>}</div>
-      </div>
+      <MasterToolbar plural="statuses" singular="status" views={['table', 'tree', 'history']} view={view} onView={setView} search={search} onSearch={setSearch} busy={list.isFetching} inactive={inactive} onInactive={setInactive}>
+        {canManage && <button type="button" className="btn primary" onClick={() => setOpen({ item: null })}>New status</button>}
+      </MasterToolbar>
       <ErrorAlert error={types.error ?? list.error} />
       {view === 'history' && <MasterHistory module="Platform" entityType="Status" noun="statuses" />}
-      {view === 'list' && <div className="table-wrap">
+      {view === 'tree' && <MemoryTree items={list.data ?? []} label="Statuses" search={search} maxLevel={2} onOpen={(s) => setOpen({ item: s })} onAddChild={canManage ? (s) => setOpen({ item: null, parent: s }) : undefined}
+        badge={(s) => <span className={`chip st-chip st-${s.statusTypeCode.toLowerCase()}`}>{s.statusTypeName}</span>} />}
+      {view === 'table' && <div className="table-wrap">
         <table className="t clickable">
           <thead><tr>
             <SortTh label="Status" by="name" sort={sort} onSort={setSort} />
@@ -73,6 +74,7 @@ export function StatusesScreen() {
           </tbody>
         </table>
         {list.data?.length === 0 && <div className="empty">No statuses yet.</div>}
+        {!!list.data?.length && rows.length === 0 && <div className="empty">No status matches "{search.trim()}".</div>}
       </div>}
       {open && <StatusDialog item={open.item} parent={open.parent} all={list.data ?? []} types={types.data ?? []} canManage={canManage} onClose={() => setOpen(null)} />}
     </>

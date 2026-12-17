@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { keepPreviousData, useInfiniteQuery } from '@tanstack/react-query';
 import { api } from '../api/client';
 import { localTime, qs, type AuditRow, type LogPage } from '../api/platform';
@@ -152,4 +152,94 @@ export function treeOrder<T extends { code: string; parentCode?: string | null }
   };
   walk(null, 1);
   return out;
+}
+
+export type MasterView = 'table' | 'tree' | 'history';
+
+const VIEW_LABELS: Record<MasterView, string> = { table: 'Table', tree: 'Tree', history: 'History' };
+
+/**
+ * The one toolbar every core master uses: Table · Tree · History, a search box (table and tree views),
+ * "Show inactive", and the master's own buttons on the right. New masters get the same behaviour by using it.
+ */
+export function MasterToolbar({ plural, singular, views, view, onView, search, onSearch, busy, searchHint, inactive, onInactive, children }: {
+  plural: string; singular: string; views: MasterView[]; view: MasterView; onView: (v: MasterView) => void;
+  search: string; onSearch: (v: string) => void; busy?: boolean; searchHint?: string;
+  inactive?: boolean; onInactive?: (v: boolean) => void; children?: ReactNode;
+}) {
+  return (
+    <div className="master-bar">
+      <ViewSwitch label={`Show ${plural} as`} value={view} onChange={onView} options={views.map((id) => ({ id, label: VIEW_LABELS[id] }))} />
+      {view !== 'history' && (
+        <div className="grow"><SearchBox busy={busy} value={search} onChange={onSearch} placeholder={searchHint ?? `Find a ${singular} by code or name`} label={`Search ${plural}`} /></div>
+      )}
+      {view !== 'history' && onInactive && <label className="check"><input type="checkbox" checked={!!inactive} onChange={(e) => onInactive(e.target.checked)} /> Show inactive</label>}
+      {children && <div className="right">{children}</div>}
+    </div>
+  );
+}
+
+/** Rows whose code or name contains the term (any case). An empty term keeps every row. */
+export function filterByText<T extends { code: string; name: string }>(rows: T[], term: string): T[] {
+  const t = term.trim().toLocaleLowerCase();
+  if (!t) return rows;
+  return rows.filter((r) => r.code.toLocaleLowerCase().includes(t) || r.name.toLocaleLowerCase().includes(t));
+}
+
+/** The codes to show in a tree for a search: each match plus all its parents (so matches keep their place). */
+export function withAncestors<T extends { code: string; parentCode?: string | null }>(all: T[], matches: T[]): Set<string> {
+  const byCode = new Map(all.map((i) => [i.code, i]));
+  const keep = new Set<string>();
+  for (const m of matches) {
+    let cur: T | undefined = m;
+    while (cur && !keep.has(cur.code)) { keep.add(cur.code); cur = cur.parentCode ? byCode.get(cur.parentCode) : undefined; }
+  }
+  return keep;
+}
+
+type TreeItemBase = { code: string; name: string; parentCode?: string | null; isActive: boolean };
+
+/** A small master held in memory (categories, statuses) as an expandable tree, with "+ Add below". */
+export function MemoryTree<T extends TreeItemBase>({ items, label, search, maxLevel, onOpen, onAddChild, badge }: {
+  items: T[]; label: string; search: string; maxLevel: number; onOpen: (item: T) => void; onAddChild?: (item: T) => void; badge?: (item: T) => ReactNode;
+}) {
+  const term = search.trim();
+  const visible = term ? withAncestors(items, filterByText(items, term)) : null;
+  const shown = visible ? items.filter((i) => visible.has(i.code)) : items;
+  const codes = new Set(shown.map((i) => i.code));
+  const kids = new Map<string | null, T[]>();
+  for (const i of shown) {
+    const p = i.parentCode && codes.has(i.parentCode) ? i.parentCode : null;
+    kids.set(p, [...(kids.get(p) ?? []), i]);
+  }
+  const [closed, setClosed] = useState<Set<string>>(new Set());
+  const toggle = (code: string) => setClosed((s) => { const n = new Set(s); if (n.has(code)) n.delete(code); else n.add(code); return n; });
+  const level = (parent: string | null, depth: number): ReactNode => (
+    <ul role={parent ? 'group' : undefined} className="tree-level">
+      {(kids.get(parent) ?? []).map((i) => {
+        const children = kids.get(i.code) ?? [];
+        const open = !!term || !closed.has(i.code);
+        return (
+          <li key={i.code} role="treeitem" aria-expanded={children.length ? open : undefined}>
+            <div className="tree-row">
+              {children.length ? (
+                <button type="button" className="icon-btn tree-toggle" aria-label={open ? `Close ${i.name}` : `Open ${i.name}`} onClick={() => toggle(i.code)}>{open ? '▾' : '▸'}</button>
+              ) : <span className="tree-toggle" aria-hidden="true" />}
+              <button type="button" className="row-link" onClick={() => onOpen(i)}>{i.name}</button>
+              <span className="help num">{i.code}</span>
+              {badge?.(i)}
+              {!i.isActive && <span className="chip draft">Inactive</span>}
+              {onAddChild && depth < maxLevel && <button type="button" className="link-add" onClick={() => onAddChild(i)}>+ Add below</button>}
+            </div>
+            {open && children.length > 0 && level(i.code, depth + 1)}
+          </li>
+        );
+      })}
+    </ul>
+  );
+  return (
+    <div className="panel tree" role="tree" aria-label={label}>
+      {shown.length === 0 ? <div className="help">{term ? `Nothing matches "${term}".` : 'Nothing here yet.'}</div> : level(null, 1)}
+    </div>
+  );
 }

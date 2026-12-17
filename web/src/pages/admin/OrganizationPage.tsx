@@ -8,8 +8,8 @@ import { useAuth } from '../../auth/AuthContext';
 import { MasterSelect } from '../../components/SearchSelect';
 import { HistoryPanel } from '../../components/History';
 import { Tabs } from '../../components/Tabs';
-import { Dialog, ErrorAlert, Pager, SearchBox, useDebounced } from '../../components/ui';
-import { ChangedCell, MasterHistory, SortTh, ViewSwitch, sortRows, type SortState } from '../../components/MasterParts';
+import { Dialog, ErrorAlert, Pager, useDebounced } from '../../components/ui';
+import { ChangedCell, MasterHistory, MasterToolbar, SortTh, filterByText, sortRows, type MasterView, type SortState } from '../../components/MasterParts';
 import { initialData, missingRequired, toPayload } from '../../forms/definition';
 import { RecordForm } from '../../forms/RecordForm';
 import { useLookups } from '../../forms/useLookups';
@@ -66,12 +66,11 @@ function useMasterForm(masterType: string) {
   return definition.data?.definition;
 }
 
-type TreeView = 'table' | 'tree' | 'history';
 
 function TreeScreen({ master }: { master: TreeMasterRoute }) {
   const { can } = useAuth();
   const canManage = can('Platform.Organization.Manage');
-  const [view, setView] = useState<TreeView>('table');
+  const [view, setView] = useState<MasterView>('table');
   const [search, setSearch] = useState('');
   const [page, setPage] = useState(1);
   const [includeInactive, setIncludeInactive] = useState(false);
@@ -83,7 +82,7 @@ function TreeScreen({ master }: { master: TreeMasterRoute }) {
     queryKey: ['tree-table', master, term, includeInactive, page, sort?.by, sort?.desc],
     queryFn: () => api.get<PagedList<TreeTableRow>>(`/platform/${master}/table${qs({ q: term, includeInactive, page, pageSize: PAGE_SIZE, sort: sort?.by, desc: sort?.desc })}`),
     placeholderData: keepPreviousData,
-    enabled: view === 'table',
+    enabled: view === 'table' || (view === 'tree' && !!term),
   });
   const noun = master === 'locations' ? 'location' : 'department';
   const onSort = (s: SortState) => { setSort(s); setPage(1); };
@@ -91,17 +90,13 @@ function TreeScreen({ master }: { master: TreeMasterRoute }) {
 
   return (
     <>
-      <div className="master-bar">
-        <ViewSwitch label={`Show ${master} as`} value={view} onChange={setView}
-          options={[{ id: 'table', label: 'Table' }, { id: 'tree', label: 'Tree' }, { id: 'history', label: 'History' }]} />
-        {view === 'table' && <div className="grow"><SearchBox busy={table.isFetching} value={search} onChange={(v) => { setSearch(v); setPage(1); }} placeholder={`Find a ${noun} by code or name (start of the word)`} label={`Search ${master}`} /></div>}
-        {view !== 'history' && <label className="check"><input type="checkbox" checked={includeInactive} onChange={(e) => { setIncludeInactive(e.target.checked); setPage(1); }} /> Show inactive</label>}
-        <div className="right">
-          {canManage && <button type="button" className="btn" onClick={() => setImporting(true)}>Import CSV</button>}
-          {canManage && <button type="button" className="btn primary" onClick={() => setEditing({ code: null, parent: null })}>New {noun}</button>}
-        </div>
-      </div>
-      {view === 'table' && (
+      <MasterToolbar plural={master} singular={noun} views={['table', 'tree', 'history']} view={view} onView={setView}
+        search={search} onSearch={(v) => { setSearch(v); setPage(1); }} busy={table.isFetching} searchHint={`Find a ${noun} by code or name (start of the word)`}
+        inactive={includeInactive} onInactive={(v) => { setIncludeInactive(v); setPage(1); }}>
+        {canManage && <button type="button" className="btn" onClick={() => setImporting(true)}>Import CSV</button>}
+        {canManage && <button type="button" className="btn primary" onClick={() => setEditing({ code: null, parent: null })}>New {noun}</button>}
+      </MasterToolbar>
+      {(view === 'table' || (view === 'tree' && !!term)) && (
         <>
           <ErrorAlert error={table.error} />
           <div className="table-wrap">
@@ -134,7 +129,8 @@ function TreeScreen({ master }: { master: TreeMasterRoute }) {
           {table.data && <Pager busy={table.isFetching} page={page} pageSize={PAGE_SIZE} total={table.data.total} onPage={setPage} />}
         </>
       )}
-      {view === 'tree' && (
+      {view === 'tree' && term && <p className="help">Searching shows the matching {master} as a table. Clear the search to browse the tree.</p>}
+      {view === 'tree' && !term && (
         <div className="panel tree" role="tree" aria-label={master}>
           <TreeLevel master={master} parent={null} includeInactive={includeInactive} onOpen={(code) => setEditing({ code, parent: null })} onAddChild={addBelow} />
         </div>
@@ -396,18 +392,18 @@ function OrganizationsScreen() {
       await queryClient.invalidateQueries({ queryKey: ['master-history'] });
     },
   });
-  const [view, setView] = useState<'list' | 'history'>('list');
+  const [view, setView] = useState<MasterView>('table');
+  const [search, setSearch] = useState('');
   const [sort, setSort] = useState<SortState>(null);
-  const rows = sortRows(list.data ?? [], sort, (o, by) => ({ code: o.code, name: o.name, departments: o.departmentCount, locations: o.locationCount, active: o.isActive })[by]);
+  const rows = sortRows(filterByText(list.data ?? [], search), sort, (o, by) => ({ code: o.code, name: o.name, departments: o.departmentCount, locations: o.locationCount, active: o.isActive })[by]);
   return (
     <>
-      <div className="master-bar">
-        <ViewSwitch label="Show companies as" value={view} onChange={setView} options={[{ id: 'list', label: 'Table' }, { id: 'history', label: 'History' }]} />
-        <div className="right">{canManage && <button type="button" className="btn primary" onClick={() => setEdit({ code: '', name: '', isActive: true, rowVersion: null, isNew: true })}>New company</button>}</div>
-      </div>
+      <MasterToolbar plural="companies" singular="company" views={['table', 'history']} view={view} onView={setView} search={search} onSearch={setSearch}>
+        {canManage && <button type="button" className="btn primary" onClick={() => setEdit({ code: '', name: '', isActive: true, rowVersion: null, isNew: true })}>New company</button>}
+      </MasterToolbar>
       <ErrorAlert error={list.error} />
       {view === 'history' && <MasterHistory module="Platform" entityType="Organization" noun="companies" />}
-      {view === 'list' && <div className="table-wrap">
+      {view === 'table' && <div className="table-wrap">
         <table className="t">
           <thead><tr>
             <SortTh label="Code" by="code" sort={sort} onSort={setSort} />
@@ -426,6 +422,7 @@ function OrganizationsScreen() {
           </tbody>
         </table>
         {list.data?.length === 0 && <div className="empty">No companies yet. Most organisations need just one.</div>}
+        {!!list.data?.length && rows.length === 0 && <div className="empty">No company matches "{search.trim()}".</div>}
       </div>}
       {edit && (
         <Dialog title={edit.isNew ? 'New company' : edit.name} onClose={() => setEdit(null)} footer={canManage ? <><button type="button" className="btn" onClick={() => setEdit(null)}>Cancel</button><button type="button" className="btn primary" disabled={!edit.code || !edit.name.trim() || save.isPending} onClick={() => save.mutate()}>Save</button></> : undefined}>

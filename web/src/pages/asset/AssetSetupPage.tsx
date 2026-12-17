@@ -9,7 +9,7 @@ import { useAuth } from '../../auth/AuthContext';
 import { HistoryPanel } from '../../components/History';
 import { Tabs } from '../../components/Tabs';
 import { MasterSelect } from '../../components/SearchSelect';
-import { ChangedCell, MasterHistory, SortTh, ViewSwitch, sortRows, treeOrder, type SortState } from '../../components/MasterParts';
+import { ChangedCell, MasterHistory, MasterToolbar, MemoryTree, SortTh, filterByText, sortRows, treeOrder, type MasterView, type SortState } from '../../components/MasterParts';
 import { Dialog, ErrorAlert, Pager, SearchBox, useDebounced } from '../../components/ui';
 
 type SetupTab = 'types' | 'vendors';
@@ -55,21 +55,21 @@ function CodeField({ value, onChange, locked }: { value: string; onChange: (v: s
 export function CategoriesScreen() {
   const { can } = useAuth();
   const canManage = can('Asset.Masters.Manage');
-  const [view, setView] = useState<'list' | 'history'>('list');
+  const [view, setView] = useState<MasterView>('table');
+  const [search, setSearch] = useState('');
   const [inactive, setInactive] = useState(false);
   const [open, setOpen] = useState<{ item: CategoryItem | null; parent?: string } | null>(null);
   const list = useQuery({ queryKey: ['asset-categories', inactive], queryFn: () => api.get<CategoryItem[]>(`/asset/categories${qs({ includeInactive: inactive })}`) });
   const [sort, setSort] = useState<SortState>(null);
-  const rows = sortRows(treeOrder(list.data ?? []), sort, (c, by) => ({ name: c.name, code: c.code, life: c.usefulLifeMonths, assets: c.assetCount, active: c.isActive, changed: c.changedAt })[by]);
+  const rows = sortRows(filterByText(treeOrder(list.data ?? []), search), sort, (c, by) => ({ name: c.name, code: c.code, life: c.usefulLifeMonths, assets: c.assetCount, active: c.isActive, changed: c.changedAt })[by]);
   return (
     <>
-      <div className="master-bar">
-        <ViewSwitch label="Show categories as" value={view} onChange={setView} options={[{ id: 'list', label: 'Table' }, { id: 'history', label: 'History' }]} />
-        {view === 'list' && <label className="check"><input type="checkbox" checked={inactive} onChange={(e) => setInactive(e.target.checked)} /> Show inactive</label>}
-        <div className="right">{canManage && <button type="button" className="btn primary" onClick={() => setOpen({ item: null })}>New category</button>}</div>
-      </div>
+      <MasterToolbar plural="categories" singular="category" views={['table', 'tree', 'history']} view={view} onView={setView} search={search} onSearch={setSearch} busy={list.isFetching} inactive={inactive} onInactive={setInactive}>
+        {canManage && <button type="button" className="btn primary" onClick={() => setOpen({ item: null })}>New category</button>}
+      </MasterToolbar>
+      {view === 'tree' && <MemoryTree items={list.data ?? []} label="Categories" search={search} maxLevel={4} onOpen={(c) => setOpen({ item: c })} onAddChild={canManage ? (c) => setOpen({ item: null, parent: c.code }) : undefined} />}
       {view === 'history' && <MasterHistory module="Asset" entityType="Category" noun="categories" />}
-      {view === 'list' && (
+      {view === 'table' && (
         <>
           <ErrorAlert error={list.error} />
           <div className="table-wrap">
@@ -100,6 +100,7 @@ export function CategoriesScreen() {
               </tbody>
             </table>
             {list.data?.length === 0 && <div className="empty">No categories yet. Start with broad groups such as IT, Furniture and Vehicles.</div>}
+            {!!list.data?.length && rows.length === 0 && <div className="empty">No category matches "{search.trim()}".</div>}
           </div>
         </>
       )}

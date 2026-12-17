@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { dayWindow, lastMonth, nextSort, sortRows, treeOrder } from './MasterParts';
+import { dayWindow, filterByText, lastMonth, nextSort, sortRows, treeOrder, withAncestors } from './MasterParts';
 
 describe('treeOrder', () => {
   it('puts children right after their parent with their level', () => {
@@ -40,5 +40,22 @@ describe('history window', () => {
   it('includes the whole end day', () => {
     const w = dayWindow('2026-12-01', '2026-12-17');
     expect(new Date(w.to).getTime() - new Date(w.from).getTime()).toBe(17 * 86_400_000);
+  });
+});
+
+describe('master search', () => {
+  const items = [
+    { code: 'IT', name: 'IT equipment', parentCode: null },
+    { code: 'LAP', name: 'Laptops', parentCode: 'IT' },
+    { code: 'GAME', name: 'Gaming laptops', parentCode: 'LAP' },
+    { code: 'FUR', name: 'Furniture', parentCode: null },
+  ];
+  it('matches code or name anywhere, any case', () => {
+    expect(filterByText(items, 'laptop').map((i) => i.code)).toEqual(['LAP', 'GAME']);
+    expect(filterByText(items, 'fur').map((i) => i.code)).toEqual(['FUR']);
+    expect(filterByText(items, '  ')).toBe(items);
+  });
+  it('keeps the parents of a match so the tree still makes sense', () => {
+    expect([...withAncestors(items, filterByText(items, 'gaming'))].sort()).toEqual(['GAME', 'IT', 'LAP']);
   });
 });
