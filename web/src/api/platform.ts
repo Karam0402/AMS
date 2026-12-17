@@ -203,6 +203,15 @@ export interface BrandItem {
   changedBy?: string | null; changedAt?: string | null; rowVersion: string;
 }
 
+export interface TaxGroupItem {
+  code: string; name: string; isActive: boolean; rateCount: number; changedBy?: string | null; changedAt?: string | null; rowVersion: string;
+}
+
+export interface TaxRateItem {
+  code: string; name: string; ratePercent: number; taxGroupCode: string; taxGroupName: string; isActive: boolean;
+  changedBy?: string | null; changedAt?: string | null; rowVersion: string;
+}
+
 export interface ModelItem {
   code: string; name: string; brandCode?: string | null; brandName?: string | null; categoryCode?: string | null; categoryName?: string | null; modelNumber?: string | null;
   description?: string | null; isActive: boolean; changedBy?: string | null; changedAt?: string | null; rowVersion: string;

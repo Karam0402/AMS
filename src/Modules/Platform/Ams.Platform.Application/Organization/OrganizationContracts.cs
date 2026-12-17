@@ -112,3 +112,29 @@ public sealed class SaveModelRequestValidator : AbstractValidator<SaveModelReque
         RuleFor(x => x.RowVersion).MaximumLength(20).WithErrorCode("INVALID_ROW_VERSION");
     }
 }
+
+public sealed record SaveTaxGroupRequest(string Name, bool IsActive, string? RowVersion);
+
+public sealed class SaveTaxGroupRequestValidator : AbstractValidator<SaveTaxGroupRequest>
+{
+    public SaveTaxGroupRequestValidator()
+    {
+        RuleFor(x => x.Name).NotEmpty().MaximumLength(200).WithErrorCode("INVALID_NAME");
+        RuleFor(x => x.RowVersion).MaximumLength(20).WithErrorCode("INVALID_ROW_VERSION");
+    }
+}
+
+public sealed record SaveTaxRateRequest(string Name, decimal RatePercent, string TaxGroupCode, bool IsActive, string? RowVersion);
+
+public sealed class SaveTaxRateRequestValidator : AbstractValidator<SaveTaxRateRequest>
+{
+    public SaveTaxRateRequestValidator()
+    {
+        RuleFor(x => x.Name).NotEmpty().MaximumLength(200).WithErrorCode("INVALID_NAME");
+        RuleFor(x => x.RatePercent).InclusiveBetween(0m, 100m).PrecisionScale(7, 3, true)
+            .WithMessage("The tax rate must be a percentage from 0 to 100, with at most 3 decimals.").WithErrorCode("INVALID_TAX_RATE");
+        RuleFor(x => x.TaxGroupCode).NotEmpty().MaximumLength(50).WithMessage("Choose a tax group.").WithErrorCode("UNKNOWN_TAX_GROUP");
+        RuleFor(x => x.RowVersion).MaximumLength(20).WithErrorCode("INVALID_ROW_VERSION");
+    }
+}
+

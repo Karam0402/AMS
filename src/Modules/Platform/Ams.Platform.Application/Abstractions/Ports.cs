@@ -82,6 +82,14 @@ public interface IOrganizationRepository
 
     Task<bool> SaveModelAsync(string code, SaveModelRequest request, byte[]? expectedRowVersion, CancellationToken cancellationToken);
 
+    Task<IReadOnlyList<TaxGroupItem>> ListTaxGroupsAsync(bool includeInactive, CancellationToken cancellationToken);
+
+    Task<bool> SaveTaxGroupAsync(string code, SaveTaxGroupRequest request, byte[]? expectedRowVersion, CancellationToken cancellationToken);
+
+    Task<IReadOnlyList<TaxRateItem>> ListTaxRatesAsync(bool includeInactive, CancellationToken cancellationToken);
+
+    Task<bool> SaveTaxRateAsync(string code, SaveTaxRateRequest request, byte[]? expectedRowVersion, CancellationToken cancellationToken);
+
     Task<bool> SaveOrganizationAsync(string code, string name, bool isActive, string? extraJson, byte[]? expectedRowVersion, CancellationToken cancellationToken);
 
     Task<PagedList<TreeNode>> ChildrenAsync(TreeMaster master, string? parentCode, bool includeInactive, int page, int pageSize, CancellationToken cancellationToken);

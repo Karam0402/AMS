@@ -174,3 +174,37 @@ public sealed class ModelItem
 
     public string RowVersion => Ams.SharedKernel.Api.RowVersion.Encode(RowVer);
 }
+
+public sealed class TaxGroupItem
+{
+    public required string Code { get; init; }
+    public required string Name { get; init; }
+    public bool IsActive { get; init; }
+    public int RateCount { get; init; }
+    public string? ChangedBy { get; init; }
+    public DateTime? ChangedAt { get; init; }
+
+    /// <summary>The row version as SQL Server returns it; clients see <see cref="RowVersion"/>.</summary>
+    [System.Text.Json.Serialization.JsonIgnore]
+    public byte[] RowVer { get; init; } = [];
+
+    public string RowVersion => Ams.SharedKernel.Api.RowVersion.Encode(RowVer);
+}
+
+public sealed class TaxRateItem
+{
+    public required string Code { get; init; }
+    public required string Name { get; init; }
+    public decimal RatePercent { get; init; }
+    public required string TaxGroupCode { get; init; }
+    public required string TaxGroupName { get; init; }
+    public bool IsActive { get; init; }
+    public string? ChangedBy { get; init; }
+    public DateTime? ChangedAt { get; init; }
+
+    /// <summary>The row version as SQL Server returns it; clients see <see cref="RowVersion"/>.</summary>
+    [System.Text.Json.Serialization.JsonIgnore]
+    public byte[] RowVer { get; init; } = [];
+
+    public string RowVersion => Ams.SharedKernel.Api.RowVersion.Encode(RowVer);
+}

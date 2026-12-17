@@ -103,6 +103,36 @@ internal sealed class OrganizationRepository(IStoredProcedureExecutor sp) : IOrg
             }),
             cancellationToken).ConfigureAwait(false);
 
+    public Task<IReadOnlyList<TaxGroupItem>> ListTaxGroupsAsync(bool includeInactive, CancellationToken cancellationToken) =>
+        sp.QueryAsync<TaxGroupItem>(new SpCommand("Core.usp_TaxGroup_List", new { IncludeInactive = includeInactive }), cancellationToken);
+
+    public async Task<bool> SaveTaxGroupAsync(string code, SaveTaxGroupRequest request, byte[]? expectedRowVersion, CancellationToken cancellationToken) =>
+        await sp.QuerySingleOrDefaultAsync<bool>(
+            new SpCommand("Core.usp_TaxGroup_Save", new
+            {
+                Code = code,
+                Name = request.Name.Trim(),
+                request.IsActive,
+                ExpectedRowVer = expectedRowVersion,
+            }),
+            cancellationToken).ConfigureAwait(false);
+
+    public Task<IReadOnlyList<TaxRateItem>> ListTaxRatesAsync(bool includeInactive, CancellationToken cancellationToken) =>
+        sp.QueryAsync<TaxRateItem>(new SpCommand("Core.usp_TaxRate_List", new { IncludeInactive = includeInactive }), cancellationToken);
+
+    public async Task<bool> SaveTaxRateAsync(string code, SaveTaxRateRequest request, byte[]? expectedRowVersion, CancellationToken cancellationToken) =>
+        await sp.QuerySingleOrDefaultAsync<bool>(
+            new SpCommand("Core.usp_TaxRate_Save", new
+            {
+                Code = code,
+                Name = request.Name.Trim(),
+                request.RatePercent,
+                TaxGroupCode = Upper(request.TaxGroupCode),
+                request.IsActive,
+                ExpectedRowVer = expectedRowVersion,
+            }),
+            cancellationToken).ConfigureAwait(false);
+
     private static string? Text(string? value) => string.IsNullOrWhiteSpace(value) ? null : value.Trim();
 
     private static string? Upper(string? value) => Text(value)?.ToUpperInvariant();

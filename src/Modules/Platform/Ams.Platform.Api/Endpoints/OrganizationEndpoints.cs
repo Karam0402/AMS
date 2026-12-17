@@ -90,6 +90,37 @@ internal static class OrganizationEndpoints
             .WithSummary("Create or update an asset model. Deactivate instead of delete.")
             .Produces<ApiResponse<Saved>>();
 
+        // Tax settings: tax groups and the tax rates in each group. Anyone signed in can read them.
+        platform.MapGet("/tax-groups", async (bool? includeInactive, IOrganizationService service, HttpContext http, IRequestContext ctx, CancellationToken ct) =>
+                (await service.ListTaxGroupsAsync(includeInactive ?? false, ct)).ToHttpResult(http, ctx))
+            .RequireAuthorization()
+            .WithName("Platform.TaxGroups.List")
+            .WithSummary("The organisation's tax groups, with rate counts and last change.")
+            .Produces<ApiResponse<IReadOnlyList<TaxGroupItem>>>();
+
+        platform.MapPut("/tax-groups/{code}", async (string code, SaveTaxGroupRequest request, IOrganizationService service, HttpContext http, IRequestContext ctx, CancellationToken ct) =>
+                (await service.SaveTaxGroupAsync(code, request, ct)).ToHttpResult(http, ctx))
+            .Validate<SaveTaxGroupRequest>()
+            .RequirePermission(Manage)
+            .WithName("Platform.TaxGroups.Save")
+            .WithSummary("Create or update a tax group. Deactivate instead of delete.")
+            .Produces<ApiResponse<Saved>>();
+
+        platform.MapGet("/tax-rates", async (bool? includeInactive, IOrganizationService service, HttpContext http, IRequestContext ctx, CancellationToken ct) =>
+                (await service.ListTaxRatesAsync(includeInactive ?? false, ct)).ToHttpResult(http, ctx))
+            .RequireAuthorization()
+            .WithName("Platform.TaxRates.List")
+            .WithSummary("The organisation's tax rates, with their group and last change.")
+            .Produces<ApiResponse<IReadOnlyList<TaxRateItem>>>();
+
+        platform.MapPut("/tax-rates/{code}", async (string code, SaveTaxRateRequest request, IOrganizationService service, HttpContext http, IRequestContext ctx, CancellationToken ct) =>
+                (await service.SaveTaxRateAsync(code, request, ct)).ToHttpResult(http, ctx))
+            .Validate<SaveTaxRateRequest>()
+            .RequirePermission(Manage)
+            .WithName("Platform.TaxRates.Save")
+            .WithSummary("Create or update a tax rate. Deactivate instead of delete.")
+            .Produces<ApiResponse<Saved>>();
+
         MapTree(platform, "departments", TreeMaster.Department);
         MapTree(platform, "locations", TreeMaster.Location);
 

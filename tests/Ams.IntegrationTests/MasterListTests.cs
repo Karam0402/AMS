@@ -293,4 +293,29 @@ public class MasterListTests(AmsApiFixture fixture)
             Assert.Equal(hint, item.TryGetProperty("hint", out var h) && h.ValueKind == System.Text.Json.JsonValueKind.String ? h.GetString() : null);
         }
     }
+
+    [Fact]
+    public async Task Tax_groups_and_rates_are_core_masters_and_a_rate_belongs_to_a_group()
+    {
+        var c = await AdminAsync();
+        var p = Prefix();
+        await DataAsync(await c.PutAsJsonAsync($"/api/v1/platform/tax-groups/{p}G", new { name = "GST " + p, isActive = true }));
+        await DataAsync(await c.PutAsJsonAsync($"/api/v1/platform/tax-rates/{p}R", new { name = "CGST 9% " + p, ratePercent = 9.5m, taxGroupCode = (p + "G").ToLowerInvariant(), isActive = true }));
+
+        var group = (await DataAsync(await c.GetAsync("/api/v1/platform/tax-groups"))).GetProperty("data").EnumerateArray().Single(g => g.GetProperty("code").GetString() == p + "G");
+        Assert.Equal("GST " + p, group.GetProperty("name").GetString());
+        Assert.Equal(1, group.GetProperty("rateCount").GetInt32());
+
+        var rate = (await DataAsync(await c.GetAsync("/api/v1/platform/tax-rates"))).GetProperty("data").EnumerateArray().Single(r => r.GetProperty("code").GetString() == p + "R");
+        Assert.Equal(9.5m, rate.GetProperty("ratePercent").GetDecimal());
+        Assert.Equal(p + "G", rate.GetProperty("taxGroupCode").GetString());
+        Assert.Equal("GST " + p, rate.GetProperty("taxGroupName").GetString());
+
+        Assert.Equal("UNKNOWN_TAX_GROUP", (await DataAsync(await c.PutAsJsonAsync($"/api/v1/platform/tax-rates/{p}X", new { name = "X", ratePercent = 5m, taxGroupCode = p + "NOPE", isActive = true }), HttpStatusCode.NotFound)).ErrorCode());
+        Assert.Equal("VALIDATION_FAILED", (await DataAsync(await c.PutAsJsonAsync($"/api/v1/platform/tax-rates/{p}X", new { name = "X", ratePercent = 101m, taxGroupCode = p + "G", isActive = true }), HttpStatusCode.BadRequest)).ErrorCode());
+
+        var stale = rate.GetProperty("rowVersion").GetString();
+        await DataAsync(await c.PutAsJsonAsync($"/api/v1/platform/tax-rates/{p}R", new { name = "CGST 9%", ratePercent = 9m, taxGroupCode = p + "G", isActive = true, rowVersion = stale }));
+        Assert.Equal("TAX_RATE_CHANGED", (await DataAsync(await c.PutAsJsonAsync($"/api/v1/platform/tax-rates/{p}R", new { name = "Old", ratePercent = 1m, taxGroupCode = p + "G", isActive = true, rowVersion = stale }), HttpStatusCode.Conflict)).ErrorCode());
+    }
 }
