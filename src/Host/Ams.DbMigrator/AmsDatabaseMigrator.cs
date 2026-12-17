@@ -14,6 +14,7 @@ namespace Ams.DbMigrator;
 public sealed class AmsDatabaseMigrator(string ownerConnectionString, TextWriter output)
 {
     private static readonly Assembly ScriptAssembly = typeof(AmsDatabaseMigrator).Assembly;
+    private static readonly TimeSpan MigrationTimeout = TimeSpan.FromMinutes(30);
 
     public void EnsureDatabase() => DbUp.EnsureDatabase.For.SqlDatabase(ownerConnectionString);
 
@@ -23,6 +24,7 @@ public sealed class AmsDatabaseMigrator(string ownerConnectionString, TextWriter
             .SqlDatabase(ownerConnectionString)
             .WithScriptsEmbeddedInAssembly(ScriptAssembly, name => name.Contains(".database.Migrations.", StringComparison.Ordinal))
             .WithTransactionPerScript()
+            .WithExecutionTimeout(MigrationTimeout) // index builds on large masters run well past 30 s
             .JournalToSqlTable("dbo", "SchemaVersions")
             .LogScriptOutput()
             .LogTo(new TextLog(output))
