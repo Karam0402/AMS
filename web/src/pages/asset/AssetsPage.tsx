@@ -9,13 +9,16 @@ import { useAuth } from '../../auth/AuthContext';
 import { MasterSelect } from '../../components/SearchSelect';
 import { ErrorAlert, Pager, SearchBox, useDebounced } from '../../components/ui';
 import { AssetForm } from './AssetForm';
+import { PrintLabelsDialog } from '../../labels/LazyPrint';
+import { assetRows } from '../../labels/rows';
 
 const PAGE_SIZE = 25;
 
 /** The asset register: search and filters on the left of the table, a register button on top. Filters live in the URL so a view can be shared. */
 export function AssetsPage() {
-  const { can } = useAuth();
+  const { can, user } = useAuth();
   const navigate = useNavigate();
+  const [printing, setPrinting] = useState(false);
   const [params, setParams] = useSearchParams();
   const [registering, setRegistering] = useState(false);
   const [showFilters, setShowFilters] = useState(false);
@@ -64,7 +67,10 @@ export function AssetsPage() {
           <h1 className="page-title">Asset register</h1>
           <p className="sub">Every asset with where it is, who has it and its warranty. Open one to allocate, transfer, send to repair or dispose of it.</p>
         </div>
-        {can('Asset.Assets.Manage') && <div className="actions"><button type="button" className="btn primary" onClick={() => setRegistering(true)}>Register asset</button></div>}
+        <div className="actions">
+          <button type="button" className="btn" disabled={!assets.data?.items.length} onClick={() => setPrinting(true)} title="Print barcode labels for the assets on this page">Print labels</button>
+          {can('Asset.Assets.Manage') && <button type="button" className="btn primary" onClick={() => setRegistering(true)}>Register asset</button>}
+        </div>
       </div>
 
       <div className="toolbar">
@@ -136,6 +142,7 @@ export function AssetsPage() {
       {assets.data && <Pager busy={assets.isFetching} page={page} pageSize={PAGE_SIZE} total={assets.data.total} onPage={(p) => set({ page: String(p) })} />}
 
       {registering && <AssetForm onClose={() => setRegistering(false)} onSaved={(a) => navigate(`/assets/${encodeURIComponent(a.assetTag)}`)} />}
+      {printing && assets.data && <PrintLabelsDialog source="Asset" rows={assetRows(assets.data.items, user?.tenantName ?? '')} onClose={() => setPrinting(false)} />}
     </>
   );
 }

@@ -7,6 +7,8 @@ import type { PagedList } from '../../api/types';
 import { useAuth } from '../../auth/AuthContext';
 import { HistoryPanel } from '../../components/History';
 import { ChangedCell, MasterHistory, MasterToolbar, SortTh, sortRows, type MasterView, type SortState } from '../../components/MasterParts';
+import { PrintLabelsDialog } from '../../labels/LazyPrint';
+import { vendorRows } from '../../labels/rows';
 import { MasterSelect } from '../../components/SearchSelect';
 import { Tabs } from '../../components/Tabs';
 import { Dialog, ErrorAlert } from '../../components/ui';
@@ -24,7 +26,8 @@ function matches(v: VendorItem, term: string): boolean {
 
 /** The vendor master (Core.Vendor), shown under Application Master. Vendors are flat: no parent/child. */
 export function VendorsScreen() {
-  const { can } = useAuth();
+  const { can, user } = useAuth();
+  const [printing, setPrinting] = useState(false);
   const canManage = can(MANAGE);
   const [view, setView] = useState<MasterView>('table');
   const [search, setSearch] = useState('');
@@ -45,8 +48,10 @@ export function VendorsScreen() {
     <>
       <MasterToolbar plural="vendors" singular="vendor" views={['table', 'history']} view={view} onView={setView} search={search} onSearch={setSearch}
         busy={list.isFetching} searchHint="Find a vendor by code, name, contact, city or registration no." inactive={inactive} onInactive={setInactive}>
+        <button type="button" className="btn" disabled={!rows.length} onClick={() => setPrinting(true)}>Print labels</button>
         {canManage && <button type="button" className="btn primary" onClick={() => setOpen('new')}>New vendor</button>}
       </MasterToolbar>
+      {printing && <PrintLabelsDialog source="Vendor" rows={vendorRows(rows, user?.tenantName ?? '')} onClose={() => setPrinting(false)} />}
       {view === 'history' && <MasterHistory module="Asset" entityType="Vendor" noun="vendors" />}
       {view === 'table' && (
         <>

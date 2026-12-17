@@ -23,6 +23,10 @@ public interface IOrganizationService
 
     Task<Result<Saved>> SaveBrandAsync(string code, SaveBrandRequest request, CancellationToken cancellationToken);
 
+    Task<Result<IReadOnlyList<LabelTemplateItem>>> ListLabelTemplatesAsync(string? sourceType, string? formCode, bool includeInactive, CancellationToken cancellationToken);
+
+    Task<Result<Saved>> SaveLabelTemplateAsync(string code, SaveLabelTemplateRequest request, CancellationToken cancellationToken);
+
     Task<Result<IReadOnlyList<TaxGroupItem>>> ListTaxGroupsAsync(bool includeInactive, CancellationToken cancellationToken);
 
     Task<Result<Saved>> SaveTaxGroupAsync(string code, SaveTaxGroupRequest request, CancellationToken cancellationToken);
@@ -126,6 +130,29 @@ public sealed partial class OrganizationService(IOrganizationRepository reposito
         }
 
         var created = await repository.SaveBrandAsync(normalized, request, expected, cancellationToken).ConfigureAwait(false);
+        return new Saved(normalized, created);
+    }
+
+    public async Task<Result<IReadOnlyList<LabelTemplateItem>>> ListLabelTemplatesAsync(string? sourceType, string? formCode, bool includeInactive, CancellationToken cancellationToken) =>
+        Result<IReadOnlyList<LabelTemplateItem>>.Success(await repository.ListLabelTemplatesAsync(
+            string.IsNullOrWhiteSpace(sourceType) ? null : sourceType.Trim(),
+            string.IsNullOrWhiteSpace(formCode) ? null : formCode.Trim().ToUpperInvariant(),
+            includeInactive, cancellationToken).ConfigureAwait(false));
+
+    public async Task<Result<Saved>> SaveLabelTemplateAsync(string code, SaveLabelTemplateRequest request, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        if (!TryCode(code, out var normalized))
+        {
+            return InvalidCode;
+        }
+
+        if (!TryRowVersion(request.RowVersion, out var expected))
+        {
+            return InvalidRowVersion;
+        }
+
+        var created = await repository.SaveLabelTemplateAsync(normalized, request, expected, cancellationToken).ConfigureAwait(false);
         return new Saved(normalized, created);
     }
 

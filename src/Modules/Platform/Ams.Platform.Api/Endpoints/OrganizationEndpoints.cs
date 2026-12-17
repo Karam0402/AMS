@@ -90,6 +90,22 @@ internal static class OrganizationEndpoints
             .WithSummary("Create or update an asset model. Deactivate instead of delete.")
             .Produces<ApiResponse<Saved>>();
 
+        // Barcode / label templates. Anyone signed in can read them (to print labels); managing needs Manage.
+        platform.MapGet("/label-templates", async (string? source, string? form, bool? includeInactive, IOrganizationService service, HttpContext http, IRequestContext ctx, CancellationToken ct) =>
+                (await service.ListLabelTemplatesAsync(source, form, includeInactive ?? false, ct)).ToHttpResult(http, ctx))
+            .RequireAuthorization()
+            .WithName("Platform.LabelTemplates.List")
+            .WithSummary("Label templates with their size, page layout and design; optionally of one data source.")
+            .Produces<ApiResponse<IReadOnlyList<LabelTemplateItem>>>();
+
+        platform.MapPut("/label-templates/{code}", async (string code, SaveLabelTemplateRequest request, IOrganizationService service, HttpContext http, IRequestContext ctx, CancellationToken ct) =>
+                (await service.SaveLabelTemplateAsync(code, request, ct)).ToHttpResult(http, ctx))
+            .Validate<SaveLabelTemplateRequest>()
+            .RequirePermission(Manage)
+            .WithName("Platform.LabelTemplates.Save")
+            .WithSummary("Create or update a label template. Deactivate instead of delete.")
+            .Produces<ApiResponse<Saved>>();
+
         // Tax settings: tax groups and the tax rates in each group. Anyone signed in can read them.
         platform.MapGet("/tax-groups", async (bool? includeInactive, IOrganizationService service, HttpContext http, IRequestContext ctx, CancellationToken ct) =>
                 (await service.ListTaxGroupsAsync(includeInactive ?? false, ct)).ToHttpResult(http, ctx))

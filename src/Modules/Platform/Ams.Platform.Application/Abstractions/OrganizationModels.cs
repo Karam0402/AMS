@@ -208,3 +208,26 @@ public sealed class TaxRateItem
 
     public string RowVersion => Ams.SharedKernel.Api.RowVersion.Encode(RowVer);
 }
+
+public sealed class LabelTemplateItem
+{
+    public required string Code { get; init; }
+    public required string Name { get; init; }
+    public required string SourceType { get; init; }
+    public string? FormCode { get; init; }
+    public required string Unit { get; init; }
+    public decimal Width { get; init; }
+    public decimal Height { get; init; }
+    public string? LayoutJson { get; init; }
+    public string? DesignJson { get; init; }
+    public bool IsDefault { get; init; }
+    public bool IsActive { get; init; }
+    public string? ChangedBy { get; init; }
+    public DateTime? ChangedAt { get; init; }
+
+    /// <summary>The row version as SQL Server returns it; clients see <see cref="RowVersion"/>.</summary>
+    [System.Text.Json.Serialization.JsonIgnore]
+    public byte[] RowVer { get; init; } = [];
+
+    public string RowVersion => Ams.SharedKernel.Api.RowVersion.Encode(RowVer);
+}

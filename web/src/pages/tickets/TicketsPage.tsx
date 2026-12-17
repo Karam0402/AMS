@@ -12,6 +12,8 @@ import { useAuth } from '../../auth/AuthContext';
 import { Tabs } from '../../components/Tabs';
 import { UserPicker } from '../../components/UserPicker';
 import { Dialog, ErrorAlert, Pager, SearchBox, timeAgo, useDebounced } from '../../components/ui';
+import { PrintLabelsDialog } from '../../labels/LazyPrint';
+import { ticketRows } from '../../labels/rows';
 
 type View = 'mine' | 'unassigned' | 'breached' | 'open' | 'all';
 const PAGE_SIZE = 25;
@@ -30,7 +32,8 @@ export function SlaCell({ t }: { t: TicketListItem }) {
 }
 
 export function TicketsPage() {
-  const { can } = useAuth();
+  const [printing, setPrinting] = useState(false);
+  const { can, user } = useAuth();
   const navigate = useNavigate();
   const isAgent = can('Ticket.Tickets.Work') || can('Ticket.Tickets.Read');
   const [view, setView] = useState<View>(isAgent ? (can('Ticket.Tickets.Work') ? 'mine' : 'open') : 'all');
@@ -87,6 +90,7 @@ export function TicketsPage() {
         </div>
         <div className="actions">
           {can('Ticket.Settings.Manage') && <Link className="btn" to="/tickets/settings">Desk settings</Link>}
+          <button type="button" className="btn" disabled={!list.data?.items.length} onClick={() => setPrinting(true)} title="Print barcode labels for the tickets on this page">Print labels</button>
           {can('Ticket.Tickets.Raise') && <button type="button" className="btn primary" onClick={() => setRaising(true)}>Raise ticket</button>}
         </div>
       </div>
@@ -145,6 +149,7 @@ export function TicketsPage() {
       </div>
       {list.data && <Pager busy={list.isFetching} page={page} pageSize={PAGE_SIZE} total={list.data.total} onPage={setPage} />}
       {raising && <RaiseTicketDialog onClose={() => setRaising(false)} onCreated={(r) => open(r.ticketNo)} />}
+      {printing && list.data && <PrintLabelsDialog source="Ticket" rows={ticketRows(list.data.items, user?.tenantName ?? '')} onClose={() => setPrinting(false)} />}
     </>
   );
 }

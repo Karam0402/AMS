@@ -103,6 +103,28 @@ internal sealed class OrganizationRepository(IStoredProcedureExecutor sp) : IOrg
             }),
             cancellationToken).ConfigureAwait(false);
 
+    public Task<IReadOnlyList<LabelTemplateItem>> ListLabelTemplatesAsync(string? sourceType, string? formCode, bool includeInactive, CancellationToken cancellationToken) =>
+        sp.QueryAsync<LabelTemplateItem>(new SpCommand("Core.usp_LabelTemplate_List", new { SourceType = sourceType, FormCode = formCode, IncludeInactive = includeInactive }), cancellationToken);
+
+    public async Task<bool> SaveLabelTemplateAsync(string code, SaveLabelTemplateRequest request, byte[]? expectedRowVersion, CancellationToken cancellationToken) =>
+        await sp.QuerySingleOrDefaultAsync<bool>(
+            new SpCommand("Core.usp_LabelTemplate_Save", new
+            {
+                Code = code,
+                Name = request.Name.Trim(),
+                request.SourceType,
+                FormCode = Upper(request.FormCode),
+                request.Unit,
+                request.Width,
+                request.Height,
+                LayoutJson = Text(request.LayoutJson),
+                DesignJson = Text(request.DesignJson),
+                request.IsDefault,
+                request.IsActive,
+                ExpectedRowVer = expectedRowVersion,
+            }),
+            cancellationToken).ConfigureAwait(false);
+
     public Task<IReadOnlyList<TaxGroupItem>> ListTaxGroupsAsync(bool includeInactive, CancellationToken cancellationToken) =>
         sp.QueryAsync<TaxGroupItem>(new SpCommand("Core.usp_TaxGroup_List", new { IncludeInactive = includeInactive }), cancellationToken);
 

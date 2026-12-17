@@ -7,6 +7,9 @@ import { Dialog, ErrorAlert, Pager, SearchBox, timeAgo, useDebounced } from '../
 import { displayValue, fieldsOf, initialData, missingRequired, orderedSections, toPayload } from '../forms/definition';
 import { RecordForm } from '../forms/RecordForm';
 import { useLookups } from '../forms/useLookups';
+import { useAuth } from '../auth/AuthContext';
+import { PrintLabelsDialog } from '../labels/LazyPrint';
+import { recordRows } from '../labels/rows';
 
 const PAGE_SIZE = 25;
 
@@ -50,6 +53,8 @@ function PickForm() {
 }
 
 function FormRecords({ code }: { code: string }) {
+  const { user } = useAuth();
+  const [printing, setPrinting] = useState(false);
   const [search, setSearch] = useState('');
   const [page, setPage] = useState(1);
   const [open, setOpen] = useState<FormRecord | 'new' | null>(null);
@@ -92,6 +97,7 @@ function FormRecords({ code }: { code: string }) {
           {records.data && <p className="sub">{records.data.total} record{records.data.total === 1 ? '' : 's'}</p>}
         </div>
         <div className="actions">
+          <button type="button" className="btn" disabled={!def || !records.data?.items.length} onClick={() => setPrinting(true)} title="Print barcode labels for the records on this page">Print labels</button>
           <button type="button" className="btn primary" disabled={!def} onClick={() => setOpen('new')}>New record</button>
         </div>
       </div>
@@ -131,6 +137,9 @@ function FormRecords({ code }: { code: string }) {
         {records.data && records.data.total > 0 && <Pager busy={records.isFetching} page={page} pageSize={PAGE_SIZE} total={records.data.total} onPage={setPage} />}
       </div>
 
+      {printing && def && records.data && (
+        <PrintLabelsDialog source="Form" formCode={code} rows={recordRows(records.data.items, code, def.fields, user?.tenantName ?? '', (f) => (f.lookupList ? lookups.get(f.lookupList) : undefined))} onClose={() => setPrinting(false)} />
+      )}
       {open && definition.data && (
         <RecordDrawer
           code={code}

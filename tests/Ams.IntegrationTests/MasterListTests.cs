@@ -318,4 +318,30 @@ public class MasterListTests(AmsApiFixture fixture)
         await DataAsync(await c.PutAsJsonAsync($"/api/v1/platform/tax-rates/{p}R", new { name = "CGST 9%", ratePercent = 9m, taxGroupCode = p + "G", isActive = true, rowVersion = stale }));
         Assert.Equal("TAX_RATE_CHANGED", (await DataAsync(await c.PutAsJsonAsync($"/api/v1/platform/tax-rates/{p}R", new { name = "Old", ratePercent = 1m, taxGroupCode = p + "G", isActive = true, rowVersion = stale }), HttpStatusCode.Conflict)).ErrorCode());
     }
+
+    [Fact]
+    public async Task Label_templates_keep_their_design_and_one_default_per_source()
+    {
+        var c = await AdminAsync();
+        var p = Prefix();
+        const string design = "{\"elements\":[{\"id\":\"a\",\"type\":\"qr\",\"x\":2,\"y\":2,\"w\":20,\"h\":20,\"data\":\"{url}\"}]}";
+        await DataAsync(await c.PutAsJsonAsync($"/api/v1/platform/label-templates/{p}A", new { name = "Asset 50x25 " + p, sourceType = "Asset", unit = "mm", width = 50m, height = 25m, layoutJson = "{\"mode\":\"roll\"}", designJson = design, isDefault = true, isActive = true }));
+        await DataAsync(await c.PutAsJsonAsync($"/api/v1/platform/label-templates/{p}B", new { name = "Asset 2x1 " + p, sourceType = "Asset", unit = "in", width = 2m, height = 1m, isDefault = true, isActive = true }));
+
+        var list = (await DataAsync(await c.GetAsync("/api/v1/platform/label-templates?source=Asset"))).GetProperty("data").EnumerateArray().ToList();
+        var a = list.Single(t => t.GetProperty("code").GetString() == p + "A");
+        var b = list.Single(t => t.GetProperty("code").GetString() == p + "B");
+        Assert.False(a.GetProperty("isDefault").GetBoolean());
+        Assert.True(b.GetProperty("isDefault").GetBoolean());
+        Assert.Contains("\"qr\"", a.GetProperty("designJson").GetString());
+        Assert.Equal("in", b.GetProperty("unit").GetString());
+
+        Assert.Equal("SOURCE_LOCKED", (await DataAsync(await c.PutAsJsonAsync($"/api/v1/platform/label-templates/{p}A", new { name = "X", sourceType = "Location", unit = "mm", width = 50m, height = 25m, isActive = true }), HttpStatusCode.Conflict)).ErrorCode());
+        Assert.Equal("UNKNOWN_FORM", (await DataAsync(await c.PutAsJsonAsync($"/api/v1/platform/label-templates/{p}F", new { name = "X", sourceType = "Form", formCode = p + "NOPE", unit = "mm", width = 50m, height = 25m, isActive = true }), HttpStatusCode.NotFound)).ErrorCode());
+        Assert.Equal("INVALID_UNIT", (await DataAsync(await c.PutAsJsonAsync($"/api/v1/platform/label-templates/{p}Z", new { name = "X", sourceType = "Asset", unit = "cm", width = 50m, height = 25m, isActive = true }), HttpStatusCode.BadRequest)).ErrorCode());
+
+        var stale = a.GetProperty("rowVersion").GetString();
+        await DataAsync(await c.PutAsJsonAsync($"/api/v1/platform/label-templates/{p}A", new { name = "Asset 50x25", sourceType = "Asset", unit = "mm", width = 50m, height = 25m, designJson = design, isActive = true, rowVersion = stale }));
+        Assert.Equal("TEMPLATE_CHANGED", (await DataAsync(await c.PutAsJsonAsync($"/api/v1/platform/label-templates/{p}A", new { name = "Old", sourceType = "Asset", unit = "mm", width = 50m, height = 25m, isActive = true, rowVersion = stale }), HttpStatusCode.Conflict)).ErrorCode());
+    }
 }

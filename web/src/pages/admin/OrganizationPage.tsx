@@ -18,6 +18,8 @@ import { CategoriesScreen } from '../asset/AssetSetupPage';
 import { StatusesScreen } from './StatusesScreen';
 import { VendorsScreen } from './VendorsScreen';
 import { BrandsScreen, ModelsScreen } from './BrandModelScreens';
+import { PrintLabelsDialog } from '../../labels/LazyPrint';
+import { treeRows } from '../../labels/rows';
 
 const PAGE_SIZE = 50;
 const CODE = /^[A-Z0-9][A-Z0-9._/-]{0,49}$/;
@@ -85,7 +87,8 @@ function useMasterForm(masterType: string) {
 
 
 function TreeScreen({ master }: { master: TreeMasterRoute }) {
-  const { can } = useAuth();
+  const { can, user } = useAuth();
+  const [printing, setPrinting] = useState(false);
   const canManage = can('Platform.Organization.Manage');
   const [view, setView] = useState<MasterView>('table');
   const [search, setSearch] = useState('');
@@ -110,6 +113,7 @@ function TreeScreen({ master }: { master: TreeMasterRoute }) {
       <MasterToolbar plural={master} singular={noun} views={['table', 'tree', 'history']} view={view} onView={setView}
         search={search} onSearch={(v) => { setSearch(v); setPage(1); }} busy={table.isFetching} searchHint={`Find a ${noun} by code or name (start of the word)`}
         inactive={includeInactive} onInactive={(v) => { setIncludeInactive(v); setPage(1); }}>
+        {view === 'table' && <button type="button" className="btn" disabled={!table.data?.items.length} onClick={() => setPrinting(true)} title={`Print barcode labels for the ${master} on this page`}>Print labels</button>}
         {canManage && <button type="button" className="btn" onClick={() => setImporting(true)}>Import CSV</button>}
         {canManage && <button type="button" className="btn primary" onClick={() => setEditing({ code: null, parent: null })}>New {noun}</button>}
       </MasterToolbar>
@@ -155,6 +159,7 @@ function TreeScreen({ master }: { master: TreeMasterRoute }) {
       {view === 'history' && <MasterHistory module="Platform" entityType={MASTER_TYPE[master]} noun={master} />}
       {editing && <NodeDrawer master={master} code={editing.code} parent={editing.parent} canManage={canManage} onClose={() => setEditing(null)} />}
       {importing && <ImportDialog master={master} onClose={() => setImporting(false)} />}
+      {printing && table.data && <PrintLabelsDialog source={master === 'locations' ? 'Location' : 'Department'} rows={treeRows(table.data.items, master, user?.tenantName ?? '')} onClose={() => setPrinting(false)} />}
     </>
   );
 }

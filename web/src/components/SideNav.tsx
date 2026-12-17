@@ -54,6 +54,8 @@ export const Icons = {
   percent: svg(<><rect x="3" y="6" width="18" height="12" rx="2" /><path d="m9.5 14.5 5-5" /><circle cx="9.5" cy="9.8" r=".8" fill="currentColor" /><circle cx="14.5" cy="14.2" r=".8" fill="currentColor" /></>),
   layers: svg(<><path d="m12 3 9 5-9 5-9-5z" /><path d="m3 13 9 5 9-5" /></>),
   userCog: svg(<><circle cx="10" cy="8" r="4" /><path d="M3 21a7 7 0 0 1 10.5-6" /><circle cx="18" cy="17" r="2.5" /><path d="M18 13v1.5M18 19.5V21M14 17h1.5M20.5 17H22M15.2 14.2l1 1M19.8 18.8l1 1M15.2 19.8l1-1M19.8 15.2l1-1" /></>),
+  template: svg(<><rect x="3" y="3" width="18" height="18" rx="2" /><path d="M3 9h18M9 21V9" /></>),
+  barcode: svg(<><path d="M4 5v14M7 5v14M11 5v14M14 5v14M17 5v14M20 5v14" strokeWidth="1.6" /><path d="M8.5 5v14M18.5 5v14" strokeWidth="1" /></>),
   search: <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" /></svg>,
   chevron: <svg className="nav-chevron" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6" /></svg>,
 };
@@ -120,6 +122,9 @@ export function SideNav({ collapsed = false, onExpand }: { collapsed?: boolean; 
       { to: '/admin/tax', label: 'Manage Tax', icon: Icons.taxSearch, show: can('Platform.Organization.Read'), children: [
         { to: '/admin/tax/rates', label: 'Tax Rates', icon: Icons.percent, show: can('Platform.Organization.Read') },
         { to: '/admin/tax/groups', label: 'Tax Groups', icon: Icons.layers, show: can('Platform.Organization.Read') },
+      ] },
+      { to: '/admin/templates', label: 'Template', icon: Icons.template, show: can('Platform.Organization.Read'), children: [
+        { to: '/admin/templates/barcode', label: 'Barcode Templates', icon: Icons.barcode, show: can('Platform.Organization.Read') },
       ] },
       { to: '/admin/settings', label: 'Organisation settings', icon: Icons.gear, show: can('Platform.Tenant.Manage') },
     ] },

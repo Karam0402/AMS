@@ -82,6 +82,10 @@ public interface IOrganizationRepository
 
     Task<bool> SaveModelAsync(string code, SaveModelRequest request, byte[]? expectedRowVersion, CancellationToken cancellationToken);
 
+    Task<IReadOnlyList<LabelTemplateItem>> ListLabelTemplatesAsync(string? sourceType, string? formCode, bool includeInactive, CancellationToken cancellationToken);
+
+    Task<bool> SaveLabelTemplateAsync(string code, SaveLabelTemplateRequest request, byte[]? expectedRowVersion, CancellationToken cancellationToken);
+
     Task<IReadOnlyList<TaxGroupItem>> ListTaxGroupsAsync(bool includeInactive, CancellationToken cancellationToken);
 
     Task<bool> SaveTaxGroupAsync(string code, SaveTaxGroupRequest request, byte[]? expectedRowVersion, CancellationToken cancellationToken);
