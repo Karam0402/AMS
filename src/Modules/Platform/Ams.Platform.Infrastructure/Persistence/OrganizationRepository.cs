@@ -80,7 +80,6 @@ internal sealed class OrganizationRepository(IStoredProcedureExecutor sp) : IOrg
                 Code = code,
                 Name = request.Name.Trim(),
                 Description = Text(request.Description),
-                Website = Text(request.Website),
                 request.IsActive,
                 ExpectedRowVer = expectedRowVersion,
             }),

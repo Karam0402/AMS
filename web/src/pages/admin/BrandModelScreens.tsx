@@ -37,8 +37,8 @@ export function BrandsScreen() {
   const [open, setOpen] = useState<BrandItem | 'new' | null>(null);
   const list = useQuery({ queryKey: ['brands', inactive], queryFn: () => api.get<BrandItem[]>(`/platform/brands${qs({ includeInactive: inactive })}`) });
   const all = list.data ?? [];
-  const rows = sortRows(all.filter((b) => hit(search, b.code, b.name, b.description, b.website)), sort, (b, by) => ({
-    name: b.name, code: b.code, website: b.website, models: b.modelCount, active: b.isActive, changed: b.changedAt,
+  const rows = sortRows(all.filter((b) => hit(search, b.code, b.name, b.description)), sort, (b, by) => ({
+    name: b.name, code: b.code, models: b.modelCount, active: b.isActive, changed: b.changedAt,
   })[by]);
   return (
     <>
@@ -55,7 +55,6 @@ export function BrandsScreen() {
               <thead><tr>
                 <SortTh label="Brand" by="name" sort={sort} onSort={setSort} />
                 <SortTh label="Code" by="code" sort={sort} onSort={setSort} />
-                <SortTh label="Website" by="website" sort={sort} onSort={setSort} />
                 <SortTh label="Models" by="models" sort={sort} onSort={setSort} />
                 <SortTh label="Status" by="active" sort={sort} onSort={setSort} />
                 <SortTh label="Last changed" by="changed" sort={sort} onSort={setSort} />
@@ -65,7 +64,6 @@ export function BrandsScreen() {
                   <tr key={b.code} tabIndex={0} onClick={() => setOpen(b)} onKeyDown={(e) => e.key === 'Enter' && setOpen(b)}>
                     <td><strong>{b.name}</strong>{b.description && <div className="help">{b.description}</div>}</td>
                     <td className="num">{b.code}</td>
-                    <td>{b.website}</td>
                     <td>{b.modelCount}</td>
                     <td><ActiveChip active={b.isActive} /></td>
                     <td><ChangedCell by={b.changedBy} at={b.changedAt} /></td>
@@ -88,11 +86,11 @@ function BrandDialog({ item, onClose }: { item: BrandItem | null; onClose: () =>
   const canManage = can(MANAGE);
   const queryClient = useQueryClient();
   const [tab, setTab] = useState<'details' | 'history'>('details');
-  const [f, setF] = useState({ code: item?.code ?? '', name: item?.name ?? '', description: item?.description ?? '', website: item?.website ?? '', isActive: item?.isActive ?? true });
+  const [f, setF] = useState({ code: item?.code ?? '', name: item?.name ?? '', description: item?.description ?? '', isActive: item?.isActive ?? true });
   const blank = (s: string) => s.trim() || null;
   const save = useMutation({
     mutationFn: () => api.put(`/platform/brands/${encodeURIComponent(f.code)}`, {
-      name: f.name.trim(), description: blank(f.description), website: blank(f.website), isActive: f.isActive, rowVersion: item?.rowVersion ?? null,
+      name: f.name.trim(), description: blank(f.description), isActive: f.isActive, rowVersion: item?.rowVersion ?? null,
     }),
     onSuccess: async () => { await refreshMasters(queryClient, 'brands'); onClose(); },
   });
@@ -107,7 +105,6 @@ function BrandDialog({ item, onClose }: { item: BrandItem | null; onClose: () =>
             <CodeField value={f.code} onChange={(code) => setF({ ...f, code })} locked={!!item} />
             <label className="field"><span className="label">Brand name<span className="req">*</span></span><input className="input" value={f.name} disabled={!canManage} maxLength={200} placeholder="For example Dell" onChange={(e) => setF({ ...f, name: e.target.value })} /></label>
           </div>
-          <label className="field"><span className="label">Website</span><input className="input" type="url" value={f.website} disabled={!canManage} maxLength={256} placeholder="https://" onChange={(e) => setF({ ...f, website: e.target.value })} /></label>
           <label className="field"><span className="label">Description</span><textarea className="textarea" value={f.description} disabled={!canManage} maxLength={500} onChange={(e) => setF({ ...f, description: e.target.value })} /></label>
           <label className="check"><input type="checkbox" checked={f.isActive} disabled={!canManage} onChange={(e) => setF({ ...f, isActive: e.target.checked })} /> Active</label>
         </>

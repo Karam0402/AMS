@@ -268,11 +268,12 @@ public class MasterListTests(AmsApiFixture fixture)
         var p = Prefix();
         await DataAsync(await c.PutAsJsonAsync($"/api/v1/asset/categories/{p}C", new { name = "Laptops " + p, isActive = true }));
 
-        await DataAsync(await c.PutAsJsonAsync($"/api/v1/platform/brands/{p}B", new { name = "Dell " + p, description = "Laptops and desktops", website = "https://www.dell.com", isActive = true }));
+        await DataAsync(await c.PutAsJsonAsync($"/api/v1/platform/brands/{p}B", new { name = "Dell " + p, description = "Laptops and desktops", isActive = true }));
         await DataAsync(await c.PutAsJsonAsync($"/api/v1/platform/models/{p}M", new { name = "Latitude 5440", brandCode = (p + "B").ToLowerInvariant(), categoryCode = p + "C", modelNumber = "5440", isActive = true }));
 
         var brand = (await DataAsync(await c.GetAsync("/api/v1/platform/brands"))).GetProperty("data").EnumerateArray().Single(b => b.GetProperty("code").GetString() == p + "B");
-        Assert.Equal("https://www.dell.com", brand.GetProperty("website").GetString());
+        Assert.Equal("Laptops and desktops", brand.GetProperty("description").GetString());
+        Assert.False(brand.TryGetProperty("website", out _));
         Assert.Equal(1, brand.GetProperty("modelCount").GetInt32());
 
         var model = (await DataAsync(await c.GetAsync("/api/v1/platform/models"))).GetProperty("data").EnumerateArray().Single(m => m.GetProperty("code").GetString() == p + "M");

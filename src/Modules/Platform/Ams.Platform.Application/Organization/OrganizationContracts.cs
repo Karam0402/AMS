@@ -86,7 +86,7 @@ public sealed class ImportRequestValidator : AbstractValidator<ImportRequest>
     }
 }
 
-public sealed record SaveBrandRequest(string Name, string? Description, string? Website, bool IsActive, string? RowVersion);
+public sealed record SaveBrandRequest(string Name, string? Description, bool IsActive, string? RowVersion);
 
 public sealed class SaveBrandRequestValidator : AbstractValidator<SaveBrandRequest>
 {
@@ -94,7 +94,6 @@ public sealed class SaveBrandRequestValidator : AbstractValidator<SaveBrandReque
     {
         RuleFor(x => x.Name).NotEmpty().MaximumLength(200).WithErrorCode("INVALID_NAME");
         RuleFor(x => x.Description).MaximumLength(500).WithErrorCode("INVALID_DESCRIPTION");
-        RuleFor(x => x.Website).MaximumLength(256).WithErrorCode("INVALID_WEBSITE");
         RuleFor(x => x.RowVersion).MaximumLength(20).WithErrorCode("INVALID_ROW_VERSION");
     }
 }

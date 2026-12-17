@@ -10,7 +10,7 @@ BEGIN
     IF @TenantId IS NULL OR @TenantId <> CAST(SESSION_CONTEXT(N'TenantId') AS INT)
         THROW 53001, 'TENANT_MISMATCH|The request tenant does not match the connection tenant.', 1;
 
-    SELECT b.Code, b.Name, b.Description, b.Website, b.IsActive,
+    SELECT b.Code, b.Name, b.Description, b.IsActive,
            (SELECT COUNT(*) FROM Core.Model m WHERE m.TenantId = @TenantId AND m.BrandId = b.BrandId) AS ModelCount,
            COALESCE(mu.DisplayName, cu.DisplayName) AS ChangedBy, COALESCE(b.ModifiedAt, b.CreatedAt) AS ChangedAt, b.RowVer
     FROM Core.Brand b

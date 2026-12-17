@@ -199,7 +199,7 @@ export interface StatusTypeItem {
 }
 
 export interface BrandItem {
-  code: string; name: string; description?: string | null; website?: string | null; isActive: boolean; modelCount: number;
+  code: string; name: string; description?: string | null; isActive: boolean; modelCount: number;
   changedBy?: string | null; changedAt?: string | null; rowVersion: string;
 }
 
