@@ -1,4 +1,5 @@
 /** Shapes returned by the asset API. */
+import { formatMoney } from './currency';
 
 export interface CategoryItem {
   code: string;
@@ -196,6 +197,10 @@ export interface MovementItem {
   remarks?: string | null;
   createdByName?: string | null;
   createdAt: string;
+  /** Transfer status, vendor and CC people chosen on Allocate / Transfer. */
+  statusName?: string | null;
+  vendorName?: string | null;
+  ccNames?: string | null;
 }
 
 export type AssetStatus = 'InStore' | 'Allocated' | 'InRepair' | 'Retired' | 'Lost' | 'Disposed';
@@ -211,7 +216,6 @@ export const STATUSES: { code: AssetStatus; label: string }[] = [
 ];
 export const statusLabel = (s: string) => STATUSES.find((x) => x.code === s)?.label ?? s;
 export const CLASSIFICATIONS = ['Fixed', 'IT', 'Furniture', 'Vehicle', 'Machinery', 'Consumable', 'Other'];
-export const CONDITIONS = ['New', 'Good', 'Fair', 'Poor', 'Damaged'];
 export const DISPOSAL_METHODS = [
   { code: 'Sold', label: 'Sold' },
   { code: 'Scrapped', label: 'Scrapped' },
@@ -223,14 +227,8 @@ export const DISPOSAL_METHODS = [
 /** Date part (yyyy-MM-dd) of an API date, or empty. */
 export const dateOnly = (v: string | null | undefined) => (v ? v.slice(0, 10) : '');
 
-export function money(v: number | null | undefined, currency?: string | null): string {
-  if (v === null || v === undefined) return '';
-  try {
-    return new Intl.NumberFormat(undefined, { style: currency ? 'currency' : 'decimal', currency: currency ?? undefined, maximumFractionDigits: 2 }).format(v);
-  } catch {
-    return v.toFixed(2);
-  }
-}
+/** An amount with its currency symbol from the currencies master (no currency: the user's own). */
+export const money = formatMoney;
 
 /** The lifecycle colour with the organisation's own status name when there is one. */
 export function StatusChip({ status, name }: { status: string; name?: string | null }) {

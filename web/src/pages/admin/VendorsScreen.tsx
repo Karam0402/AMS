@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api } from '../../api/client';
-import { VENDOR_RATINGS, type VendorItem } from '../../api/asset';
+import { VENDOR_RATINGS, money, type VendorItem } from '../../api/asset';
 import { qs } from '../../api/platform';
 import type { PagedList } from '../../api/types';
 import { useAuth } from '../../auth/AuthContext';
@@ -9,14 +9,15 @@ import { HistoryPanel } from '../../components/History';
 import { ChangedCell, MasterHistory, MasterToolbar, SortTh, sortRows, type MasterView, type SortState } from '../../components/MasterParts';
 import { PrintLabelsDialog } from '../../labels/LazyPrint';
 import { vendorRows } from '../../labels/rows';
+import { BulkBar, RowCheckbox, SelectAllCheckbox, selCell, useSelection } from '../../components/BulkSelect';
 import { MasterSelect } from '../../components/SearchSelect';
 import { Tabs, TabSteps, type TabItem } from '../../components/Tabs';
 import { Dialog, ErrorAlert } from '../../components/ui';
 import { ActiveChip, CODE, CodeField } from './CategoriesScreen';
+import { useT } from '../../i18n';
 
 export const VENDOR_MANAGE = 'Asset.Masters.Manage';
 const MANAGE = VENDOR_MANAGE;
-const money = new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', maximumFractionDigits: 2 });
 
 /** Search across the columns people look vendors up by. */
 function matches(v: VendorItem, term: string): boolean {
@@ -27,8 +28,10 @@ function matches(v: VendorItem, term: string): boolean {
 
 /** The vendor master (Core.Vendor), shown under Application Master. Vendors are flat: no parent/child. */
 export function VendorsScreen() {
+  const t = useT();
   const { can, user } = useAuth();
-  const [printing, setPrinting] = useState(false);
+  const [printing, setPrinting] = useState<VendorItem[] | null>(null);
+  const selection = useSelection<VendorItem>((v) => v.code);
   const canManage = can(MANAGE);
   const [view, setView] = useState<MasterView>('table');
   const [search, setSearch] = useState('');
@@ -48,32 +51,37 @@ export function VendorsScreen() {
   return (
     <>
       <MasterToolbar plural="vendors" singular="vendor" views={['table', 'history']} view={view} onView={setView} search={search} onSearch={setSearch}
-        busy={list.isFetching} searchHint="Find a vendor by code, name, contact, city or registration no." inactive={inactive} onInactive={setInactive}>
-        <button type="button" className="btn" disabled={!rows.length} onClick={() => setPrinting(true)}>Print labels</button>
-        {canManage && <button type="button" className="btn primary" onClick={() => setOpen('new')}>New vendor</button>}
+        busy={list.isFetching} searchHint={t('masters.vendor.findAVendorByCode', 'Find a vendor by code, name, contact, city or registration no.')} inactive={inactive} onInactive={setInactive}>
+        <button type="button" className="btn" disabled={!rows.length} onClick={() => setPrinting(rows)}>{t('masters.vendor.printLabels', 'Print labels')}</button>
+        {canManage && <button type="button" className="btn primary" onClick={() => setOpen('new')}>{t('masters.vendor.newVendor', 'New vendor')}</button>}
       </MasterToolbar>
-      {printing && <PrintLabelsDialog source="Vendor" rows={vendorRows(rows, user?.tenantName ?? '')} onClose={() => setPrinting(false)} />}
+      {printing && <PrintLabelsDialog source="Vendor" rows={vendorRows(printing, user?.tenantName ?? '')} onClose={() => setPrinting(null)} />}
       {view === 'history' && <MasterHistory module="Asset" entityType="Vendor" noun="vendors" />}
       {view === 'table' && (
         <>
           <ErrorAlert error={list.error} />
+          <BulkBar selection={selection} noun={t('bulk.vendor.noun', 'vendors')} actions={[
+            { id: 'labels', label: t('bulk.labels', 'Generate labels'), onClick: () => setPrinting(selection.items) },
+          ]} />
           <div className="table-wrap">
             <table className="t clickable">
               <thead><tr>
-                <SortTh label="Vendor" by="name" sort={sort} onSort={setSort} />
-                <SortTh label="Code" by="code" sort={sort} onSort={setSort} />
-                <SortTh label="Contact" by="contact" sort={sort} onSort={setSort} />
-                <SortTh label="City" by="city" sort={sort} onSort={setSort} />
-                <SortTh label="Registration no. 1" by="registration" sort={sort} onSort={setSort} />
-                <SortTh label="Rating" by="rating" sort={sort} onSort={setSort} />
-                <SortTh label="Assets" by="assets" sort={sort} onSort={setSort} />
-                <SortTh label="Status" by="active" sort={sort} onSort={setSort} />
-                <SortTh label="Last changed" by="changed" sort={sort} onSort={setSort} />
+                <th className="sel-col"><SelectAllCheckbox selection={selection} items={rows} label={t('bulk.selectAllShown', 'Select all shown')} /></th>
+                <SortTh label={t('masters.vendor.vendor', 'Vendor')} by="name" sort={sort} onSort={setSort} />
+                <SortTh label={t('common.code', 'Code')} by="code" sort={sort} onSort={setSort} />
+                <SortTh label={t('masters.vendor.contact', 'Contact')} by="contact" sort={sort} onSort={setSort} />
+                <SortTh label={t('masters.vendor.city', 'City')} by="city" sort={sort} onSort={setSort} />
+                <SortTh label={t('masters.vendor.registrationNo1', 'Registration no. 1')} by="registration" sort={sort} onSort={setSort} />
+                <SortTh label={t('masters.vendor.rating', 'Rating')} by="rating" sort={sort} onSort={setSort} />
+                <SortTh label={t('masters.vendor.assets', 'Assets')} by="assets" sort={sort} onSort={setSort} />
+                <SortTh label={t('common.status', 'Status')} by="active" sort={sort} onSort={setSort} />
+                <SortTh label={t('common.lastChanged', 'Last changed')} by="changed" sort={sort} onSort={setSort} />
               </tr></thead>
               <tbody>
                 {rows.map((v) => (
-                  <tr key={v.code} tabIndex={0} onClick={() => setOpen(v)} onKeyDown={(e) => e.key === 'Enter' && setOpen(v)}>
-                    <td><strong>{v.name}</strong>{v.isCustomer && <span className="chip-mini" title="Also a customer"> Customer</span>}</td>
+                  <tr key={v.code} tabIndex={0} className={selection.has(v) ? 'selected' : undefined} onClick={() => setOpen(v)} onKeyDown={(e) => e.key === 'Enter' && setOpen(v)}>
+                    <td {...selCell}><RowCheckbox selection={selection} item={v} /></td>
+                    <td><strong>{v.name}</strong>{v.isCustomer && <span className="chip-mini" title={t('masters.vendor.alsoACustomer', 'Also a customer')}> {t('masters.vendor.customer', 'Customer')}</span>}</td>
                     <td className="num">{v.code}</td>
                     <td>{v.contactName}<div className="help">{[v.email, v.phone].filter(Boolean).join(' · ')}</div></td>
                     <td>{v.city}{v.state && <div className="help">{v.state}</div>}</td>
@@ -86,7 +94,7 @@ export function VendorsScreen() {
                 ))}
               </tbody>
             </table>
-            {all.length === 0 && !list.isLoading && <div className="empty">No vendors yet.</div>}
+            {all.length === 0 && !list.isLoading && <div className="empty">{t('masters.vendor.noVendorsYet', 'No vendors yet.')}</div>}
             {all.length > 0 && rows.length === 0 && <div className="empty">No vendor matches "{search.trim()}".</div>}
           </div>
         </>
@@ -100,18 +108,19 @@ type TextKey = 'name' | 'contactName' | 'email' | 'phone' | 'taxNumber' | 'regis
   | 'addressLine1' | 'addressLine2' | 'city' | 'state' | 'postalCode' | 'country' | 'notes';
 
 export function VendorDialog({ item, onClose, onSaved }: { item: VendorItem | null; onClose: () => void; onSaved?: (code: string) => void }) {
+  const t = useT();
   const { can } = useAuth();
   const canManage = can(MANAGE);
   const queryClient = useQueryClient();
   type VendorTab = 'vendor' | 'address' | 'registration' | 'options' | 'history';
   const [tab, setTab] = useState<VendorTab>('vendor');
-  const t = (v: string | null | undefined) => v ?? '';
+  const str = (v: string | null | undefined) => v ?? '';
   const [f, setF] = useState({
-    code: t(item?.code), name: t(item?.name), contactName: t(item?.contactName), email: t(item?.email), phone: t(item?.phone),
-    taxNumber: t(item?.taxNumber), registrationNo2: t(item?.registrationNo2), registrationNo3: t(item?.registrationNo3),
-    addressLine1: t(item?.addressLine1), addressLine2: t(item?.addressLine2), city: t(item?.city), state: t(item?.state),
-    postalCode: t(item?.postalCode), country: t(item?.country), notes: t(item?.notes),
-    rating: item?.rating ? String(item.rating) : '', amount: item?.amount != null ? String(item.amount) : '', locationCode: t(item?.locationCode),
+    code: str(item?.code), name: str(item?.name), contactName: str(item?.contactName), email: str(item?.email), phone: str(item?.phone),
+    taxNumber: str(item?.taxNumber), registrationNo2: str(item?.registrationNo2), registrationNo3: str(item?.registrationNo3),
+    addressLine1: str(item?.addressLine1), addressLine2: str(item?.addressLine2), city: str(item?.city), state: str(item?.state),
+    postalCode: str(item?.postalCode), country: str(item?.country), notes: str(item?.notes),
+    rating: item?.rating ? String(item.rating) : '', amount: item?.amount != null ? String(item.amount) : '', locationCode: str(item?.locationCode),
     isCustomer: item?.isCustomer ?? false, showInTicketReportedBy: item?.showInTicketReportedBy ?? false, createUser: item?.createUser ?? false,
     isActive: item?.isActive ?? true,
   });
@@ -156,8 +165,8 @@ export function VendorDialog({ item, onClose, onSaved }: { item: VendorItem | nu
 
   return (
     <Dialog title={item ? item.name : 'Add vendor or customer'} onClose={onClose} variant="drawer"
-      footer={canManage ? <><TabSteps tabs={vendorTabs} value={tab} onChange={setTab} /><span className="spacer" /><button type="button" className="btn" onClick={onClose}>Cancel</button><button type="button" className="btn primary" disabled={save.isPending || !CODE.test(f.code) || !f.name.trim() || amountInvalid} onClick={() => save.mutate()}>Save</button></> : undefined}>
-      <Tabs numbered tabs={vendorTabs} value={tab} onChange={setTab} label="Vendor sections" />
+      footer={canManage ? <><TabSteps tabs={vendorTabs} value={tab} onChange={setTab} /><span className="spacer" /><button type="button" className="btn" onClick={onClose}>{t('common.cancel', 'Cancel')}</button><button type="button" className="btn primary" disabled={save.isPending || !CODE.test(f.code) || !f.name.trim() || amountInvalid} onClick={() => save.mutate()}>{t('common.save', 'Save')}</button></> : undefined}>
+      <Tabs tabs={vendorTabs} value={tab} onChange={setTab} label={t('masters.vendor.vendorSections', 'Vendor sections')} />
       <ErrorAlert error={save.error} />
       {tab === 'vendor' && (
           <div className="row2">
@@ -167,9 +176,9 @@ export function VendorDialog({ item, onClose, onSaved }: { item: VendorItem | nu
             {text('email', 'Email address', { type: 'email', max: 256 })}
             {text('phone', 'Contact phone number', { type: 'tel', max: 50 })}
             <label className="field">
-              <span className="label">Vendor rating</span>
+              <span className="label">{t('masters.vendor.vendorRating', 'Vendor rating')}</span>
               <select className="input" value={f.rating} disabled={!canManage} onChange={(e) => setF({ ...f, rating: e.target.value })}>
-                <option value="">Select an option</option>
+                <option value="">{t('masters.vendor.selectAnOption', 'Select an option')}</option>
                 {VENDOR_RATINGS.map((r) => <option key={r.value} value={r.value}>{r.label}</option>)}
               </select>
             </label>
@@ -185,7 +194,7 @@ export function VendorDialog({ item, onClose, onSaved }: { item: VendorItem | nu
             {text('postalCode', 'ZIP / postal code', { max: 20 })}
             {text('country', 'Country', { max: 100 })}
           </div>
-          <MasterSelect canAdd master="locations" label="Location" emptyLabel="No location" value={f.locationCode} disabled={!canManage} onChange={(v) => setF({ ...f, locationCode: v })} />
+          <MasterSelect canAdd master="locations" label={t('masters.vendor.location', 'Location')} emptyLabel={t('masters.vendor.noLocation', 'No location')} value={f.locationCode} disabled={!canManage} onChange={(v) => setF({ ...f, locationCode: v })} />
         </>
       )}
       {tab === 'registration' && (
@@ -196,7 +205,7 @@ export function VendorDialog({ item, onClose, onSaved }: { item: VendorItem | nu
             <label className="field">
               <span className="label">Vendor amount (₹)</span>
               <input className="input num" inputMode="decimal" value={f.amount} disabled={!canManage} aria-invalid={amountInvalid} onChange={(e) => setF({ ...f, amount: e.target.value })} />
-              {amountInvalid ? <span className="error-text">Enter an amount of 0 or more.</span> : amount !== null && <span className="help">{money.format(amount)}</span>}
+              {amountInvalid ? <span className="error-text">{t('masters.vendor.enterAnAmountOf0', 'Enter an amount of 0 or more.')}</span> : amount !== null && <span className="help">{money(amount)}</span>}
             </label>
           </div>
       )}
@@ -208,7 +217,7 @@ export function VendorDialog({ item, onClose, onSaved }: { item: VendorItem | nu
             {flag('createUser', 'Create user for this vendor?', 'recorded now; the sign-in itself is set up under Users')}
             {flag('isActive', 'Active')}
           </div>
-          <label className="field"><span className="label">Notes</span><textarea className="textarea" value={f.notes} disabled={!canManage} maxLength={2000} onChange={(e) => setF({ ...f, notes: e.target.value })} /></label>
+          <label className="field"><span className="label">{t('masters.vendor.notes', 'Notes')}</span><textarea className="textarea" value={f.notes} disabled={!canManage} maxLength={2000} onChange={(e) => setF({ ...f, notes: e.target.value })} /></label>
         </>
       )}
       {tab === 'history' && item && <HistoryPanel module="Asset" entityType="Vendor" entityId={item.code} />}

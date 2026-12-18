@@ -2,13 +2,17 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, useNavigate, useParams } from 'react-router';
 import { ApiError, api, blobUrl, upload } from '../../api/client';
-import { CONDITIONS, dateOnly, linkedAssets, type AssetDetails, type AssetListItem, type AssigneeItem } from '../../api/asset';
+import { dateOnly, linkedAssets, type AssetDetails, type AssetListItem } from '../../api/asset';
 import { getTenantSettings, qs } from '../../api/platform';
 import type { PagedList } from '../../api/types';
 import { MasterSelect, SearchSelect, type SelectItem } from '../../components/SearchSelect';
+import { DepartmentUserSelect } from '../../components/DepartmentUserSelect';
 import { Tabs, TabSteps } from '../../components/Tabs';
 import { ErrorAlert, useDebounced } from '../../components/ui';
 import { MASTER_LISTS, useLookupList } from '../../forms/masters';
+import { useAuth } from '../../auth/AuthContext';
+import { useT } from '../../i18n';
+import { currencySymbol, useCurrencies } from '../../api/currency';
 
 /** Every text box of the form, as typed. Numbers stay text until saved. */
 interface Fields {
@@ -63,8 +67,8 @@ function fromAsset(a: AssetDetails | undefined): Fields {
     statusCode: a?.statusCode ?? '',
     latitude: num(a?.latitude),
     longitude: num(a?.longitude),
-    cwipInvoiceId: a?.cwipInvoiceId ?? '',
-    condition: a?.condition ?? 'New',
+    cwipInvoiceId: a?.cwipInvoiceId ?? '', // hidden for now: kept so an existing value survives an edit
+    condition: a?.condition ?? 'NEW',
     brandCode: a?.brandCode ?? '',
     modelCode: a?.modelCode ?? '',
     serialNumber: a?.serialNumber ?? '',
@@ -119,6 +123,15 @@ const SECTIONS = [
   { id: 'allotment', title: 'Allotment' },
   { id: 'warranty', title: 'Warranty & AMC' },
 ] as const;
+/** Section titles in the user's language (keys asset.form.section.<id>; the English above is the default). */
+const sectionTitle = (t: ReturnType<typeof useT>, id: SectionId) => ({
+  details: t('asset.form.section.details', 'Asset details'),
+  additional: t('asset.form.section.additional', 'Additional information'),
+  purchase: t('asset.form.section.purchase', 'Purchase information'),
+  financial: t('asset.form.section.financial', 'Financial information'),
+  allotment: t('asset.form.section.allotment', 'Allotment'),
+  warranty: t('asset.form.section.warranty', 'Warranty & AMC'),
+})[id];
 type SectionId = (typeof SECTIONS)[number]['id'];
 const IMAGE_TYPES = 'image/png,image/jpeg,image/webp';
 const MAX_IMAGE = 5 * 1024 * 1024;
@@ -126,21 +139,25 @@ const MAX_FILE = 20 * 1024 * 1024;
 
 /** Add a new asset (/assets/new) or change one (/assets/:tag/edit). */
 export function AssetFormPage() {
+  const t = useT();
   const { tag } = useParams();
   const existing = useQuery({
     queryKey: ['asset', tag],
     queryFn: () => api.get<AssetDetails>(`/asset/assets/${encodeURIComponent(tag!)}`),
     enabled: !!tag,
   });
-  if (tag && existing.isLoading) return <div className="empty">Loading asset…</div>;
-  if (tag && !existing.data) return <><ErrorAlert error={existing.error} /><p><Link to="/assets">Back to the asset register</Link></p></>;
+  if (tag && existing.isLoading) return <div className="empty">{t('asset.form.loading', 'Loading asset…')}</div>;
+  if (tag && !existing.data) return <><ErrorAlert error={existing.error} /><p><Link to="/assets">{t('asset.form.back', 'Back to the asset register')}</Link></p></>;
   return <AssetFormBody key={existing.data?.rowVersion ?? 'new'} asset={existing.data} />;
 }
 
 function AssetFormBody({ asset }: { asset?: AssetDetails }) {
+  const t = useT();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
-  const [f, setF] = useState<Fields>(() => fromAsset(asset));
+  const { preferences } = useAuth();
+  // A new asset starts at the user's primary location (user master).
+  const [f, setF] = useState<Fields>(() => (asset ? fromAsset(asset) : { ...fromAsset(undefined), locationCode: preferences.locationCode ?? '' }));
   const set = (patch: Partial<Fields>) => setF((x) => ({ ...x, ...patch }));
   const [image, setImage] = useState<File | null>(null);
   const [files, setFiles] = useState<File[]>([]);
@@ -149,20 +166,26 @@ function AssetFormBody({ asset }: { asset?: AssetDetails }) {
   const [tab, setTab] = useState<SectionId>('details');
 
   const settings = useQuery({ queryKey: ['settings'], queryFn: getTenantSettings, retry: false, staleTime: 300_000 });
-  const currency = asset?.currencyCode ?? settings.data?.currencyCode ?? '';
+  // The user's own currency when set, otherwise the organisation's (the server registers new assets in the same one).
+  const currencyCode = asset?.currencyCode ?? preferences.currencyCode ?? settings.data?.currencyCode ?? '';
+  // Shown as its symbol from the currencies master (₹ for INR); useCurrencies re-renders once the symbols arrive.
+  useCurrencies();
+  const currency = currencySymbol(currencyCode);
 
   // Statuses: discarded ones are set from the asset page (Change status / Dispose), so they are not offered here.
   const statuses = useLookupList(MASTER_LISTS.statuses);
   const discarded = useMemo(() => new Set((statuses.data ?? []).filter((s) => s.hint?.startsWith('Discarded') && s.code !== asset?.statusCode).map((s) => s.code)), [statuses.data, asset?.statusCode]);
   const chosenStatus = statuses.data?.find((s) => s.code === f.statusCode);
+  // Department and Transferred to belong to an allotted status: enabled (user required) only then.
+  const isAllotted = (code: string) => statuses.data?.find((s) => s.code === code)?.hint?.startsWith('Allotted') ?? false;
   const allotted = chosenStatus?.hint?.startsWith('Allotted') ?? false;
 
   function useMyLocation() {
-    if (!navigator.geolocation) return setLocalError('This browser cannot share its location.');
+    if (!navigator.geolocation) return setLocalError(t('asset.form.noGeo', 'This browser cannot share its location.'));
     setGeoBusy(true);
     navigator.geolocation.getCurrentPosition(
       (p) => { setGeoBusy(false); set({ latitude: p.coords.latitude.toFixed(6), longitude: p.coords.longitude.toFixed(6) }); },
-      () => { setGeoBusy(false); setLocalError('The location could not be read. Allow location access, or type the latitude and longitude.'); },
+      () => { setGeoBusy(false); setLocalError(t('asset.form.geoFailed', 'The location could not be read. Allow location access, or type the latitude and longitude.')); },
       { enableHighAccuracy: true, timeout: 10_000 },
     );
   }
@@ -179,7 +202,7 @@ function AssetFormBody({ asset }: { asset?: AssetDetails }) {
         latitude: decimal(f.latitude),
         longitude: decimal(f.longitude),
         cwipInvoiceId: text(f.cwipInvoiceId),
-        condition: f.condition,
+        condition: f.condition || null,
         brandCode: text(f.brandCode),
         modelCode: text(f.modelCode),
         serialNumber: text(f.serialNumber),
@@ -241,7 +264,7 @@ function AssetFormBody({ asset }: { asset?: AssetDetails }) {
   // A refused field on another tab: open that tab so the message is seen.
   useEffect(() => {
     const first = SECTIONS.find((x) => errorTabs.has(x.id));
-    if (first) setTab((t) => (errorTabs.has(t) ? t : first.id));
+    if (first) setTab((cur) => (errorTabs.has(cur) ? cur : first.id));
   }, [errorTabs]);
   const missing = !f.name.trim() || !f.categoryCode || !f.locationCode || (allotted && !f.assignedTo);
 
@@ -272,7 +295,7 @@ function AssetFormBody({ asset }: { asset?: AssetDetails }) {
   const section = (id: SectionId, children: ReactNode) => {
     if (id !== tab) return null;
     const s = SECTIONS.find((x) => x.id === id)!;
-    return <section className="af-sec" role="tabpanel" aria-label={s.title}><div className="af-body">{children}</div></section>;
+    return <section className="af-sec" role="tabpanel" aria-label={sectionTitle(t, s.id)}><div className="af-body">{children}</div></section>;
   };
   const flagged = (id: SectionId) => (id === 'details' && (!f.name.trim() || !f.categoryCode || !f.locationCode)) || (id === 'allotment' && allotted && !f.assignedTo) || errorTabs.has(id);
 
@@ -280,114 +303,109 @@ function AssetFormBody({ asset }: { asset?: AssetDetails }) {
     <>
       <div className="page-head">
         <div>
-          <p className="crumbs"><Link to="/assets">Asset register</Link>{asset && <> › <Link to={`/assets/${encodeURIComponent(asset.assetTag)}`}>{asset.assetTag}</Link></>}</p>
-          <h1 className="page-title">{asset ? `Edit ${asset.name}` : 'Add asset'}</h1>
-          <p className="sub">Fields marked <span className="req">*</span> are required. You can save from any tab; a red dot marks a tab that still needs something.</p>
+          <p className="crumbs"><Link to="/assets">{t('menu.ASSET_REGISTER', 'Asset register')}</Link>{asset && <> › <Link to={`/assets/${encodeURIComponent(asset.assetTag)}`}>{asset.assetTag}</Link></>}</p>
+          <h1 className="page-title">{asset ? t('asset.form.editTitle', 'Edit {{name}}', { name: asset.name }) : t('asset.form.addTitle', 'Add asset')}</h1>
+          <p className="sub">{t('asset.form.intro', 'Fields marked * are required. You can save from any tab; a red dot marks a tab that still needs something.')}</p>
         </div>
       </div>
 
-      <Tabs numbered tabs={SECTIONS.map((x) => ({ id: x.id, label: x.title, flagged: flagged(x.id) }))} value={tab} onChange={setTab} label="Form sections" />
+      <Tabs tabs={SECTIONS.map((x) => ({ id: x.id, label: sectionTitle(t, x.id), flagged: flagged(x.id) }))} value={tab} onChange={setTab} label={t('asset.form.sections', 'Form sections')} />
       <div className="af-layout">
         <div className="af-main">
           <ErrorAlert error={save.error ?? (localError ? new Error(localError) : null)} />
 
           {section('details', (
             <>
-              {input('name', 'Asset name', { required: true, max: 200 })}
-              <AssetImage asset={asset} file={image} onFile={(file) => { if (file && file.size > MAX_IMAGE) { setLocalError('Photos can be up to 5 MB.'); return; } setLocalError(null); setImage(file); }} />
+              {input('name', t('asset.field.name', 'Asset name'), { required: true, max: 200 })}
+              <AssetImage asset={asset} file={image} onFile={(file) => { if (file && file.size > MAX_IMAGE) { setLocalError(t('asset.form.photoTooBig', 'Photos can be up to 5 MB.')); return; } setLocalError(null); setImage(file); }} />
               {asset
-                ? <label className="field"><span className="label">Asset code</span><input className="input mono" value={asset.assetTag} disabled /></label>
-                : input('assetTag', 'Asset code', { max: 60, placeholder: 'Leave blank to generate one', help: 'Printed on the barcode label. Leave blank and the next number is used.' })}
-                <MasterSelect canAdd master="categories" label="Category" required value={f.categoryCode} onChange={(v) => set({ categoryCode: v })} />
-                <MasterSelect canAdd master="locations" label="Location" required value={f.locationCode} onChange={(v) => set({ locationCode: v })} />
+                ? <label className="field"><span className="label">{t('asset.field.assetTag', 'Asset code')}</span><input className="input mono" value={asset.assetTag} disabled /></label>
+                : input('assetTag', t('asset.field.assetTag', 'Asset code'), { max: 60, placeholder: t('asset.field.assetTagPlaceholder', 'Leave blank to generate one'), help: t('asset.field.assetTagHelp', 'Printed on the barcode label. Leave blank and the next number is used.') })}
+                <MasterSelect canAdd master="categories" label={t('asset.field.category', 'Category')} required value={f.categoryCode} onChange={(v) => set({ categoryCode: v })} />
+                <MasterSelect canAdd master="locations" label={t('asset.field.location', 'Location')} required value={f.locationCode} onChange={(v) => set({ locationCode: v })} />
               <div className="field">
-                <span className="label">Geo location</span>
+                <span className="label">{t('asset.field.geo', 'Geo location')}</span>
                 <div className="af-geo">
-                  <input className="input" type="number" step="any" inputMode="decimal" placeholder="Latitude" aria-label="Latitude" value={f.latitude} aria-invalid={!!err('latitude')} onChange={(e) => set({ latitude: e.target.value })} />
-                  <input className="input" type="number" step="any" inputMode="decimal" placeholder="Longitude" aria-label="Longitude" value={f.longitude} aria-invalid={!!err('longitude')} onChange={(e) => set({ longitude: e.target.value })} />
-                  <button type="button" className="btn af-icon" title="Use my current location" aria-label="Use my current location" disabled={geoBusy} onClick={useMyLocation}>⌖</button>
-                  {(f.latitude || f.longitude) && <button type="button" className="btn af-icon" title="Clear the location" aria-label="Clear the location" onClick={() => set({ latitude: '', longitude: '' })}>✕</button>}
+                  <input className="input" type="number" step="any" inputMode="decimal" placeholder={t('asset.field.latitude', 'Latitude')} aria-label={t('asset.field.latitude', 'Latitude')} value={f.latitude} aria-invalid={!!err('latitude')} onChange={(e) => set({ latitude: e.target.value })} />
+                  <input className="input" type="number" step="any" inputMode="decimal" placeholder={t('asset.field.longitude', 'Longitude')} aria-label={t('asset.field.longitude', 'Longitude')} value={f.longitude} aria-invalid={!!err('longitude')} onChange={(e) => set({ longitude: e.target.value })} />
+                  <button type="button" className="btn af-icon" title={t('asset.form.useLocation', 'Use my current location')} aria-label={t('asset.form.useLocation', 'Use my current location')} disabled={geoBusy} onClick={useMyLocation}>⌖</button>
+                  {(f.latitude || f.longitude) && <button type="button" className="btn af-icon" title={t('asset.form.clearLocation', 'Clear the location')} aria-label={t('asset.form.clearLocation', 'Clear the location')} onClick={() => set({ latitude: '', longitude: '' })}>✕</button>}
                 </div>
                 {(err('latitude') ?? err('longitude')) && <span className="error-text">{err('latitude') ?? err('longitude')}</span>}
               </div>
-                <MasterSelect canAdd master="statuses" label="Status" required={!!asset} emptyLabel={asset ? undefined : 'Default: In store'} exclude={discarded} value={f.statusCode} onChange={(v) => set({ statusCode: v })} />
-              {input('cwipInvoiceId', 'CWIP invoice ID', { max: 50, placeholder: 'Capital work-in-progress invoice' })}
-              {allotted && <p className="help af-full">This is an allotted status, so choose the user under Allotment › Transferred to.</p>}
+                <MasterSelect canAdd master="statuses" label={t('asset.field.status', 'Status')} required={!!asset} emptyLabel={asset ? undefined : t('asset.field.statusDefault', 'Default: In store')} exclude={discarded} value={f.statusCode} onChange={(v) => set(isAllotted(v) ? { statusCode: v } : { statusCode: v, departmentCode: '', assignedTo: '' })} />
+              {allotted && <p className="help af-full">{t('asset.form.allottedHint', 'This is an allotted status, so choose the user under Allotment › Transferred to.')}</p>}
             </>
           ))}
 
           {section('additional', (
             <>
-              <label className="field">
-                <span className="label">Condition</span>
-                <select className="select" value={f.condition} onChange={(e) => set({ condition: e.target.value })}>
-                  {CONDITIONS.map((c) => <option key={c}>{c}</option>)}
-                </select>
-              </label>
-              <MasterSelect canAdd master="brands" label="Brand" value={f.brandCode} onChange={(v) => set({ brandCode: v })} />
-              <MasterSelect canAdd prefill={{ brandCode: f.brandCode, categoryCode: f.categoryCode }} master="models" label="Model" value={f.modelCode} onChange={(v) => set({ modelCode: v })} />
-              {input('serialNumber', 'Serial no', { max: 100 })}
+              <MasterSelect canAdd master="conditions" label={t('asset.field.condition', 'Condition')} required value={f.condition} onChange={(v) => set({ condition: v })} />
+              <MasterSelect canAdd master="brands" label={t('asset.field.brand', 'Brand')} value={f.brandCode} onChange={(v) => set({ brandCode: v })} />
+              <MasterSelect canAdd prefill={{ brandCode: f.brandCode, categoryCode: f.categoryCode }} master="models" label={t('asset.field.model', 'Model')} value={f.modelCode} onChange={(v) => set({ modelCode: v })} />
+              {input('serialNumber', t('asset.field.serialNumber', 'Serial no'), { max: 100 })}
               <LinkedAssets own={asset?.assetTag} value={f.linkedAssetTags} known={linkedAssets(asset?.linkedAssetsJson)} onChange={(v) => set({ linkedAssetTags: v })} error={err('linkedAssetTags')} />
               <label className="field af-full">
-                <span className="label">Description</span>
+                <span className="label">{t('asset.field.description', 'Description')}</span>
                 <textarea className="textarea" value={f.description} maxLength={1000} onChange={(e) => set({ description: e.target.value })} />
               </label>
-              <Attachments files={files} onChange={setFiles} onTooBig={(name) => setLocalError(`${name} is larger than 20 MB.`)} editing={!!asset} />
+              <Attachments files={files} onChange={setFiles} onTooBig={(name) => setLocalError(t('asset.form.fileTooBig', '{{name}} is larger than 20 MB.', { name }))} editing={!!asset} />
             </>
           ))}
 
           {section('purchase', (
             <>
-              <MasterSelect canAdd master="vendors" label="Vendor name" value={f.vendorCode} onChange={(v) => set({ vendorCode: v })} />
-              {input('purchaseOrderNo', 'PO number', { max: 50 })}
-              {input('invoiceNumber', 'Invoice no', { max: 50 })}
-              {input('invoiceDate', 'Invoice date', { type: 'date' })}
-              {input('purchaseDate', 'Purchase date', { type: 'date' })}
-              {input('purchaseCost', 'Purchase price', { type: 'number', prefix: currency })}
+              <MasterSelect canAdd master="vendors" label={t('asset.field.vendor', 'Vendor name')} value={f.vendorCode} onChange={(v) => set({ vendorCode: v })} />
+              {input('purchaseOrderNo', t('asset.field.purchaseOrderNo', 'PO number'), { max: 50 })}
+              {input('invoiceNumber', t('asset.field.invoiceNumber', 'Invoice no'), { max: 50 })}
+              {input('invoiceDate', t('asset.field.invoiceDate', 'Invoice date'), { type: 'date' })}
+              {input('purchaseDate', t('asset.field.purchaseDate', 'Purchase date'), { type: 'date' })}
+              {input('purchaseCost', t('asset.field.purchaseCost', 'Purchase price'), { type: 'number', prefix: currency })}
             </>
           ))}
 
           {section('financial', (
             <>
-              {input('capitalizationPrice', 'Capitalization price', { type: 'number', prefix: currency })}
-              {input('capitalizationDate', 'Capitalization date', { type: 'date' })}
-              {input('endOfLife', 'End of life', { type: 'date' })}
-              {input('depreciationPercent', 'Depreciation %', { type: 'number', suffix: '%' })}
-              {input('accumulatedDepreciation', 'Accumulated depreciation', { type: 'number', prefix: currency })}
-              {input('scrapValue', 'Scrap value', { type: 'number', prefix: currency })}
-              {input('incomeTaxDepreciationPercent', 'Income tax depreciation %', { type: 'number', suffix: '%' })}
+              {input('capitalizationPrice', t('asset.field.capitalizationPrice', 'Capitalization price'), { type: 'number', prefix: currency })}
+              {input('capitalizationDate', t('asset.field.capitalizationDate', 'Capitalization date'), { type: 'date' })}
+              {input('endOfLife', t('asset.field.endOfLife', 'End of life'), { type: 'date' })}
+              {input('depreciationPercent', t('asset.field.depreciationPercent', 'Depreciation %'), { type: 'number', suffix: '%' })}
+              {input('accumulatedDepreciation', t('asset.field.accumulatedDepreciation', 'Accumulated depreciation'), { type: 'number', prefix: currency })}
+              {input('scrapValue', t('asset.field.scrapValue', 'Scrap value'), { type: 'number', prefix: currency })}
+              {input('incomeTaxDepreciationPercent', t('asset.field.incomeTaxDepreciationPercent', 'Income tax depreciation %'), { type: 'number', suffix: '%' })}
             </>
           ))}
 
           {section('allotment', (
             <>
-              <MasterSelect canAdd master="departments" label="Department" value={f.departmentCode} onChange={(v) => set({ departmentCode: v })} />
-              <UserSelect value={f.assignedTo} required={allotted} known={asset?.assignedUserName ? { userName: asset.assignedUserName, displayName: asset.assignedUserDisplayName ?? asset.assignedUserName } : undefined} onChange={(v) => set({ assignedTo: v })} error={err('assignedTo')} />
-              {input('remarks', 'Remarks', { max: 500, full: true, placeholder: 'For example: spare for the finance team' })}
+              {!allotted && <p className="help af-full">{t('asset.form.notAllottedHint', 'Department and Transferred to are filled in only for an allotted status. Choose one under Asset details › Status to enable them.')}</p>}
+              <MasterSelect canAdd master="departments" label={t('asset.field.department', 'Department')} disabled={!allotted} value={f.departmentCode} onChange={(v) => set({ departmentCode: v })} />
+              <DepartmentUserSelect label={t('asset.field.assignedTo', 'Transferred to (user)')} departmentCode={f.departmentCode} value={f.assignedTo} required={allotted} disabled={!allotted} known={asset?.assignedUserName ? { userName: asset.assignedUserName, displayName: asset.assignedUserDisplayName ?? asset.assignedUserName } : undefined} onChange={(v) => set({ assignedTo: v })} error={err('assignedTo')} />
+              {input('remarks', t('asset.field.remarks', 'Remarks'), { max: 500, full: true, placeholder: t('asset.field.remarksPlaceholder', 'For example: spare for the finance team') })}
             </>
           ))}
 
           {section('warranty', (
             <>
-              <MasterSelect canAdd master="vendors" label="Warranty vendor" value={f.warrantyVendorCode} onChange={(v) => set({ warrantyVendorCode: v })} />
-              <MasterSelect canAdd master="vendors" label="AMC vendor" value={f.amcVendorCode} onChange={(v) => set({ amcVendorCode: v })} />
-              {input('warrantyStart', 'Warranty start date', { type: 'date' })}
-              {input('warrantyExpiry', 'Warranty end date', { type: 'date' })}
-              {input('amcStart', 'AMC start date', { type: 'date' })}
-              {input('amcEnd', 'AMC end date', { type: 'date' })}
-              {input('insuranceStart', 'Insurance start date', { type: 'date' })}
-              {input('insuranceEnd', 'Insurance end date', { type: 'date' })}
+              <MasterSelect canAdd master="vendors" label={t('asset.field.warrantyVendor', 'Warranty vendor')} value={f.warrantyVendorCode} onChange={(v) => set({ warrantyVendorCode: v })} />
+              <MasterSelect canAdd master="vendors" label={t('asset.field.amcVendor', 'AMC vendor')} value={f.amcVendorCode} onChange={(v) => set({ amcVendorCode: v })} />
+              {input('warrantyStart', t('asset.field.warrantyStart', 'Warranty start date'), { type: 'date' })}
+              {input('warrantyExpiry', t('asset.field.warrantyExpiry', 'Warranty end date'), { type: 'date' })}
+              {input('amcStart', t('asset.field.amcStart', 'AMC start date'), { type: 'date' })}
+              {input('amcEnd', t('asset.field.amcEnd', 'AMC end date'), { type: 'date' })}
+              {input('insuranceStart', t('asset.field.insuranceStart', 'Insurance start date'), { type: 'date' })}
+              {input('insuranceEnd', t('asset.field.insuranceEnd', 'Insurance end date'), { type: 'date' })}
             </>
           ))}
         </div>
       </div>
 
       <div className="af-foot">
-        <TabSteps tabs={SECTIONS} value={tab} onChange={setTab} />
-        <span className="help">{missing ? 'Fill in the required fields: asset name, category and location' + (allotted ? ', and the user for an allotted status' : '') + '.' : asset ? 'Changes to status, location, department or user are added to the asset history.' : 'Ready to save.'}</span>
-        <button type="button" className="btn" onClick={() => navigate(asset ? `/assets/${encodeURIComponent(asset.assetTag)}` : '/assets')}>Cancel</button>
-        {!asset && <button type="button" className="btn af-more" disabled={save.isPending || missing} onClick={() => save.mutate(true)}>Save and add another</button>}
-        <button type="button" className="btn primary" disabled={save.isPending || missing} onClick={() => save.mutate(false)}>{save.isPending ? 'Saving…' : asset ? 'Save changes' : 'Save asset'}</button>
+        <TabSteps tabs={SECTIONS.map((x) => ({ ...x, title: sectionTitle(t, x.id) }))} value={tab} onChange={setTab} />
+        <span className="help">{missing ? (allotted ? t('asset.form.missingAllotted', 'Fill in the required fields: asset name, category and location, and the user for an allotted status.') : t('asset.form.missing', 'Fill in the required fields: asset name, category and location.')) : asset ? t('asset.form.historyNote', 'Changes to status, location, department or user are added to the asset history.') : t('asset.form.ready', 'Ready to save.')}</span>
+        <button type="button" className="btn" onClick={() => navigate(asset ? `/assets/${encodeURIComponent(asset.assetTag)}` : '/assets')}>{t('common.cancel', 'Cancel')}</button>
+        {!asset && <button type="button" className="btn af-more" disabled={save.isPending || missing} onClick={() => save.mutate(true)}>{t('asset.form.saveAnother', 'Save and add another')}</button>}
+        <button type="button" className="btn primary" disabled={save.isPending || missing} onClick={() => save.mutate(false)}>{save.isPending ? t('common.saving', 'Saving…') : asset ? t('common.saveChanges', 'Save changes') : t('asset.form.save', 'Save asset')}</button>
       </div>
     </>
   );
@@ -416,32 +434,34 @@ function AssetImage({ asset, file, onFile }: { asset?: AssetDetails; file: File 
   }, [file]);
 
   const shown = fileUrl ?? savedUrl;
+  const t = useT();
   return (
     <div className="field af-photo-field">
-      <span className="label">Asset image</span>
+      <span className="label">{t('asset.field.image', 'Asset image')}</span>
       <div className="af-photo" onDragOver={(e) => e.preventDefault()} onDrop={(e) => { e.preventDefault(); const f = e.dataTransfer.files[0]; if (f && f.type.startsWith('image/')) onFile(f); }}>
-        {shown ? <img src={shown} alt="Asset" /> : <span className="help">Drop a photo here or <button type="button" className="link" onClick={() => input.current?.click()}>browse</button><br />PNG, JPG or WebP, up to 5 MB</span>}
+        {shown ? <img src={shown} alt={t('asset.field.image', 'Asset image')} /> : <span className="help">{t('asset.form.dropPhoto', 'Drop a photo here or')} <button type="button" className="link" onClick={() => input.current?.click()}>{t('asset.form.browse', 'browse')}</button><br />{t('asset.form.photoTypes', 'PNG, JPG or WebP, up to 5 MB')}</span>}
         <input ref={input} type="file" accept={IMAGE_TYPES} hidden onChange={(e) => { onFile(e.target.files?.[0] ?? null); e.target.value = ''; }} />
       </div>
       {shown && (
         <div className="af-photo-acts">
-          <button type="button" className="btn" onClick={() => input.current?.click()}>Change photo</button>
-          {file && <button type="button" className="btn" onClick={() => onFile(null)}>Undo</button>}
+          <button type="button" className="btn" onClick={() => input.current?.click()}>{t('asset.form.changePhoto', 'Change photo')}</button>
+          {file && <button type="button" className="btn" onClick={() => onFile(null)}>{t('common.undo', 'Undo')}</button>}
         </div>
       )}
-      {file && <span className="help">The photo is saved with the asset.</span>}
+      {file && <span className="help">{t('asset.form.photoSaved', 'The photo is saved with the asset.')}</span>}
     </div>
   );
 }
 
 function Attachments({ files, onChange, onTooBig, editing }: { files: File[]; onChange: (f: File[]) => void; onTooBig: (name: string) => void; editing: boolean }) {
   const input = useRef<HTMLInputElement>(null);
+  const t = useT();
   return (
     <div className="field af-full">
-      <span className="label">Upload files</span>
+      <span className="label">{t('asset.field.files', 'Upload files')}</span>
       <div className="af-files">
-        <span className="help">Additional documents: insurance, maintenance, replacements and so on.{editing && ' Files already attached are on the asset page, under Files.'}</span>
-        <button type="button" className="btn" onClick={() => input.current?.click()}>Attach files</button>
+        <span className="help">{t('asset.form.filesHelp', 'Additional documents: insurance, maintenance, replacements and so on.')}{editing && ' ' + t('asset.form.filesAttached', 'Files already attached are on the asset page, under Files.')}</span>
+        <button type="button" className="btn" onClick={() => input.current?.click()}>{t('asset.form.attach', 'Attach files')}</button>
         <input ref={input} type="file" multiple hidden onChange={(e) => {
           const picked = [...(e.target.files ?? [])];
           e.target.value = '';
@@ -453,7 +473,7 @@ function Attachments({ files, onChange, onTooBig, editing }: { files: File[]; on
       {files.length > 0 && (
         <ul className="af-filelist">
           {files.map((file, i) => (
-            <li key={`${file.name}-${i}`}>{file.name} <span className="help">({Math.ceil(file.size / 1024)} KB)</span> <button type="button" className="link" onClick={() => onChange(files.filter((_, j) => j !== i))}>Remove</button></li>
+            <li key={`${file.name}-${i}`}>{file.name} <span className="help">({Math.ceil(file.size / 1024)} KB)</span> <button type="button" className="link" onClick={() => onChange(files.filter((_, j) => j !== i))}>{t('common.remove', 'Remove')}</button></li>
           ))}
         </ul>
       )}
@@ -461,48 +481,9 @@ function Attachments({ files, onChange, onTooBig, editing }: { files: File[]; on
   );
 }
 
-/** "Transferred to": active users, searched on the server as you type. */
-function UserSelect({ value, onChange, required, known, error }: { value: string; onChange: (v: string) => void; required: boolean; known?: AssigneeItem; error?: string }) {
-  const [term, setTerm] = useState('');
-  const [opened, setOpened] = useState(false);
-  const debounced = useDebounced(term.trim(), 250);
-  const found = useQuery({
-    queryKey: ['assignees', debounced],
-    queryFn: () => api.get<AssigneeItem[]>(`/asset/assignees${qs({ search: debounced || undefined })}`),
-    enabled: opened,
-    staleTime: 60_000,
-  });
-  const current = useQuery({
-    queryKey: ['assignees', 'names', value],
-    queryFn: () => api.get<AssigneeItem[]>(`/asset/assignees${qs({ userNames: value })}`),
-    enabled: !!value && known?.userName !== value,
-    staleTime: 60_000,
-  });
-  const toItem = (u: AssigneeItem): SelectItem => ({ code: u.userName, label: u.displayName, hint: u.userName });
-  const knownItems = [...(known ? [toItem(known)] : []), ...(current.data ?? []).map(toItem)];
-  return (
-    <div className="field">
-      <span className="label">Transferred to (user){required && <span className="req">*</span>}</span>
-      <SearchSelect
-        items={opened ? (found.data ?? []).map(toItem) : undefined}
-        loading={found.isFetching}
-        value={value}
-        onChange={onChange}
-        emptyLabel="Nobody"
-        placeholder="Choose a user"
-        invalid={!!error}
-        onOpen={() => setOpened(true)}
-        onTermChange={setTerm}
-        known={knownItems}
-        more={(found.data?.length ?? 0) >= 50}
-      />
-      {error && <span className="error-text">{error}</span>}
-    </div>
-  );
-}
-
 /** "Linked assets": the chosen assets become parts of this one. Searched on the server as you type. */
 function LinkedAssets({ own, value, known, onChange, error }: { own?: string; value: string[]; known: { assetTag: string; name: string }[]; onChange: (v: string[]) => void; error?: string }) {
+  const t = useT();
   const [term, setTerm] = useState('');
   const [opened, setOpened] = useState(false);
   const debounced = useDebounced(term.trim(), 250);
@@ -516,15 +497,15 @@ function LinkedAssets({ own, value, known, onChange, error }: { own?: string; va
   const items = (found.data?.items ?? []).filter((a) => a.assetTag !== own).map((a): SelectItem => ({ code: a.assetTag, label: `${a.assetTag} · ${a.name}`, hint: a.categoryName }));
   return (
     <div className="field af-full">
-      <span className="label">Linked assets</span>
-      <span className="help">The assets you choose are linked to this one as its parts: they are the child assets and this is the parent.</span>
+      <span className="label">{t('asset.field.linked', 'Linked assets')}</span>
+      <span className="help">{t('asset.field.linkedHelp', 'The assets you choose are linked to this one as its parts: they are the child assets and this is the parent.')}</span>
       <SearchSelect
         multiple
         items={opened ? items : undefined}
         loading={found.isFetching}
         value={value}
         onChange={(codes) => { setPicked((p) => [...p, ...items.filter((i) => codes.includes(i.code) && !p.some((x) => x.code === i.code))]); onChange(codes); }}
-        placeholder="Choose one or more assets"
+        placeholder={t('asset.field.linkedPlaceholder', 'Choose one or more assets')}
         invalid={!!error}
         onOpen={() => setOpened(true)}
         onTermChange={setTerm}

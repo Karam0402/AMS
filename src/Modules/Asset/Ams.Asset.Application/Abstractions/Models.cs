@@ -207,6 +207,9 @@ public sealed class MovementItem
     public string? Remarks { get; init; }
     public string? CreatedByName { get; init; }
     public DateTime CreatedAt { get; init; }
+    public string? StatusName { get; init; }
+    public string? VendorName { get; init; }
+    public string? CcNames { get; init; }
 }
 
 public sealed record AssetSearch(
@@ -232,4 +235,7 @@ public sealed record AssetMove(
     DateOnly? EffectiveDate,
     string? Remarks,
     string? DisposalMethod,
-    decimal? DisposalValue);
+    decimal? DisposalValue,
+    string? ToStatusCode = null,
+    string? VendorCode = null,
+    IReadOnlyList<string>? CcUserNames = null);

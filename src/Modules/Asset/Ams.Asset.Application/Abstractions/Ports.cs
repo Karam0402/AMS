@@ -35,7 +35,11 @@ public interface IAssetRepository
 
     Task<string> MoveAsync(string assetTag, AssetMove move, byte[]? expectedRowVersion, CancellationToken cancellationToken);
 
+    /// <summary>The same move for many assets, each saved on its own; one result per asset, in the order given.</summary>
+    Task<IReadOnlyList<BulkMoveItem>> MoveManyAsync(IReadOnlyList<string> assetTags, AssetMove move, CancellationToken cancellationToken);
+
     Task<IReadOnlyList<MovementItem>> HistoryAsync(string assetTag, CancellationToken cancellationToken);
 
-    Task<IReadOnlyList<AssigneeItem>> AssigneesAsync(string? search, IReadOnlyList<string>? userNames, CancellationToken cancellationToken);
+    /// <summary>Active users; with <paramref name="departmentCode"/>, only that department's users and users with no department.</summary>
+    Task<IReadOnlyList<AssigneeItem>> AssigneesAsync(string? search, IReadOnlyList<string>? userNames, string? departmentCode, bool atMyLocation, CancellationToken cancellationToken);
 }

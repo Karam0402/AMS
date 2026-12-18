@@ -7,8 +7,12 @@ import { qs } from '../../api/platform';
 import type { PagedList } from '../../api/types';
 import { useAuth } from '../../auth/AuthContext';
 import { MasterSelect } from '../../components/SearchSelect';
+import { MASTER_LISTS, useConditions, useDataLabel } from '../../forms/masters';
 import { ErrorAlert, Pager, SearchBox, useDebounced } from '../../components/ui';
 import { PrintLabelsDialog } from '../../labels/LazyPrint';
+import { BulkBar, RowCheckbox, SelectAllCheckbox, selCell, useSelection } from '../../components/BulkSelect';
+import { useT } from '../../i18n';
+import { BulkMoveDialog, bulkSkipReason, type BulkAssetAction } from './BulkMoveDialog';
 import { assetRows } from '../../labels/rows';
 
 const PAGE_SIZE = 25;
@@ -17,7 +21,20 @@ const PAGE_SIZE = 25;
 export function AssetsPage() {
   const { can, user } = useAuth();
   const navigate = useNavigate();
-  const [printing, setPrinting] = useState(false);
+  const { label: conditionLabel } = useConditions();
+  const dataLabel = useDataLabel();
+  const [printing, setPrinting] = useState<AssetListItem[] | null>(null);
+  const t = useT();
+  const selection = useSelection<AssetListItem>((a) => a.assetTag);
+  const [bulk, setBulk] = useState<BulkAssetAction | null>(null);
+  const fits = (action: BulkAssetAction) => selection.items.filter((a) => !bulkSkipReason(action, a, t)).length;
+  const bulkAction = (id: BulkAssetAction, label: string, permission: string, extra: { danger?: boolean; primary?: boolean } = {}) => {
+    const n = fits(id);
+    return {
+      id, label: n === selection.count ? label : `${label} (${n})`, onClick: () => setBulk(id), hidden: !can(permission), disabled: n === 0, ...extra,
+      title: n === 0 ? t('bulk.asset.noneFit', 'None of the selected assets can take this step.') : n < selection.count ? t('bulk.asset.someFit', '{{n}} of {{count}} selected assets can take this step; the rest will be skipped.', { n, count: selection.count }) : undefined,
+    };
+  };
   const [params, setParams] = useSearchParams();
   const [showFilters, setShowFilters] = useState(false);
   const get = (k: string) => params.get(k) ?? '';
@@ -53,6 +70,12 @@ export function AssetsPage() {
     queryFn: () => api.get<PagedList<AssetListItem>>(`/asset/assets${qs({ ...filters, page, pageSize: PAGE_SIZE })}`),
     placeholderData: keepPreviousData,
   });
+  // Keep selected rows up to date with what the server last sent (a status may have changed since they were picked).
+  useEffect(() => {
+    const fresh = assets.data?.items.filter(selection.has);
+    if (fresh?.length) selection.setMany(fresh, true);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [assets.data]);
   const active = ['category', 'status', 'location', 'department', 'warranty'].filter((k) => get(k)).length;
 
   return (
@@ -64,7 +87,7 @@ export function AssetsPage() {
           <p className="sub">Every asset with where it is, who has it and its warranty. Open one to allocate, transfer, send to repair or dispose of it.</p>
         </div>
         <div className="actions">
-          <button type="button" className="btn" disabled={!assets.data?.items.length} onClick={() => setPrinting(true)} title="Print barcode labels for the assets on this page">Print labels</button>
+          <button type="button" className="btn" disabled={!assets.data?.items.length} onClick={() => setPrinting(assets.data?.items ?? [])} title="Print barcode labels for the assets on this page">Print labels</button>
           {can('Asset.Assets.Manage') && <button type="button" className="btn primary" onClick={() => navigate('/assets/new')}>Add asset</button>}
         </div>
       </div>
@@ -101,17 +124,24 @@ export function AssetsPage() {
       )}
 
       <ErrorAlert error={assets.error} />
+      <BulkBar selection={selection} noun={t('bulk.asset.noun', 'assets')} actions={[
+        bulkAction('Allocate', t('bulk.asset.allot', 'Allot'), 'Asset.Assets.Move', { primary: true }),
+        bulkAction('Transfer', t('bulk.asset.transfer', 'Transfer'), 'Asset.Assets.Move'),
+        bulkAction('Dispose', t('bulk.asset.dispose', 'Discard / dispose'), 'Asset.Assets.Dispose', { danger: true }),
+        { id: 'labels', label: t('bulk.asset.labels', 'Generate labels'), onClick: () => setPrinting(selection.items) },
+      ]} />
       <div className="table-wrap">
         <table className="t clickable">
           <thead>
-            <tr><th>Asset</th><th>Category</th><th>Status</th><th>Brand / model</th><th>Transferred to</th><th>Location</th><th>Warranty end</th><th style={{ textAlign: 'right' }}>Purchase price</th></tr>
+            <tr><th className="sel-col"><SelectAllCheckbox selection={selection} items={assets.data?.items ?? []} /></th><th>Asset</th><th>Category</th><th>Status</th><th>Brand / model</th><th>Transferred to</th><th>Location</th><th>Warranty end</th><th style={{ textAlign: 'right' }}>Purchase price</th></tr>
           </thead>
           <tbody>
             {assets.data?.items.map((a) => (
-              <tr key={a.assetTag} tabIndex={0} onClick={() => navigate(`/assets/${encodeURIComponent(a.assetTag)}`)} onKeyDown={(e) => e.key === 'Enter' && navigate(`/assets/${encodeURIComponent(a.assetTag)}`)}>
+              <tr key={a.assetTag} tabIndex={0} className={selection.has(a) ? 'selected' : undefined} onClick={() => navigate(`/assets/${encodeURIComponent(a.assetTag)}`)} onKeyDown={(e) => e.key === 'Enter' && navigate(`/assets/${encodeURIComponent(a.assetTag)}`)}>
+                <td {...selCell}><RowCheckbox selection={selection} item={a} /></td>
                 <td><div className="num">{a.assetTag}</div><div>{a.name}</div>{a.serialNumber && <div className="help">SN {a.serialNumber}</div>}</td>
                 <td>{a.categoryName}</td>
-                <td><StatusChip status={a.status} name={a.statusName} /><div className="help">{a.condition}</div></td>
+                <td><StatusChip status={a.status} name={a.statusName && dataLabel(MASTER_LISTS.statuses, a.statusCode, a.statusName)} /><div className="help">{conditionLabel(a.condition)}</div></td>
                 <td>{a.brandName ?? <span className="help">–</span>}{a.modelName && <div className="help">{a.modelName}</div>}</td>
                 <td>{a.assignedUserDisplayName ?? <span className="help">Nobody</span>}<div className="help">{a.departmentName}</div></td>
                 <td>{a.locationName ?? <span className="help">Not set</span>}</td>
@@ -128,7 +158,8 @@ export function AssetsPage() {
       </div>
       {assets.data && <Pager busy={assets.isFetching} page={page} pageSize={PAGE_SIZE} total={assets.data.total} onPage={(p) => set({ page: String(p) })} />}
 
-      {printing && assets.data && <PrintLabelsDialog source="Asset" rows={assetRows(assets.data.items, user?.tenantName ?? '')} onClose={() => setPrinting(false)} />}
+      {printing && <PrintLabelsDialog source="Asset" rows={assetRows(printing, user?.tenantName ?? '')} onClose={() => setPrinting(null)} />}
+      {bulk && <BulkMoveDialog action={bulk} assets={selection.items} onClose={() => setBulk(null)} onDone={(saved) => { setBulk(null); selection.remove(saved); }} />}
     </>
   );
 }

@@ -20,9 +20,12 @@ public interface IAssetService
 
     Task<Result<AssetDetails>> MoveAsync(string assetTag, string action, MoveAssetRequest request, CancellationToken cancellationToken);
 
+    /// <summary>One step (Allocate, Transfer, Return or Dispose) for many assets; each is saved or skipped on its own.</summary>
+    Task<Result<BulkMoveResult>> MoveManyAsync(string action, BulkMoveAssetRequest request, CancellationToken cancellationToken);
+
     Task<Result<IReadOnlyList<MovementItem>>> HistoryAsync(string assetTag, CancellationToken cancellationToken);
 
-    Task<Result<IReadOnlyList<AssigneeItem>>> AssigneesAsync(string? search, string? userNames, CancellationToken cancellationToken);
+    Task<Result<IReadOnlyList<AssigneeItem>>> AssigneesAsync(string? search, string? userNames, string? departmentCode, bool atMyLocation, CancellationToken cancellationToken);
 }
 
 public sealed class AssetService(IAssetRepository repository) : IAssetService
@@ -93,7 +96,7 @@ public sealed class AssetService(IAssetRepository repository) : IAssetService
             tag = t;
         }
 
-        var created = await repository.RegisterAsync(tag, Normalize(request, "New"), cancellationToken).ConfigureAwait(false);
+        var created = await repository.RegisterAsync(tag, Normalize(request, "NEW"), cancellationToken).ConfigureAwait(false);
         return await GetAsync(created, cancellationToken).ConfigureAwait(false);
     }
 
@@ -110,7 +113,7 @@ public sealed class AssetService(IAssetRepository repository) : IAssetService
             return Error.Validation("INVALID_ROW_VERSION", "The row version is not valid. Reload and try again.", "rowVersion");
         }
 
-        await repository.UpdateAsync(tag, Normalize(request, "Good"), expected, cancellationToken).ConfigureAwait(false);
+        await repository.UpdateAsync(tag, Normalize(request, null), expected, cancellationToken).ConfigureAwait(false);
         return await GetAsync(tag, cancellationToken).ConfigureAwait(false);
     }
 
@@ -136,9 +139,44 @@ public sealed class AssetService(IAssetRepository repository) : IAssetService
         }
 
         var move = new AssetMove(action, Clean(request.UserName), Upper(request.LocationCode), Upper(request.DepartmentCode), request.Status,
-            request.Condition, request.EffectiveDate, Clean(request.Remarks), request.DisposalMethod, request.DisposalValue);
+            Upper(request.Condition), request.EffectiveDate, Clean(request.Remarks), request.DisposalMethod, request.DisposalValue,
+            Upper(request.StatusCode), Upper(request.VendorCode),
+            request.CcUserNames?.Select(Clean).OfType<string>().Distinct(StringComparer.OrdinalIgnoreCase).ToList() is { Count: > 0 } cc ? cc : null);
         await repository.MoveAsync(asset.AssetTag, move, expected, cancellationToken).ConfigureAwait(false);
         return await GetAsync(asset.AssetTag, cancellationToken).ConfigureAwait(false);
+    }
+
+    public async Task<Result<BulkMoveResult>> MoveManyAsync(string action, BulkMoveAssetRequest request, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        if (action is not (AssetAction.Allocate or AssetAction.Transfer or AssetAction.Return or AssetAction.Dispose))
+        {
+            return Error.Validation("INVALID_BULK_ACTION", "Bulk action must be Allocate, Return, Transfer or Dispose.", "action");
+        }
+
+        // A tag that cannot exist is reported straight away; the rest go to the database in the order chosen.
+        var seen = new HashSet<string>(StringComparer.Ordinal);
+        var badTags = new List<BulkMoveItem>();
+        var tags = new List<string>();
+        foreach (var raw in request.AssetTags)
+        {
+            if (!AssetCodes.TryTag(raw, out var tag))
+            {
+                badTags.Add(new BulkMoveItem(tag, false, "ASSET_NOT_FOUND", "The asset does not exist.", null));
+            }
+            else if (seen.Add(tag))
+            {
+                tags.Add(tag);
+            }
+        }
+
+        var move = new AssetMove(action, Clean(request.UserName), Upper(request.LocationCode), Upper(request.DepartmentCode), null,
+            Upper(request.Condition), request.EffectiveDate, Clean(request.Remarks), request.DisposalMethod, request.DisposalValue,
+            Upper(request.StatusCode), Upper(request.VendorCode),
+            request.CcUserNames?.Select(Clean).OfType<string>().Distinct(StringComparer.OrdinalIgnoreCase).ToList() is { Count: > 0 } cc ? cc : null);
+        IReadOnlyList<BulkMoveItem> saved = tags.Count == 0 ? [] : await repository.MoveManyAsync(tags, move, cancellationToken).ConfigureAwait(false);
+        var items = saved.Concat(badTags).ToList();
+        return new BulkMoveResult(items.Count(i => i.Ok), items.Count(i => !i.Ok), items);
     }
 
     public async Task<Result<IReadOnlyList<MovementItem>>> HistoryAsync(string assetTag, CancellationToken cancellationToken) =>
@@ -146,7 +184,7 @@ public sealed class AssetService(IAssetRepository repository) : IAssetService
             ? Result<IReadOnlyList<MovementItem>>.Success(await repository.HistoryAsync(tag, cancellationToken).ConfigureAwait(false))
             : NotFound;
 
-    public async Task<Result<IReadOnlyList<AssigneeItem>>> AssigneesAsync(string? search, string? userNames, CancellationToken cancellationToken)
+    public async Task<Result<IReadOnlyList<AssigneeItem>>> AssigneesAsync(string? search, string? userNames, string? departmentCode, bool atMyLocation, CancellationToken cancellationToken)
     {
         var term = Clean(search);
         if (term?.Length > 100)
@@ -154,8 +192,14 @@ public sealed class AssetService(IAssetRepository repository) : IAssetService
             return Error.Validation("SEARCH_TOO_LONG", "Search text can be at most 100 characters.", "search");
         }
 
+        var department = Clean(departmentCode);
+        if (department?.Length > 50)
+        {
+            return Error.Validation("DEPARTMENT_TOO_LONG", "Department code can be at most 50 characters.", "departmentCode");
+        }
+
         var names = Clean(userNames)?.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).Take(50).ToList();
-        return Result<IReadOnlyList<AssigneeItem>>.Success(await repository.AssigneesAsync(term, names, cancellationToken).ConfigureAwait(false));
+        return Result<IReadOnlyList<AssigneeItem>>.Success(await repository.AssigneesAsync(term, names, department, atMyLocation, cancellationToken).ConfigureAwait(false));
     }
 
     private static string? Clean(string? value) => AssetMasterService.Clean(value);
@@ -163,7 +207,7 @@ public sealed class AssetService(IAssetRepository repository) : IAssetService
     private static string? Upper(string? value) => Clean(value)?.ToUpperInvariant();
 
     /// <summary>Trimmed text, upper-case codes and a distinct, upper-case list of linked asset tags.</summary>
-    private static T Normalize<T>(T r, string defaultCondition)
+    private static T Normalize<T>(T r, string? defaultCondition)
         where T : AssetFormRequest => r with
         {
             Name = r.Name.Trim(),
@@ -173,7 +217,7 @@ public sealed class AssetService(IAssetRepository repository) : IAssetService
             DepartmentCode = Upper(r.DepartmentCode),
             AssignedTo = Clean(r.AssignedTo),
             CwipInvoiceId = Clean(r.CwipInvoiceId),
-            Condition = r.Condition ?? defaultCondition,
+            Condition = Upper(r.Condition) ?? defaultCondition,
             BrandCode = Upper(r.BrandCode),
             ModelCode = Upper(r.ModelCode),
             SerialNumber = Clean(r.SerialNumber),

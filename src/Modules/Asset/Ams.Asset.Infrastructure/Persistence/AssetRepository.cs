@@ -69,18 +69,41 @@ internal sealed class AssetRepository(IStoredProcedureExecutor sp) : IAssetRepos
                 move.Remarks,
                 move.DisposalMethod,
                 move.DisposalValue,
+                move.ToStatusCode,
+                move.VendorCode,
+                CcUserNames = move.CcUserNames is null ? null : JsonSerializer.Serialize(move.CcUserNames),
                 ExpectedRowVer = expectedRowVersion,
             }),
             cancellationToken).ConfigureAwait(false);
         return status ?? throw new InvalidOperationException("Asset.usp_Asset_Move returned no status.");
     }
 
+    public Task<IReadOnlyList<BulkMoveItem>> MoveManyAsync(IReadOnlyList<string> assetTags, AssetMove move, CancellationToken cancellationToken) =>
+        sp.QueryAsync<BulkMoveItem>(
+            new SpCommand("Asset.usp_Asset_MoveBulk", new
+            {
+                AssetTags = JsonSerializer.Serialize(assetTags),
+                move.Action,
+                move.ToUserName,
+                move.ToLocationCode,
+                move.ToDepartmentCode,
+                move.Condition,
+                EffectiveDate = ToDate(move.EffectiveDate),
+                move.Remarks,
+                move.DisposalMethod,
+                move.DisposalValue,
+                move.ToStatusCode,
+                move.VendorCode,
+                CcUserNames = move.CcUserNames is null ? null : JsonSerializer.Serialize(move.CcUserNames),
+            }),
+            cancellationToken);
+
     public Task<IReadOnlyList<MovementItem>> HistoryAsync(string assetTag, CancellationToken cancellationToken) =>
         sp.QueryAsync<MovementItem>(new SpCommand("Asset.usp_Asset_History", new { AssetTag = assetTag }), cancellationToken);
 
-    public Task<IReadOnlyList<AssigneeItem>> AssigneesAsync(string? search, IReadOnlyList<string>? userNames, CancellationToken cancellationToken) =>
+    public Task<IReadOnlyList<AssigneeItem>> AssigneesAsync(string? search, IReadOnlyList<string>? userNames, string? departmentCode, bool atMyLocation, CancellationToken cancellationToken) =>
         sp.QueryAsync<AssigneeItem>(
-            new SpCommand("Asset.usp_Assignee_Search", new { Search = search, UserNames = userNames is null ? null : JsonSerializer.Serialize(userNames) }),
+            new SpCommand("Asset.usp_Assignee_Search", new { Search = search, UserNames = userNames is null ? null : JsonSerializer.Serialize(userNames), DepartmentCode = departmentCode, AtMyLocation = atMyLocation }),
             cancellationToken);
 
     private static Dictionary<string, object?> FormParameters(AssetFormRequest f) => new()

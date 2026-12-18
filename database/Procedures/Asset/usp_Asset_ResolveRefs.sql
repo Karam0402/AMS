@@ -1,7 +1,7 @@
 /*
   Turns the master codes of the asset form into ids, refusing unknown or inactive ones. Shared by usp_Asset_Register and
   usp_Asset_Update. @StatusCode NULL picks the standard status: Allocated when a user is given, otherwise In store.
-  Status rules: an Allotted status needs "Transferred to"; an Unallotted one must not have it.
+  Status rules: an Allotted status needs "Transferred to"; an Unallotted one must not have it, nor a department.
 */
 CREATE OR ALTER PROCEDURE Asset.usp_Asset_ResolveRefs
     @TenantId             INT,
@@ -105,6 +105,8 @@ BEGIN
             THROW 50431, 'USER_REQUIRED|An allotted status needs a user in Transferred to.', 1;
         IF @StatusTypeId = 2 AND @AssignedUserId IS NOT NULL
             THROW 50432, 'USER_NOT_ALLOWED|Only an allotted status can have a user in Transferred to. Choose an allotted status or clear the user.', 1;
+        IF @StatusTypeId = 2 AND @DepartmentId IS NOT NULL
+            THROW 50433, 'DEPARTMENT_NOT_ALLOWED|Only an allotted status can have a department. Choose an allotted status or clear the department.', 1;
     END;
 END;
 GO

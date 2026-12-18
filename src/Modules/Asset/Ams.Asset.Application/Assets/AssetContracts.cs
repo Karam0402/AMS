@@ -70,7 +70,53 @@ public sealed record MoveAssetRequest(
     string? Remarks,
     string? DisposalMethod,
     decimal? DisposalValue,
-    string? RowVersion);
+    string? RowVersion,
+    string? StatusCode = null,
+    string? VendorCode = null,
+    IReadOnlyList<string>? CcUserNames = null);
+
+/// <summary>
+/// One lifecycle step for many assets (the asset register's bulk actions). The fields mean what they mean on a single
+/// move; there is no row version, because the assets are chosen from a list rather than edited.
+/// </summary>
+public sealed record BulkMoveAssetRequest(
+    IReadOnlyList<string> AssetTags,
+    string? UserName,
+    string? LocationCode,
+    string? DepartmentCode,
+    string? Condition,
+    DateOnly? EffectiveDate,
+    string? Remarks,
+    string? DisposalMethod,
+    decimal? DisposalValue,
+    string? StatusCode = null,
+    string? VendorCode = null,
+    IReadOnlyList<string>? CcUserNames = null);
+
+/// <summary>What happened to one asset of a bulk step: saved (Ok), or skipped with the reason.</summary>
+public sealed record BulkMoveItem(string AssetTag, bool Ok, string? Code, string? Message, string? Status);
+
+public sealed record BulkMoveResult(int Succeeded, int Failed, IReadOnlyList<BulkMoveItem> Items);
+
+public sealed class BulkMoveAssetRequestValidator : AbstractValidator<BulkMoveAssetRequest>
+{
+    public const int MaxAssets = 500;
+
+    public BulkMoveAssetRequestValidator()
+    {
+        RuleFor(x => x.AssetTags).NotEmpty().WithName("assetTags").WithMessage("Choose at least one asset.").WithErrorCode("INVALID_ASSET_LIST");
+        RuleFor(x => x.AssetTags).Must(t => t is null || t.Count <= MaxAssets).WithName("assetTags").WithMessage($"Choose at most {MaxAssets} assets at a time.").WithErrorCode("TOO_MANY_ASSETS");
+        RuleForEach(x => x.AssetTags).NotEmpty().MaximumLength(60).WithErrorCode("INVALID_ASSET_LIST");
+        RuleFor(x => x.UserName).MaximumLength(100).WithErrorCode("UNKNOWN_USER");
+        RuleFor(x => x.Remarks).MaximumLength(500).WithErrorCode("INVALID_REMARKS");
+        RuleFor(x => x.Condition).Must(AssetCodes.IsConditionCode).WithErrorCode("INVALID_CONDITION");
+        RuleFor(x => x.DisposalValue).GreaterThanOrEqualTo(0).When(x => x.DisposalValue.HasValue).WithErrorCode("INVALID_DISPOSAL_VALUE");
+        RuleFor(x => x.StatusCode).MaximumLength(50).WithErrorCode("UNKNOWN_STATUS");
+        RuleFor(x => x.VendorCode).MaximumLength(50).WithErrorCode("UNKNOWN_VENDOR");
+        RuleFor(x => x.CcUserNames).Must(c => c is null || c.Count <= 20).WithMessage("Person CC can have at most 20 people.").WithErrorCode("TOO_MANY_CC");
+        RuleForEach(x => x.CcUserNames).NotEmpty().MaximumLength(100).WithErrorCode("UNKNOWN_CC_USER");
+    }
+}
 
 public sealed record AssetRegistered(string AssetTag);
 
@@ -82,8 +128,8 @@ public abstract class AssetFormValidator<T> : AbstractValidator<T>
         RuleFor(x => x.Name).NotEmpty().MaximumLength(200).WithName("name").WithErrorCode("INVALID_NAME");
         RuleFor(x => x.CategoryCode).Must(c => AssetCodes.TryCode(c, out _)).WithName("categoryCode").WithMessage("Choose a category.").WithErrorCode("UNKNOWN_CATEGORY");
         RuleFor(x => x.LocationCode).NotEmpty().WithName("locationCode").WithMessage("Choose a location.").WithErrorCode("LOCATION_REQUIRED");
-        RuleFor(x => x.Condition).Must(c => c is null || AssetCodes.Conditions.Contains(c)).WithName("condition")
-            .WithMessage($"Condition must be one of: {string.Join(", ", AssetCodes.Conditions)}.").WithErrorCode("INVALID_CONDITION");
+        RuleFor(x => x.Condition).Must(AssetCodes.IsConditionCode).WithName("condition")
+            .WithMessage("Choose a condition from Application Master › Conditions.").WithErrorCode("INVALID_CONDITION");
         RuleFor(x => x.Latitude).InclusiveBetween(-90m, 90m).When(x => x.Latitude.HasValue).WithName("latitude").WithErrorCode("INVALID_GEO");
         RuleFor(x => x.Longitude).InclusiveBetween(-180m, 180m).When(x => x.Longitude.HasValue).WithName("longitude").WithErrorCode("INVALID_GEO");
         RuleFor(x => x).Must(x => x.Latitude.HasValue == x.Longitude.HasValue).WithName("longitude").WithMessage("Give both latitude and longitude, or neither.").WithErrorCode("INVALID_GEO");
@@ -135,7 +181,11 @@ public sealed class MoveAssetRequestValidator : AbstractValidator<MoveAssetReque
     {
         RuleFor(x => x.UserName).MaximumLength(100).WithErrorCode("UNKNOWN_USER");
         RuleFor(x => x.Remarks).MaximumLength(500).WithErrorCode("INVALID_REMARKS");
-        RuleFor(x => x.Condition).Must(c => c is null || AssetCodes.Conditions.Contains(c)).WithErrorCode("INVALID_CONDITION");
+        RuleFor(x => x.Condition).Must(AssetCodes.IsConditionCode).WithErrorCode("INVALID_CONDITION");
         RuleFor(x => x.DisposalValue).GreaterThanOrEqualTo(0).When(x => x.DisposalValue.HasValue).WithErrorCode("INVALID_DISPOSAL_VALUE");
+        RuleFor(x => x.StatusCode).MaximumLength(50).WithErrorCode("UNKNOWN_STATUS");
+        RuleFor(x => x.VendorCode).MaximumLength(50).WithErrorCode("UNKNOWN_VENDOR");
+        RuleFor(x => x.CcUserNames).Must(c => c is null || c.Count <= 20).WithMessage("Person CC can have at most 20 people.").WithErrorCode("TOO_MANY_CC");
+        RuleForEach(x => x.CcUserNames).NotEmpty().MaximumLength(100).WithErrorCode("UNKNOWN_CC_USER");
     }
 }

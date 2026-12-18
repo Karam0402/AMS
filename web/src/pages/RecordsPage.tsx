@@ -10,6 +10,8 @@ import { useLookups } from '../forms/useLookups';
 import { useAuth } from '../auth/AuthContext';
 import { PrintLabelsDialog } from '../labels/LazyPrint';
 import { recordRows } from '../labels/rows';
+import { BulkBar, BulkRunDialog, RowCheckbox, SelectAllCheckbox, selCell, useSelection } from '../components/BulkSelect';
+import { useT } from '../i18n';
 
 const PAGE_SIZE = 25;
 
@@ -54,7 +56,11 @@ function PickForm() {
 
 function FormRecords({ code }: { code: string }) {
   const { user } = useAuth();
-  const [printing, setPrinting] = useState(false);
+  const [printing, setPrinting] = useState<FormRecord[] | null>(null);
+  const t = useT();
+  const queryClient = useQueryClient();
+  const selection = useSelection<FormRecord>((r) => r.recordNo);
+  const [deleting, setDeleting] = useState(false);
   const [search, setSearch] = useState('');
   const [page, setPage] = useState(1);
   const [open, setOpen] = useState<FormRecord | 'new' | null>(null);
@@ -97,7 +103,7 @@ function FormRecords({ code }: { code: string }) {
           {records.data && <p className="sub">{records.data.total} record{records.data.total === 1 ? '' : 's'}</p>}
         </div>
         <div className="actions">
-          <button type="button" className="btn" disabled={!def || !records.data?.items.length} onClick={() => setPrinting(true)} title="Print barcode labels for the records on this page">Print labels</button>
+          <button type="button" className="btn" disabled={!def || !records.data?.items.length} onClick={() => setPrinting(records.data?.items ?? [])} title="Print barcode labels for the records on this page">Print labels</button>
           <button type="button" className="btn primary" disabled={!def} onClick={() => setOpen('new')}>New record</button>
         </div>
       </div>
@@ -108,11 +114,16 @@ function FormRecords({ code }: { code: string }) {
       </div>
 
       <ErrorAlert error={records.error} />
+      <BulkBar selection={selection} noun={t('bulk.record.noun', 'records')} actions={[
+        { id: 'labels', label: t('bulk.labels', 'Generate labels'), disabled: !def, onClick: () => setPrinting(selection.items) },
+        { id: 'delete', label: t('bulk.record.delete', 'Delete'), danger: true, onClick: () => setDeleting(true) },
+      ]} />
 
       <div className="table-wrap">
         <table className="t">
           <thead>
             <tr>
+              <th className="sel-col"><SelectAllCheckbox selection={selection} items={records.data?.items ?? []} /></th>
               <th>Record</th>
               {columns.map((c) => <th key={c.code}>{c.label}</th>)}
               <th>Changed</th>
@@ -120,7 +131,8 @@ function FormRecords({ code }: { code: string }) {
           </thead>
           <tbody>
             {records.data?.items.map((r) => (
-              <tr key={r.id} style={{ cursor: 'pointer' }} onClick={() => setOpen(r)}>
+              <tr key={r.id} className={selection.has(r) ? 'selected' : undefined} style={{ cursor: 'pointer' }} onClick={() => setOpen(r)}>
+                <td {...selCell}><RowCheckbox selection={selection} item={r} /></td>
                 <td className="num"><button type="button" className="link-button" style={{ color: 'var(--accent)', padding: 0 }} onClick={(e) => { e.stopPropagation(); setOpen(r); }}>{r.recordNo}</button></td>
                 {columns.map((c) => (
                   <td key={c.code}>{displayValue(c, r.data[c.code], c.lookupList ? lookups.get(c.lookupList) : undefined)}</td>
@@ -137,8 +149,16 @@ function FormRecords({ code }: { code: string }) {
         {records.data && records.data.total > 0 && <Pager busy={records.isFetching} page={page} pageSize={PAGE_SIZE} total={records.data.total} onPage={setPage} />}
       </div>
 
-      {printing && def && records.data && (
-        <PrintLabelsDialog source="Form" formCode={code} rows={recordRows(records.data.items, code, def.fields, user?.tenantName ?? '', (f) => (f.lookupList ? lookups.get(f.lookupList) : undefined))} onClose={() => setPrinting(false)} />
+      {deleting && (
+        <BulkRunDialog title={t('bulk.record.deleteTitle', 'Delete {{count}} records', { count: selection.count })} verb={(n) => t('bulk.record.deleteN', 'Delete {{count}}', { count: n })} danger
+          items={selection.items} keyOf={(r) => r.recordNo} label={(r) => <span className="num">{r.recordNo}</span>}
+          run={(r) => api.delete(`/forms/${code}/records/${r.id}?rowVersion=${encodeURIComponent(r.rowVersion)}`)}
+          onClose={() => setDeleting(false)} onDone={async (done) => { setDeleting(false); selection.remove(done); await queryClient.invalidateQueries({ queryKey: ['records', code] }); }}>
+          <p className="help">{t('bulk.record.deleteHelp', 'The selected records are removed from this form.')}</p>
+        </BulkRunDialog>
+      )}
+      {printing && def && (
+        <PrintLabelsDialog source="Form" formCode={code} rows={recordRows(printing, code, def.fields, user?.tenantName ?? '', (f) => (f.lookupList ? lookups.get(f.lookupList) : undefined))} onClose={() => setPrinting(null)} />
       )}
       {open && definition.data && (
         <RecordDrawer
