@@ -10,11 +10,12 @@ import { ChangedCell, MasterHistory, MasterToolbar, SortTh, sortRows, type Maste
 import { PrintLabelsDialog } from '../../labels/LazyPrint';
 import { vendorRows } from '../../labels/rows';
 import { MasterSelect } from '../../components/SearchSelect';
-import { Tabs } from '../../components/Tabs';
+import { Tabs, TabSteps, type TabItem } from '../../components/Tabs';
 import { Dialog, ErrorAlert } from '../../components/ui';
 import { ActiveChip, CODE, CodeField } from './CategoriesScreen';
 
-const MANAGE = 'Asset.Masters.Manage';
+export const VENDOR_MANAGE = 'Asset.Masters.Manage';
+const MANAGE = VENDOR_MANAGE;
 const money = new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', maximumFractionDigits: 2 });
 
 /** Search across the columns people look vendors up by. */
@@ -98,11 +99,12 @@ export function VendorsScreen() {
 type TextKey = 'name' | 'contactName' | 'email' | 'phone' | 'taxNumber' | 'registrationNo2' | 'registrationNo3'
   | 'addressLine1' | 'addressLine2' | 'city' | 'state' | 'postalCode' | 'country' | 'notes';
 
-function VendorDialog({ item, onClose }: { item: VendorItem | null; onClose: () => void }) {
+export function VendorDialog({ item, onClose, onSaved }: { item: VendorItem | null; onClose: () => void; onSaved?: (code: string) => void }) {
   const { can } = useAuth();
   const canManage = can(MANAGE);
   const queryClient = useQueryClient();
-  const [tab, setTab] = useState<'details' | 'history'>('details');
+  type VendorTab = 'vendor' | 'address' | 'registration' | 'options' | 'history';
+  const [tab, setTab] = useState<VendorTab>('vendor');
   const t = (v: string | null | undefined) => v ?? '';
   const [f, setF] = useState({
     code: t(item?.code), name: t(item?.name), contactName: t(item?.contactName), email: t(item?.email), phone: t(item?.phone),
@@ -130,6 +132,7 @@ function VendorDialog({ item, onClose }: { item: VendorItem | null; onClose: () 
       await queryClient.invalidateQueries({ queryKey: ['asset-vendors-all'] });
       await queryClient.invalidateQueries({ queryKey: ['lookup'] });
       await queryClient.invalidateQueries({ queryKey: ['master-history'] });
+      onSaved?.(f.code);
       onClose();
     },
   });
@@ -143,14 +146,20 @@ function VendorDialog({ item, onClose }: { item: VendorItem | null; onClose: () 
     <label className="check"><input type="checkbox" checked={f[key]} disabled={!canManage} onChange={(e) => setF({ ...f, [key]: e.target.checked })} /> {label}{help && <span className="help"> · {help}</span>}</label>
   );
 
+  const vendorTabs: TabItem<VendorTab>[] = [
+    { id: 'vendor', label: 'Vendor', flagged: !f.name.trim() || !CODE.test(f.code) },
+    { id: 'address', label: 'Address' },
+    { id: 'registration', label: 'Registration and amount', flagged: amountInvalid },
+    { id: 'options', label: 'Options' },
+    ...(item ? [{ id: 'history' as const, label: 'History' }] : []),
+  ];
+
   return (
     <Dialog title={item ? item.name : 'Add vendor or customer'} onClose={onClose} variant="drawer"
-      footer={canManage ? <><button type="button" className="btn" onClick={onClose}>Cancel</button><button type="button" className="btn primary" disabled={save.isPending || !CODE.test(f.code) || !f.name.trim() || amountInvalid} onClick={() => save.mutate()}>Save</button></> : undefined}>
-      {item && <Tabs tabs={[{ id: 'details', label: 'Details' }, { id: 'history', label: 'History' }]} value={tab} onChange={setTab} label="Sections" />}
+      footer={canManage ? <><TabSteps tabs={vendorTabs} value={tab} onChange={setTab} /><span className="spacer" /><button type="button" className="btn" onClick={onClose}>Cancel</button><button type="button" className="btn primary" disabled={save.isPending || !CODE.test(f.code) || !f.name.trim() || amountInvalid} onClick={() => save.mutate()}>Save</button></> : undefined}>
+      <Tabs numbered tabs={vendorTabs} value={tab} onChange={setTab} label="Vendor sections" />
       <ErrorAlert error={save.error} />
-      {tab === 'details' && (
-        <>
-          <h3 className="form-group-title">Vendor</h3>
+      {tab === 'vendor' && (
           <div className="row2">
             <CodeField value={f.code} onChange={(code) => setF({ ...f, code })} locked={!!item} />
             {text('name', 'Vendor name', { required: true })}
@@ -165,8 +174,9 @@ function VendorDialog({ item, onClose }: { item: VendorItem | null; onClose: () 
               </select>
             </label>
           </div>
-
-          <h3 className="form-group-title">Address</h3>
+      )}
+      {tab === 'address' && (
+        <>
           <div className="row2">
             {text('addressLine1', 'Address line 1')}
             {text('addressLine2', 'Address line 2')}
@@ -175,9 +185,10 @@ function VendorDialog({ item, onClose }: { item: VendorItem | null; onClose: () 
             {text('postalCode', 'ZIP / postal code', { max: 20 })}
             {text('country', 'Country', { max: 100 })}
           </div>
-          <MasterSelect master="locations" label="Location" emptyLabel="No location" value={f.locationCode} disabled={!canManage} onChange={(v) => setF({ ...f, locationCode: v })} />
-
-          <h3 className="form-group-title">Registration and amount</h3>
+          <MasterSelect canAdd master="locations" label="Location" emptyLabel="No location" value={f.locationCode} disabled={!canManage} onChange={(v) => setF({ ...f, locationCode: v })} />
+        </>
+      )}
+      {tab === 'registration' && (
           <div className="row2">
             {text('taxNumber', 'Govt. registration no. 1', { max: 50 })}
             {text('registrationNo2', 'Govt. registration no. 2', { max: 50 })}
@@ -188,8 +199,9 @@ function VendorDialog({ item, onClose }: { item: VendorItem | null; onClose: () 
               {amountInvalid ? <span className="error-text">Enter an amount of 0 or more.</span> : amount !== null && <span className="help">{money.format(amount)}</span>}
             </label>
           </div>
-
-          <h3 className="form-group-title">Options</h3>
+      )}
+      {tab === 'options' && (
+        <>
           <div className="stack-checks">
             {flag('isCustomer', 'Customer?', 'this party also buys from you')}
             {flag('showInTicketReportedBy', 'Show in Ticket "Reported by"')}

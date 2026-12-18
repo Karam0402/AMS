@@ -3,11 +3,12 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, useNavigate, useParams } from 'react-router';
 import { ApiError, api, blobUrl, upload } from '../../api/client';
 import { CONDITIONS, dateOnly, linkedAssets, type AssetDetails, type AssetListItem, type AssigneeItem } from '../../api/asset';
-import { qs, type TenantSettings } from '../../api/platform';
+import { getTenantSettings, qs } from '../../api/platform';
 import type { PagedList } from '../../api/types';
 import { MasterSelect, SearchSelect, type SelectItem } from '../../components/SearchSelect';
+import { Tabs, TabSteps } from '../../components/Tabs';
 import { ErrorAlert, useDebounced } from '../../components/ui';
-import { MASTER_HOME, MASTER_LISTS, useLookupList, type MasterKind } from '../../forms/masters';
+import { MASTER_LISTS, useLookupList } from '../../forms/masters';
 
 /** Every text box of the form, as typed. Numbers stay text until saved. */
 interface Fields {
@@ -146,15 +147,9 @@ function AssetFormBody({ asset }: { asset?: AssetDetails }) {
   const [localError, setLocalError] = useState<string | null>(null);
   const [geoBusy, setGeoBusy] = useState(false);
   const [tab, setTab] = useState<SectionId>('details');
-  const step = (by: number) => {
-    const i = SECTIONS.findIndex((x) => x.id === tab) + by;
-    const next = SECTIONS[Math.min(SECTIONS.length - 1, Math.max(0, i))];
-    if (next) setTab(next.id);
-  };
 
-  const settings = useQuery({ queryKey: ['settings'], queryFn: () => api.get<TenantSettings | { values: TenantSettings }>('/platform/settings'), retry: false, staleTime: 300_000 });
-  const tenantSettings = settings.data && 'values' in settings.data ? settings.data.values : settings.data;
-  const currency = asset?.currencyCode ?? tenantSettings?.currencyCode ?? '';
+  const settings = useQuery({ queryKey: ['settings'], queryFn: getTenantSettings, retry: false, staleTime: 300_000 });
+  const currency = asset?.currencyCode ?? settings.data?.currencyCode ?? '';
 
   // Statuses: discarded ones are set from the asset page (Change status / Dispose), so they are not offered here.
   const statuses = useLookupList(MASTER_LISTS.statuses);
@@ -277,7 +272,7 @@ function AssetFormBody({ asset }: { asset?: AssetDetails }) {
   const section = (id: SectionId, children: ReactNode) => {
     if (id !== tab) return null;
     const s = SECTIONS.find((x) => x.id === id)!;
-    return <section className="af-sec" role="tabpanel" id={`af-panel-${id}`} aria-labelledby={`af-tab-${id}`} aria-label={s.title}><div className="af-body">{children}</div></section>;
+    return <section className="af-sec" role="tabpanel" aria-label={s.title}><div className="af-body">{children}</div></section>;
   };
   const flagged = (id: SectionId) => (id === 'details' && (!f.name.trim() || !f.categoryCode || !f.locationCode)) || (id === 'allotment' && allotted && !f.assignedTo) || errorTabs.has(id);
 
@@ -291,13 +286,7 @@ function AssetFormBody({ asset }: { asset?: AssetDetails }) {
         </div>
       </div>
 
-      <div className="af-tabs" role="tablist" aria-label="Form sections">
-        {SECTIONS.map((x, i) => (
-          <button key={x.id} id={`af-tab-${x.id}`} type="button" role="tab" aria-selected={tab === x.id} aria-controls={`af-panel-${x.id}`} className={tab === x.id ? 'af-tab on' : 'af-tab'} onClick={() => setTab(x.id)}>
-            <span className="af-n">{i + 1}</span>{x.title}{flagged(x.id) && <span className="af-dot" title="Something to fill in or fix here" />}
-          </button>
-        ))}
-      </div>
+      <Tabs numbered tabs={SECTIONS.map((x) => ({ id: x.id, label: x.title, flagged: flagged(x.id) }))} value={tab} onChange={setTab} label="Form sections" />
       <div className="af-layout">
         <div className="af-main">
           <ErrorAlert error={save.error ?? (localError ? new Error(localError) : null)} />
@@ -309,12 +298,8 @@ function AssetFormBody({ asset }: { asset?: AssetDetails }) {
               {asset
                 ? <label className="field"><span className="label">Asset code</span><input className="input mono" value={asset.assetTag} disabled /></label>
                 : input('assetTag', 'Asset code', { max: 60, placeholder: 'Leave blank to generate one', help: 'Printed on the barcode label. Leave blank and the next number is used.' })}
-              <WithAdd master="categories">
-                <MasterSelect master="categories" label="Category" required value={f.categoryCode} onChange={(v) => set({ categoryCode: v })} />
-              </WithAdd>
-              <WithAdd master="locations">
-                <MasterSelect master="locations" label="Location" required value={f.locationCode} onChange={(v) => set({ locationCode: v })} />
-              </WithAdd>
+                <MasterSelect canAdd master="categories" label="Category" required value={f.categoryCode} onChange={(v) => set({ categoryCode: v })} />
+                <MasterSelect canAdd master="locations" label="Location" required value={f.locationCode} onChange={(v) => set({ locationCode: v })} />
               <div className="field">
                 <span className="label">Geo location</span>
                 <div className="af-geo">
@@ -325,9 +310,7 @@ function AssetFormBody({ asset }: { asset?: AssetDetails }) {
                 </div>
                 {(err('latitude') ?? err('longitude')) && <span className="error-text">{err('latitude') ?? err('longitude')}</span>}
               </div>
-              <WithAdd master="statuses">
-                <MasterSelect master="statuses" label="Status" required={!!asset} emptyLabel={asset ? undefined : 'Default: In store'} exclude={discarded} value={f.statusCode} onChange={(v) => set({ statusCode: v })} />
-              </WithAdd>
+                <MasterSelect canAdd master="statuses" label="Status" required={!!asset} emptyLabel={asset ? undefined : 'Default: In store'} exclude={discarded} value={f.statusCode} onChange={(v) => set({ statusCode: v })} />
               {input('cwipInvoiceId', 'CWIP invoice ID', { max: 50, placeholder: 'Capital work-in-progress invoice' })}
               {allotted && <p className="help af-full">This is an allotted status, so choose the user under Allotment › Transferred to.</p>}
             </>
@@ -341,8 +324,8 @@ function AssetFormBody({ asset }: { asset?: AssetDetails }) {
                   {CONDITIONS.map((c) => <option key={c}>{c}</option>)}
                 </select>
               </label>
-              <WithAdd master="brands"><MasterSelect master="brands" label="Brand" value={f.brandCode} onChange={(v) => set({ brandCode: v })} /></WithAdd>
-              <WithAdd master="models"><MasterSelect master="models" label="Model" value={f.modelCode} onChange={(v) => set({ modelCode: v })} /></WithAdd>
+              <MasterSelect canAdd master="brands" label="Brand" value={f.brandCode} onChange={(v) => set({ brandCode: v })} />
+              <MasterSelect canAdd prefill={{ brandCode: f.brandCode, categoryCode: f.categoryCode }} master="models" label="Model" value={f.modelCode} onChange={(v) => set({ modelCode: v })} />
               {input('serialNumber', 'Serial no', { max: 100 })}
               <LinkedAssets own={asset?.assetTag} value={f.linkedAssetTags} known={linkedAssets(asset?.linkedAssetsJson)} onChange={(v) => set({ linkedAssetTags: v })} error={err('linkedAssetTags')} />
               <label className="field af-full">
@@ -355,7 +338,7 @@ function AssetFormBody({ asset }: { asset?: AssetDetails }) {
 
           {section('purchase', (
             <>
-              <WithAdd master="vendors"><MasterSelect master="vendors" label="Vendor name" value={f.vendorCode} onChange={(v) => set({ vendorCode: v })} /></WithAdd>
+              <MasterSelect canAdd master="vendors" label="Vendor name" value={f.vendorCode} onChange={(v) => set({ vendorCode: v })} />
               {input('purchaseOrderNo', 'PO number', { max: 50 })}
               {input('invoiceNumber', 'Invoice no', { max: 50 })}
               {input('invoiceDate', 'Invoice date', { type: 'date' })}
@@ -378,7 +361,7 @@ function AssetFormBody({ asset }: { asset?: AssetDetails }) {
 
           {section('allotment', (
             <>
-              <WithAdd master="departments"><MasterSelect master="departments" label="Department" value={f.departmentCode} onChange={(v) => set({ departmentCode: v })} /></WithAdd>
+              <MasterSelect canAdd master="departments" label="Department" value={f.departmentCode} onChange={(v) => set({ departmentCode: v })} />
               <UserSelect value={f.assignedTo} required={allotted} known={asset?.assignedUserName ? { userName: asset.assignedUserName, displayName: asset.assignedUserDisplayName ?? asset.assignedUserName } : undefined} onChange={(v) => set({ assignedTo: v })} error={err('assignedTo')} />
               {input('remarks', 'Remarks', { max: 500, full: true, placeholder: 'For example: spare for the finance team' })}
             </>
@@ -386,8 +369,8 @@ function AssetFormBody({ asset }: { asset?: AssetDetails }) {
 
           {section('warranty', (
             <>
-              <MasterSelect master="vendors" label="Warranty vendor" value={f.warrantyVendorCode} onChange={(v) => set({ warrantyVendorCode: v })} />
-              <MasterSelect master="vendors" label="AMC vendor" value={f.amcVendorCode} onChange={(v) => set({ amcVendorCode: v })} />
+              <MasterSelect canAdd master="vendors" label="Warranty vendor" value={f.warrantyVendorCode} onChange={(v) => set({ warrantyVendorCode: v })} />
+              <MasterSelect canAdd master="vendors" label="AMC vendor" value={f.amcVendorCode} onChange={(v) => set({ amcVendorCode: v })} />
               {input('warrantyStart', 'Warranty start date', { type: 'date' })}
               {input('warrantyExpiry', 'Warranty end date', { type: 'date' })}
               {input('amcStart', 'AMC start date', { type: 'date' })}
@@ -400,25 +383,13 @@ function AssetFormBody({ asset }: { asset?: AssetDetails }) {
       </div>
 
       <div className="af-foot">
-        <button type="button" className="btn" disabled={tab === 'details'} onClick={() => step(-1)}>‹ Previous</button>
-        <button type="button" className="btn" disabled={tab === 'warranty'} onClick={() => step(1)}>Next ›</button>
+        <TabSteps tabs={SECTIONS} value={tab} onChange={setTab} />
         <span className="help">{missing ? 'Fill in the required fields: asset name, category and location' + (allotted ? ', and the user for an allotted status' : '') + '.' : asset ? 'Changes to status, location, department or user are added to the asset history.' : 'Ready to save.'}</span>
         <button type="button" className="btn" onClick={() => navigate(asset ? `/assets/${encodeURIComponent(asset.assetTag)}` : '/assets')}>Cancel</button>
-        {!asset && <button type="button" className="btn" disabled={save.isPending || missing} onClick={() => save.mutate(true)}>Save and add another</button>}
+        {!asset && <button type="button" className="btn af-more" disabled={save.isPending || missing} onClick={() => save.mutate(true)}>Save and add another</button>}
         <button type="button" className="btn primary" disabled={save.isPending || missing} onClick={() => save.mutate(false)}>{save.isPending ? 'Saving…' : asset ? 'Save changes' : 'Save asset'}</button>
       </div>
     </>
-  );
-}
-
-/** A master dropdown with a "+" that opens the master's own screen in a new tab, to add a missing entry. */
-function WithAdd({ master, children }: { master: MasterKind; children: ReactNode }) {
-  const home = MASTER_HOME[MASTER_LISTS[master]];
-  return (
-    <div className="af-withadd">
-      {children}
-      {home && <a className="btn af-icon af-add" href={home.to} target="_blank" rel="noreferrer" title={`Add in ${home.label} (opens a new tab)`} aria-label={`Add in ${home.label}`}>+</a>}
-    </div>
   );
 }
 

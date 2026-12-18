@@ -1,4 +1,5 @@
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
+import { createPortal } from 'react-dom';
 import { ApiError } from '../api/client';
 
 /** Shows an API failure with every server message and the reference id support needs. */
@@ -41,6 +42,9 @@ export function Dialog({ title, onClose, children, footer, variant = 'dialog' }:
     const first = panel.current?.querySelector<HTMLElement>('input, select, textarea, button:not([data-close])');
     (first ?? panel.current)?.focus();
     const onKey = (e: KeyboardEvent) => {
+      // A popup can open over another (the "+" on a dropdown); only the top one answers the keyboard.
+      const open = document.querySelectorAll('[role=dialog]');
+      if (open[open.length - 1] !== panel.current) return;
       if (e.key === 'Escape') close.current();
       if (e.key === 'Tab' && panel.current) {
         const items = [...panel.current.querySelectorAll<HTMLElement>('a[href], button:not(:disabled), input:not(:disabled), select:not(:disabled), textarea:not(:disabled)')];
@@ -57,7 +61,7 @@ export function Dialog({ title, onClose, children, footer, variant = 'dialog' }:
     };
   }, []);
 
-  return (
+  return createPortal(
     <div className={variant === 'drawer' ? 'backdrop' : 'backdrop center'} onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
       <div ref={panel} tabIndex={-1} role="dialog" aria-modal="true" aria-labelledby={id} className={variant === 'drawer' ? 'drawer' : variant === 'wide' ? 'dialog wide' : 'dialog'}>
         <div className="dialog-head">
@@ -67,7 +71,8 @@ export function Dialog({ title, onClose, children, footer, variant = 'dialog' }:
         <div className="dialog-body">{children}</div>
         {footer && <div className="dialog-foot">{footer}</div>}
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }
 

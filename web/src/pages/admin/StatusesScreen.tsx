@@ -81,7 +81,7 @@ export function StatusesScreen() {
   );
 }
 
-function StatusDialog({ item, parent, all, types, canManage, onClose }: { item: StatusItem | null; parent?: StatusItem; all: StatusItem[]; types: StatusTypeItem[]; canManage: boolean; onClose: () => void }) {
+export function StatusDialog({ item, parent, all, types, canManage, onClose, onSaved }: { item: StatusItem | null; parent?: StatusItem; all: StatusItem[]; types: StatusTypeItem[]; canManage: boolean; onClose: () => void; onSaved?: (code: string) => void }) {
   const queryClient = useQueryClient();
   const [tab, setTab] = useState<'details' | 'history'>('details');
   const [codeTouched, setCodeTouched] = useState(!!item);
@@ -111,6 +111,7 @@ function StatusDialog({ item, parent, all, types, canManage, onClose }: { item: 
       await queryClient.invalidateQueries({ queryKey: ['status-types'] });
       await queryClient.invalidateQueries({ queryKey: ['lookup'] });
       await queryClient.invalidateQueries({ queryKey: ['master-history'] });
+      onSaved?.(f.code);
       onClose();
     },
   });

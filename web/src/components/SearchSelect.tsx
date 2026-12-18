@@ -1,6 +1,7 @@
 import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 import { Link } from 'react-router';
 import { MASTER_HOME, MASTER_LISTS, SEARCH_TOP, isServerSearch, useLookupCodes, useLookupList, useLookupSearch, type MasterKind } from '../forms/masters';
+import { useQuickAdd, type QuickAddPrefill } from './QuickAddContext';
 import { useDebounced } from './ui';
 
 export interface SelectItem {
@@ -262,8 +263,11 @@ export function LookupSelect(props: LookupSelectProps) {
 const MASTER_NAMES: Record<MasterKind, string> = { locations: 'location', departments: 'department', categories: 'category', statuses: 'status', vendors: 'vendor', brands: 'brand', models: 'model' };
 
 /** A searchable dropdown fed by one of the shared masters (locations, departments, asset categories). */
-export function MasterSelect({ master, value, onChange, label, emptyLabel, required, disabled, exclude, id }: {
+export function MasterSelect({ master, value, onChange, label, emptyLabel, required, disabled, exclude, id, canAdd, prefill }: {
   master: MasterKind;
+  /** Shows a "+" that opens the master's "new" form in a popup and selects what was saved. For data entry, not filters. */
+  canAdd?: boolean;
+  prefill?: QuickAddPrefill;
   value: string;
   onChange: (code: string) => void;
   label?: string;
@@ -275,7 +279,7 @@ export function MasterSelect({ master, value, onChange, label, emptyLabel, requi
 }) {
   const autoId = useId();
   const inputId = id ?? autoId;
-  const control = (
+  const select = (
     <LookupSelect
       listCode={MASTER_LISTS[master]}
       id={inputId}
@@ -287,11 +291,34 @@ export function MasterSelect({ master, value, onChange, label, emptyLabel, requi
       placeholder={`Choose a ${MASTER_NAMES[master]}`}
     />
   );
+  const control = canAdd && !disabled ? <QuickAddRow master={master} prefill={prefill} onAdded={onChange}>{select}</QuickAddRow> : select;
   if (!label) return control;
   return (
     <div className="field">
       <label htmlFor={inputId}><span className="label">{label}</span>{required && <span className="req" aria-hidden="true">*</span>}</label>
       {control}
+    </div>
+  );
+}
+
+/** The master a dropdown list belongs to (SYS_LOCATIONS → locations), if it is one of the shared master lists. */
+export const masterOfList = (listCode: string | null | undefined): MasterKind | undefined =>
+  (Object.keys(MASTER_LISTS) as MasterKind[]).find((k) => MASTER_LISTS[k] === listCode);
+
+/**
+ * A dropdown with a "+" beside it that opens the master's "new" form in a popup; what is saved is selected.
+ * The "+" shows only to users who may add to that master.
+ */
+export function QuickAddRow({ master, prefill, onAdded, children }: { master: MasterKind; prefill?: QuickAddPrefill; onAdded: (code: string) => void; children: ReactNode }) {
+  const quick = useQuickAdd();
+  const [adding, setAdding] = useState(false);
+  if (!quick?.canAdd(master)) return <>{children}</>;
+  const noun = MASTER_NAMES[master];
+  return (
+    <div className="ms-add-row">
+      {children}
+      <button type="button" className="btn ms-add" title={`Add a new ${noun}`} aria-label={`Add a new ${noun}`} onClick={() => setAdding(true)}>+</button>
+      {adding && quick.render(master, prefill, onAdded, () => setAdding(false))}
     </div>
   );
 }

@@ -10,7 +10,8 @@ import { Tabs } from '../../components/Tabs';
 import { Dialog, ErrorAlert } from '../../components/ui';
 import { ActiveChip, CODE, CodeField } from './CategoriesScreen';
 
-const MANAGE = 'Platform.Organization.Manage';
+export const BRAND_MANAGE = 'Platform.Organization.Manage';
+const MANAGE = BRAND_MANAGE;
 
 /** Rows where any of the given texts contains the term (any case). */
 function hit(term: string, ...texts: (string | null | undefined)[]): boolean {
@@ -81,7 +82,7 @@ export function BrandsScreen() {
   );
 }
 
-function BrandDialog({ item, onClose }: { item: BrandItem | null; onClose: () => void }) {
+export function BrandDialog({ item, onClose, onSaved }: { item: BrandItem | null; onClose: () => void; onSaved?: (code: string) => void }) {
   const { can } = useAuth();
   const canManage = can(MANAGE);
   const queryClient = useQueryClient();
@@ -92,7 +93,7 @@ function BrandDialog({ item, onClose }: { item: BrandItem | null; onClose: () =>
     mutationFn: () => api.put(`/platform/brands/${encodeURIComponent(f.code)}`, {
       name: f.name.trim(), description: blank(f.description), isActive: f.isActive, rowVersion: item?.rowVersion ?? null,
     }),
-    onSuccess: async () => { await refreshMasters(queryClient, 'brands'); onClose(); },
+    onSuccess: async () => { await refreshMasters(queryClient, 'brands'); onSaved?.(f.code); onClose(); },
   });
   return (
     <Dialog title={item ? item.name : 'New brand'} onClose={onClose} variant="drawer"
@@ -175,14 +176,14 @@ export function ModelsScreen() {
   );
 }
 
-function ModelDialog({ item, onClose }: { item: ModelItem | null; onClose: () => void }) {
+export function ModelDialog({ item, brandCode, categoryCode, onClose, onSaved }: { item: ModelItem | null; brandCode?: string; categoryCode?: string; onClose: () => void; onSaved?: (code: string) => void }) {
   const { can } = useAuth();
   const canManage = can(MANAGE);
   const queryClient = useQueryClient();
   const [tab, setTab] = useState<'details' | 'history'>('details');
   const t = (v: string | null | undefined) => v ?? '';
   const [f, setF] = useState({
-    code: t(item?.code), name: t(item?.name), categoryCode: t(item?.categoryCode), brandCode: t(item?.brandCode),
+    code: t(item?.code), name: t(item?.name), categoryCode: t(item?.categoryCode ?? categoryCode), brandCode: t(item?.brandCode ?? brandCode),
     modelNumber: t(item?.modelNumber), description: t(item?.description), isActive: item?.isActive ?? true,
   });
   const blank = (s: string) => s.trim() || null;
@@ -191,7 +192,7 @@ function ModelDialog({ item, onClose }: { item: ModelItem | null; onClose: () =>
       name: f.name.trim(), categoryCode: blank(f.categoryCode), brandCode: blank(f.brandCode), modelNumber: blank(f.modelNumber),
       description: blank(f.description), isActive: f.isActive, rowVersion: item?.rowVersion ?? null,
     }),
-    onSuccess: async () => { await refreshMasters(queryClient, 'models'); onClose(); },
+    onSuccess: async () => { await refreshMasters(queryClient, 'models'); onSaved?.(f.code); onClose(); },
   });
   return (
     <Dialog title={item ? item.name : 'New model'} onClose={onClose} variant="drawer"
@@ -203,10 +204,10 @@ function ModelDialog({ item, onClose }: { item: ModelItem | null; onClose: () =>
           <div className="row2">
             <CodeField value={f.code} onChange={(code) => setF({ ...f, code })} locked={!!item} />
             <label className="field"><span className="label">Model name<span className="req">*</span></span><input className="input" value={f.name} disabled={!canManage} maxLength={200} onChange={(e) => setF({ ...f, name: e.target.value })} /></label>
-            <MasterSelect master="brands" label="Brand" emptyLabel="No brand" value={f.brandCode} disabled={!canManage} onChange={(v) => setF({ ...f, brandCode: v })} />
+            <MasterSelect canAdd master="brands" label="Brand" emptyLabel="No brand" value={f.brandCode} disabled={!canManage} onChange={(v) => setF({ ...f, brandCode: v })} />
             <label className="field"><span className="label">Model number</span><input className="input mono" value={f.modelNumber} disabled={!canManage} maxLength={100} onChange={(e) => setF({ ...f, modelNumber: e.target.value })} /></label>
           </div>
-          <MasterSelect master="categories" label="Category" emptyLabel="Any category" value={f.categoryCode} disabled={!canManage} onChange={(v) => setF({ ...f, categoryCode: v })} />
+          <MasterSelect canAdd master="categories" label="Category" emptyLabel="Any category" value={f.categoryCode} disabled={!canManage} onChange={(v) => setF({ ...f, categoryCode: v })} />
           <label className="field"><span className="label">Description</span><textarea className="textarea" value={f.description} disabled={!canManage} maxLength={1000} onChange={(e) => setF({ ...f, description: e.target.value })} /></label>
           <label className="check"><input type="checkbox" checked={f.isActive} disabled={!canManage} onChange={(e) => setF({ ...f, isActive: e.target.checked })} /> Active</label>
         </>

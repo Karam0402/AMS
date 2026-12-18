@@ -1,4 +1,5 @@
 /** Shapes returned by the platform API: users, roles, settings, organisation masters, logs and tenants. */
+import { api } from './client';
 
 export interface UserListItem {
   publicId: string;
@@ -83,6 +84,19 @@ export interface TenantSettings {
   securityLogRetentionDays: number;
   auditRetentionDays: number;
   rowVersion: string;
+}
+
+/** GET /platform/settings returns the values and the row version side by side; the screens use one flat object. */
+type TenantSettingsResponse = { values: Omit<TenantSettings, 'rowVersion'>; rowVersion: string } | TenantSettings;
+const flattenSettings = (data: TenantSettingsResponse): TenantSettings => ('values' in data ? { ...data.values, rowVersion: data.rowVersion } : data);
+
+export async function getTenantSettings(): Promise<TenantSettings> {
+  return flattenSettings(await api.get<TenantSettingsResponse>('/platform/settings'));
+}
+
+/** Saves the settings and returns them with the new row version, so a second save in a row is not refused. */
+export async function saveTenantSettings(settings: TenantSettings): Promise<TenantSettings> {
+  return flattenSettings(await api.put<TenantSettingsResponse>('/platform/settings', settings));
 }
 
 export type TreeMasterRoute = 'departments' | 'locations';

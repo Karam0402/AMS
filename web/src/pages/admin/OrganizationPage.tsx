@@ -218,7 +218,7 @@ function parseExtra(json: string | null | undefined): RecordData | null {
   }
 }
 
-function NodeDrawer({ master, code, parent, canManage, onClose }: { master: TreeMasterRoute; code: string | null; parent: string | null; canManage: boolean; onClose: () => void }) {
+export function NodeDrawer({ master, code, parent, canManage, onClose, onSaved }: { master: TreeMasterRoute; code: string | null; parent: string | null; canManage: boolean; onClose: () => void; onSaved?: (code: string) => void }) {
   const queryClient = useQueryClient();
   const [tab, setTab] = useState<'details' | 'history'>('details');
   const details = useQuery({ queryKey: ['tree-node', master, code], queryFn: () => api.get<TreeNodeDetails>(`/platform/${master}/${encodeURIComponent(code!)}`), enabled: !!code });
@@ -250,6 +250,7 @@ function NodeDrawer({ master, code, parent, canManage, onClose }: { master: Tree
       await queryClient.invalidateQueries({ queryKey: ['tree-table', master] });
       await queryClient.invalidateQueries({ queryKey: ['master-history'] });
       await queryClient.invalidateQueries({ queryKey: ['lookup'] });
+      onSaved?.(f!.code);
       onClose();
     },
   });

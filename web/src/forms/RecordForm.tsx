@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 import type { FormDefinition, FormField, RecordData } from '../api/types';
-import { LookupSelect } from '../components/SearchSelect';
+import { LookupSelect, QuickAddRow, masterOfList } from '../components/SearchSelect';
 import { fieldsOf, isRequired, isVisible, orderedSections } from './definition';
 
 interface Props {
@@ -102,13 +102,17 @@ function FieldInput({ field, value, required, error, onChange, readOnly }: Field
           {error && <span id={`${id}-err`} className="error-text">{error}</span>}
         </div>
       );
-    case 'dropdown':
-      control = (
+    case 'dropdown': {
+      const select = (
         <LookupSelect listCode={field.lookupList} id={id} invalid={!!error} describedBy={describedBy} disabled={readOnly}
           value={text} onChange={(code) => onChange(code || null)} emptyLabel={required ? undefined : (field.placeholder ?? 'None')}
           placeholder={field.placeholder ?? 'Choose…'} />
       );
+      // A dropdown on a shared master list (locations, vendors…) can add a missing entry in a popup.
+      const master = masterOfList(field.lookupList);
+      control = master && !readOnly ? <QuickAddRow master={master} onAdded={(code) => onChange(code)}>{select}</QuickAddRow> : select;
       break;
+    }
     case 'multiselect': {
       const selected = Array.isArray(value) ? value.map(String) : [];
       control = (

@@ -87,7 +87,7 @@ export function CategoriesScreen() {
   );
 }
 
-function CategoryDialog({ item, parent, all, onClose }: { item: CategoryItem | null; parent?: string; all: CategoryItem[]; onClose: () => void }) {
+export function CategoryDialog({ item, parent, all, onClose, onSaved }: { item: CategoryItem | null; parent?: string; all: CategoryItem[]; onClose: () => void; onSaved?: (code: string) => void }) {
   const { can } = useAuth();
   const canManage = can('Asset.Masters.Manage');
   const queryClient = useQueryClient();
@@ -109,7 +109,7 @@ function CategoryDialog({ item, parent, all, onClose }: { item: CategoryItem | n
       isActive: f.isActive,
       rowVersion: item?.rowVersion ?? null,
     }),
-    onSuccess: async () => { await queryClient.invalidateQueries({ queryKey: ['asset-categories'] }); await queryClient.invalidateQueries({ queryKey: ['lookup'] }); await queryClient.invalidateQueries({ queryKey: ['master-history'] }); onClose(); },
+    onSuccess: async () => { await queryClient.invalidateQueries({ queryKey: ['asset-categories'] }); await queryClient.invalidateQueries({ queryKey: ['lookup'] }); await queryClient.invalidateQueries({ queryKey: ['master-history'] }); onSaved?.(f.code); onClose(); },
   });
   // A category cannot sit under itself or its own children, and the tree stops at five levels.
   const descendants = new Set<string>();

@@ -298,8 +298,8 @@ function MoveDialog({ asset, action, onClose, onDone }: { asset: AssetDetails; a
       {(action === 'Allocate' || action === 'Transfer') && <UserPicker label="Person" value={userName} onChange={setUserName}  />}
       {(action === 'Allocate' || action === 'Transfer' || action === 'Return') && (
         <div className="row2">
-          <MasterSelect master="locations" label={action === 'Return' ? 'Store location' : 'Location'} value={locationCode} onChange={setLocationCode} />
-          {action !== 'Return' && <MasterSelect master="departments" label="Department" value={departmentCode} onChange={setDepartmentCode} />}
+          <MasterSelect canAdd master="locations" label={action === 'Return' ? 'Store location' : 'Location'} value={locationCode} onChange={setLocationCode} />
+          {action !== 'Return' && <MasterSelect canAdd master="departments" label="Department" value={departmentCode} onChange={setDepartmentCode} />}
         </div>
       )}
       {action === 'StatusChange' && (
