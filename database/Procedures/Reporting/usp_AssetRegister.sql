@@ -15,7 +15,7 @@ BEGIN
         THROW 53001, 'TENANT_MISMATCH|The request tenant does not match the connection tenant.', 1;
     SET @MaxRows = CASE WHEN @MaxRows IS NULL OR @MaxRows < 1 OR @MaxRows > 100000 THEN 100000 ELSE @MaxRows END;
     SELECT TOP (@MaxRows) a.AssetTag, a.Name, c.Name AS Category, t.Name AS AssetType, a.Classification, a.SerialNumber, a.Manufacturer, a.Model,
-           a.Status, a.Condition, l.Name AS Location, d.Name AS Department, u.DisplayName AS AssignedTo, v.Name AS Vendor,
+           a.Status, COALESCE(cn.Name, a.Condition) AS Condition, l.Name AS Location, d.Name AS Department, u.DisplayName AS AssignedTo, v.Name AS Vendor,
            a.PurchaseDate, a.PurchaseCost, a.CurrencyCode AS Currency, a.InvoiceNumber, a.WarrantyExpiry, a.CreatedAt AS RegisteredAt
     FROM Asset.Asset a
     INNER JOIN Core.Category c ON c.CategoryId = a.CategoryId
@@ -24,6 +24,7 @@ BEGIN
     LEFT JOIN Core.Department d ON d.DepartmentId = a.DepartmentId
     LEFT JOIN Security.UserAccount u ON u.UserId = a.AssignedUserId
     LEFT JOIN Core.Vendor v ON v.VendorId = a.VendorId
+    LEFT JOIN Core.Condition cn ON cn.TenantId = a.TenantId AND cn.Code = a.Condition
     WHERE a.TenantId = @TenantId AND a.IsDeleted = 0
       AND (@Status IS NULL OR a.Status = @Status)
       AND (@LocationCode IS NULL OR a.LocationId IN (SELECT LocationId FROM Reporting.fn_LocationTree(@TenantId, @LocationCode)))

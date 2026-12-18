@@ -1,16 +1,25 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { NavLink, useLocation } from 'react-router';
-import { useAuth } from '../auth/AuthContext';
+import { useQuery } from '@tanstack/react-query';
+import { api } from '../api/client';
+import { useT } from '../i18n';
+
+/** One option of the user's menu, as GET /platform/menu returns it (Core.Menu). */
+export interface MenuNode { code: string; label: string; route?: string | null; icon?: string | null; exactMatch: boolean; children: MenuNode[] }
+
+/** The top-level menu shown as Quick links. */
+const QUICK = 'QUICK';
 
 /*
   The main menu: a search box, quick links, then sections that fold open. A section opens by itself when it holds the
-  current page; which sections are open is remembered on this device. Typing in the search box shows every matching
+  current page; every other section starts folded after sign-in, and what the user opens is kept until they sign out. Typing in the search box shows every matching
   page across sections.
 */
 
 type Item = { to: string; label: string; icon?: ReactNode; end?: boolean; show: boolean; children?: Item[] };
 type Section = { key: string; label: string; icon: ReactNode; items: Item[] };
 
+/** Open sections for this sign-in only (signIn and signOut in api/client clear it). */
 const STORE = 'ams.nav.open';
 
 const svg = (d: ReactNode) => (
@@ -49,6 +58,7 @@ export const Icons = {
   flag: svg(<><path d="M5 21V4" /><path d="M5 4h11l-2 4 2 4H5" /></>),
   truck: svg(<><path d="M3 6h11v10H3z" /><path d="M14 9h4l3 3v4h-7" /><circle cx="7" cy="18" r="2" /><circle cx="17" cy="18" r="2" /></>),
   award: svg(<><circle cx="12" cy="9" r="6" /><path d="m8.5 14-1.5 7 5-3 5 3-1.5-7" /></>),
+  gauge: svg(<><path d="M4 17a8 8 0 1 1 16 0" /><path d="m12 17 4-5" /><circle cx="12" cy="17" r="1.2" /></>),
   cube: svg(<><path d="M12 3 4 7v10l8 4 8-4V7z" /><path d="m4 7 8 4 8-4M12 11v10" /></>),
   globe: svg(<><circle cx="12" cy="12" r="9" /><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18" /></>),
   taxSearch: svg(<><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" /><path d="M9 13l4-4" /><circle cx="9.2" cy="9.2" r=".6" fill="currentColor" /><circle cx="12.8" cy="12.8" r=".6" fill="currentColor" /></>),
@@ -59,12 +69,14 @@ export const Icons = {
   barcode: svg(<><path d="M4 5v14M7 5v14M11 5v14M14 5v14M17 5v14M20 5v14" strokeWidth="1.6" /><path d="M8.5 5v14M18.5 5v14" strokeWidth="1" /></>),
   timer: svg(<><circle cx="12" cy="13" r="8" /><path d="M12 9v4l2.5 2.5M9 2h6M12 2v3" /></>),
   workflow: svg(<><rect x="3" y="3" width="6" height="6" rx="1.5" /><rect x="15" y="15" width="6" height="6" rx="1.5" /><path d="M6 9v4a3 3 0 0 0 3 3h6" /><path d="m13 14 2 2-2 2" /></>),
+  language: svg(<><path d="M4 5h8M8 3v2M5.5 5c.8 3 3 5.5 5.5 6.5M10.5 5c-.8 3-3 5.5-5.5 6.5" /><path d="m12 21 4-9 4 9M13.5 18h5" /></>),
+  currency: svg(<><circle cx="12" cy="12" r="9" /><path d="M15 9.5c-.6-1-1.7-1.5-3-1.5-1.7 0-3 .9-3 2s1.3 1.8 3 2 3 .9 3 2-1.3 2-3 2c-1.3 0-2.4-.5-3-1.5M12 6.5V8M12 16v1.5" /></>),
   search: <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" /></svg>,
   chevron: <svg className="nav-chevron" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6" /></svg>,
 };
 
 function readOpen(): Record<string, boolean> {
-  try { return JSON.parse(localStorage.getItem(STORE) ?? '{}') as Record<string, boolean>; } catch { return {}; }
+  try { return JSON.parse(sessionStorage.getItem(STORE) ?? '{}') as Record<string, boolean>; } catch { return {}; }
 }
 
 /**
@@ -72,75 +84,19 @@ function readOpen(): Record<string, boolean> {
   with that section's pages; the search icon expands the menu and puts the cursor in the search box.
 */
 export function SideNav({ collapsed = false, onExpand }: { collapsed?: boolean; onExpand?: () => void }) {
-  const { can } = useAuth();
   const location = useLocation();
-  const any = (...p: string[]) => p.some(can);
-
-  const quick: (Item & { icon: ReactNode })[] = [
-    { to: '/tickets?raise=1', label: 'Raise a ticket', icon: Icons.ticket, show: any('Ticket.Tickets.Raise', 'Ticket.Tickets.Work') },
-    { to: '/dashboard', label: 'Dashboard', icon: Icons.dashboard, show: can('Reporting.Reports.View') },
-    { to: '/assets', label: 'Asset register', icon: Icons.laptop, end: true, show: can('Asset.Assets.Read') },
-  ].filter((i) => i.show);
-
-  const sections: Section[] = ([
-    { key: 'assets', label: 'Asset management', icon: Icons.laptop, items: [
-      { to: '/assets', label: 'Asset register', end: true, icon: Icons.laptop, show: can('Asset.Assets.Read') },
-      { to: '/assets/new', label: 'Add asset', icon: Icons.laptopPlus, show: can('Asset.Assets.Manage') },
-    ] },
-    { key: 'maintenance', label: 'Schedules & maintenance', icon: Icons.spanner, items: [
-      { to: '/maintenance/work-orders', label: 'Work orders', icon: Icons.clipboardCheck, show: any('Maintenance.WorkOrders.Read', 'Maintenance.WorkOrders.Manage', 'Maintenance.WorkOrders.Execute') },
-      { to: '/maintenance/plans', label: 'Maintenance plans', icon: Icons.calendar, show: any('Maintenance.WorkOrders.Read', 'Maintenance.WorkOrders.Manage', 'Maintenance.WorkOrders.Execute') },
-    ] },
-    { key: 'desk', label: 'Help desk', icon: Icons.help, items: [
-      { to: '/tickets', label: 'Tickets', end: true, icon: Icons.ticket, show: any('Ticket.Tickets.Read', 'Ticket.Tickets.Work', 'Ticket.Tickets.Raise') },
-      { to: '/tickets/settings', label: 'Desk Settings', icon: Icons.headset, show: can('Ticket.Settings.Manage'), children: [
-        { to: '/tickets/settings/sla', label: 'SLA Targets', icon: Icons.timer, show: can('Ticket.Settings.Manage') },
-        { to: '/tickets/settings/workflow', label: 'Workflow', icon: Icons.workflow, show: can('Ticket.Settings.Manage') },
-      ] },
-    ] },
-    { key: 'audit', label: 'Asset audit', icon: Icons.scan, items: [
-      { to: '/audits', label: 'Audit campaigns', icon: Icons.scan, show: any('Audit.Campaigns.Read', 'Audit.Campaigns.Manage', 'Audit.Campaigns.Conduct', 'Audit.Campaigns.Approve') },
-    ] },
-    { key: 'reports', label: 'Reports', icon: Icons.report, items: [
-      { to: '/dashboard', label: 'Dashboard', icon: Icons.dashboard, show: can('Reporting.Reports.View') },
-      { to: '/reports', label: 'All reports', icon: Icons.chart, show: can('Reporting.Reports.View') },
-    ] },
-    { key: 'config', label: 'Configuration', icon: Icons.sliders, items: [
-      { to: '/records', label: 'Application setting', icon: Icons.appSetting, show: true },
-      { to: '/forms', label: 'Forms', icon: Icons.form, show: can('Configuration.Forms.View') },
-      { to: '/lists', label: 'Dropdown lists', icon: Icons.list, show: can('Configuration.Forms.View') },
-    ] },
-    { key: 'admin', label: 'Administration', icon: Icons.shield, items: [
-      { to: '/admin/manage-user', label: 'Manage User', icon: Icons.userCog, show: any('Platform.Users.Read', 'Platform.Roles.Read'), children: [
-        { to: '/admin/users', label: 'Users', icon: Icons.user, show: can('Platform.Users.Read') },
-        { to: '/admin/roles', label: 'Roles', icon: Icons.key, show: can('Platform.Roles.Read') },
-      ] },
-      { to: '/admin/masters', label: 'Application Master', icon: Icons.database, show: can('Platform.Organization.Read'), children: [
-        { to: '/admin/masters/locations', label: 'Locations', icon: Icons.pin, show: can('Platform.Organization.Read') },
-        { to: '/admin/masters/departments', label: 'Departments', icon: Icons.team, show: can('Platform.Organization.Read') },
-        { to: '/admin/masters/categories', label: 'Categories', icon: Icons.tag, show: can('Platform.Organization.Read') },
-        { to: '/admin/masters/statuses', label: 'Statuses', icon: Icons.flag, show: can('Platform.Organization.Read') },
-        { to: '/admin/masters/vendors', label: 'Vendors', icon: Icons.truck, show: can('Platform.Organization.Read') },
-        { to: '/admin/masters/brands', label: 'Brands', icon: Icons.award, show: can('Platform.Organization.Read') },
-        { to: '/admin/masters/models', label: 'Models', icon: Icons.cube, show: can('Platform.Organization.Read') },
-        { to: '/admin/masters/companies', label: 'Companies', icon: Icons.building, show: can('Platform.Organization.Read') },
-      ] },
-      { to: '/admin/tax', label: 'Manage Tax', icon: Icons.taxSearch, show: can('Platform.Organization.Read'), children: [
-        { to: '/admin/tax/rates', label: 'Tax Rates', icon: Icons.percent, show: can('Platform.Organization.Read') },
-        { to: '/admin/tax/groups', label: 'Tax Groups', icon: Icons.layers, show: can('Platform.Organization.Read') },
-      ] },
-      { to: '/admin/templates', label: 'Template', icon: Icons.template, show: can('Platform.Organization.Read'), children: [
-        { to: '/admin/templates/barcode', label: 'Barcode Templates', icon: Icons.barcode, show: can('Platform.Organization.Read') },
-      ] },
-      { to: '/admin/settings', label: 'Organisation settings', icon: Icons.gear, show: can('Platform.Tenant.Manage') },
-    ] },
-    { key: 'logs', label: 'System logs', icon: Icons.logs, items: [
-      { to: '/admin/logs', label: 'Logs and audit', icon: Icons.logs, show: any('Platform.Logs.Read', 'Platform.Audit.Read') },
-    ] },
-    { key: 'platform', label: 'Platform', icon: Icons.building, items: [
-      { to: '/system/tenants', label: 'Organisations', icon: Icons.globe, show: can('System.Tenants.Manage') },
-    ] },
-  ] as Section[]).map((s) => ({ ...s, items: s.items.map((i) => (i.children ? { ...i, children: i.children.filter((c) => c.show) } : i)).filter((i) => i.show && (!i.children || i.children.length > 0)) })).filter((s) => s.items.length > 0);
+  const t = useT();
+  // The menu comes from the server: the organisation's products and the user's permissions decide what is in it.
+  const menu = useQuery({ queryKey: ['my-menu'], queryFn: () => api.get<MenuNode[]>('/platform/menu'), staleTime: 5 * 60_000 });
+  const icon = (name?: string | null) => (name ? (Icons as Record<string, ReactNode>)[name] : undefined);
+  const toItem = (n: MenuNode): Item => ({ to: n.route ?? `#${n.code}`, label: t(`menu.${n.code}`, n.label), icon: icon(n.icon), end: n.exactMatch, show: true });
+  const roots = menu.data ?? [];
+  const quick: (Item & { icon: ReactNode })[] = (roots.find((r) => r.code === QUICK)?.children ?? [])
+    .filter((n) => n.route).map((n) => ({ ...toItem(n), icon: icon(n.icon) ?? Icons.star }));
+  const sections: Section[] = roots.filter((r) => r.code !== QUICK).map((r) => ({
+    key: r.code.toLowerCase(), label: t(`menu.${r.code}`, r.label), icon: icon(r.icon) ?? Icons.list,
+    items: r.children.map((c) => ({ ...toItem(c), children: c.children.length > 0 ? c.children.map(toItem) : undefined })),
+  }));
   const leaves = (s: Section) => s.items.flatMap((i) => i.children ?? [i]);
   const matchPath = (i: Item) => (i.end ? location.pathname === i.to : location.pathname.startsWith(i.to));
 
@@ -155,9 +111,9 @@ export function SideNav({ collapsed = false, onExpand }: { collapsed?: boolean; 
     if (current && open[current] === undefined) setOpen((o) => ({ ...o, [current]: true }));
     if (currentGroup && open[currentGroup] === undefined) setOpen((o) => ({ ...o, [currentGroup]: true }));
   }, [current, currentGroup, open]);
-  useEffect(() => { localStorage.setItem(STORE, JSON.stringify(open)); }, [open]);
+  useEffect(() => { try { sessionStorage.setItem(STORE, JSON.stringify(open)); } catch { /* storage unavailable */ } }, [open]);
 
-  const quickOpen = open.quick ?? true;
+  const quickOpen = open.quick ?? false;
   const toggle = (key: string, fallback = false) => setOpen((o) => ({ ...o, [key]: !(o[key] ?? fallback) }));
   const link = ({ isActive }: { isActive: boolean }) => (isActive ? 'nav-item active' : 'nav-item');
 
@@ -187,7 +143,7 @@ export function SideNav({ collapsed = false, onExpand }: { collapsed?: boolean; 
     const railLink = ({ isActive }: { isActive: boolean }) => (isActive ? 'rail-btn active' : 'rail-btn');
     return (
       <div className="rail" ref={railRef}>
-        <button type="button" className="rail-btn" title="Search the menu" aria-label="Search the menu" onClick={() => { setFocusSearch(true); onExpand?.(); }}>{Icons.search}</button>
+        <button type="button" className="rail-btn" title={t('nav.searchMenu', 'Search the menu')} aria-label={t('nav.searchMenu', 'Search the menu')} onClick={() => { setFocusSearch(true); onExpand?.(); }}>{Icons.search}</button>
         {quick.map((q) => (
           <NavLink key={q.to} to={q.to} end={q.end} className={q.to.includes('?') ? 'rail-btn' : railLink} title={q.label} aria-label={q.label}>{q.icon}</NavLink>
         ))}
@@ -219,13 +175,13 @@ export function SideNav({ collapsed = false, onExpand }: { collapsed?: boolean; 
     <>
       <label className="nav-search">
         {Icons.search}
-        <input ref={searchRef} type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search" aria-label="Search the menu"
+        <input ref={searchRef} type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder={t('nav.search', 'Search')} aria-label={t('nav.searchMenu', 'Search the menu')}
           onKeyDown={(e) => { if (e.key === 'Escape') setQuery(''); }} />
       </label>
 
       {term ? (
-        <div className="nav-results" role="list" aria-label="Menu search results">
-          {matches.length === 0 && <p className="nav-empty">No page matches “{query.trim()}”.</p>}
+        <div className="nav-results" role="list" aria-label={t('nav.results', 'Menu search results')}>
+          {matches.length === 0 && <p className="nav-empty">{t('nav.noMatch', 'No page matches “{{query}}”.', { query: query.trim() })}</p>}
           {matches.map((m) => (
             <NavLink key={m.section.key + m.to} to={m.to} end={m.end} className={link} role="listitem" onClick={() => setQuery('')}>
               {m.icon ?? m.section.icon}<span>{m.label}<small>{m.group ? `${m.section.label} › ${m.group}` : m.section.label}</small></span>
@@ -237,7 +193,7 @@ export function SideNav({ collapsed = false, onExpand }: { collapsed?: boolean; 
           {quick.length > 0 && (
             <div className="nav-section">
               <button type="button" className="nav-head quick" aria-expanded={quickOpen} onClick={() => toggle('quick', true)}>
-                {Icons.star}<span>Quick links</span>{Icons.chevron}
+                {Icons.star}<span>{t('menu.QUICK', 'Quick links')}</span>{Icons.chevron}
               </button>
               {quickOpen && (
                 <div className="nav-quick">

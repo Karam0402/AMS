@@ -18,6 +18,10 @@ public interface IRoleService
     Task<Result> DeleteAsync(string code, string? rowVersion, CancellationToken cancellationToken);
 
     Task<Result<IReadOnlyList<PermissionInfo>>> ListPermissionsAsync(CancellationToken cancellationToken);
+
+    Task<Result<IReadOnlyList<ProductLevels>>> ListProductLevelsAsync(CancellationToken cancellationToken);
+
+    Task<Result<EffectiveAccess>> GetEffectiveAccessAsync(Guid userId, CancellationToken cancellationToken);
 }
 
 /// <summary>Roles and the permission catalogue. Escalation and system-role guards live in the stored procedures.</summary>
@@ -52,7 +56,11 @@ public sealed partial class RoleService(
 
         var permissions = request.Permissions.Select(p => p.Trim()).Distinct(StringComparer.Ordinal).ToList();
         var description = string.IsNullOrWhiteSpace(request.Description) ? null : request.Description.Trim();
-        var created = await roles.SaveAsync(normalized, request.Name.Trim(), description, permissions, expected, cancellationToken).ConfigureAwait(false);
+        var products = request.Products?
+            .Where(p => p.Level > 0)
+            .Select(p => new RoleProductLevel(p.Product.Trim().ToUpperInvariant(), p.Level))
+            .ToList();
+        var created = await roles.SaveAsync(normalized, request.Name.Trim(), description, permissions, products, expected, cancellationToken).ConfigureAwait(false);
         permissionCache.InvalidateTenant(TenantId);
         await LogAsync(SecurityEventTypes.RoleSaved, $"{(created ? "Created" : "Updated")} role {normalized} with {permissions.Count} permissions", cancellationToken).ConfigureAwait(false);
         return await roles.GetAsync(normalized, cancellationToken).ConfigureAwait(false);
@@ -78,6 +86,12 @@ public sealed partial class RoleService(
 
     public async Task<Result<IReadOnlyList<PermissionInfo>>> ListPermissionsAsync(CancellationToken cancellationToken) =>
         Result<IReadOnlyList<PermissionInfo>>.Success(await roles.ListPermissionsAsync(cancellationToken).ConfigureAwait(false));
+
+    public async Task<Result<IReadOnlyList<ProductLevels>>> ListProductLevelsAsync(CancellationToken cancellationToken) =>
+        Result<IReadOnlyList<ProductLevels>>.Success(await roles.ListProductLevelsAsync(cancellationToken).ConfigureAwait(false));
+
+    public async Task<Result<EffectiveAccess>> GetEffectiveAccessAsync(Guid userId, CancellationToken cancellationToken) =>
+        Result<EffectiveAccess>.Success(await roles.GetEffectiveAccessAsync(userId, cancellationToken).ConfigureAwait(false));
 
     internal static bool TryNormalize(string? code, out string normalized)
     {

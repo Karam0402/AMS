@@ -149,7 +149,7 @@ public class AssetTests(AmsApiFixture fixture)
 
         var repair = await DataAsync(await c.PostAsJsonAsync($"/api/v1/asset/assets/{tag}/return", new { condition = "Damaged" }));
         Assert.Equal("InStore", repair.GetProperty("status").GetString());
-        Assert.Equal("Damaged", repair.GetProperty("condition").GetString());
+        Assert.Equal("DAMAGED", repair.GetProperty("condition").GetString());
         Assert.True(repair.GetProperty("assignedUserName").ValueKind == JsonValueKind.Null);
 
         var inRepair = await DataAsync(await c.PostAsJsonAsync($"/api/v1/asset/assets/{tag}/status", new { status = "InRepair", rowVersion = repair.GetProperty("rowVersion").GetString() }));

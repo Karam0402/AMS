@@ -23,6 +23,10 @@ public interface IOrganizationService
 
     Task<Result<Saved>> SaveBrandAsync(string code, SaveBrandRequest request, CancellationToken cancellationToken);
 
+    Task<Result<IReadOnlyList<ConditionItem>>> ListConditionsAsync(bool includeInactive, CancellationToken cancellationToken);
+
+    Task<Result<Saved>> SaveConditionAsync(string code, SaveConditionRequest request, CancellationToken cancellationToken);
+
     Task<Result<IReadOnlyList<LabelTemplateItem>>> ListLabelTemplatesAsync(string? sourceType, string? formCode, bool includeInactive, CancellationToken cancellationToken);
 
     Task<Result<Saved>> SaveLabelTemplateAsync(string code, SaveLabelTemplateRequest request, CancellationToken cancellationToken);
@@ -130,6 +134,27 @@ public sealed partial class OrganizationService(IOrganizationRepository reposito
         }
 
         var created = await repository.SaveBrandAsync(normalized, request, expected, cancellationToken).ConfigureAwait(false);
+        return new Saved(normalized, created);
+    }
+
+    public async Task<Result<IReadOnlyList<ConditionItem>>> ListConditionsAsync(bool includeInactive, CancellationToken cancellationToken) =>
+        Result<IReadOnlyList<ConditionItem>>.Success(await repository.ListConditionsAsync(includeInactive, cancellationToken).ConfigureAwait(false));
+
+    public async Task<Result<Saved>> SaveConditionAsync(string code, SaveConditionRequest request, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        // Condition codes are stored on every asset (Asset.Asset.Condition), which holds at most 20 characters.
+        if (!TryCode(code, out var normalized) || normalized.Length > 20)
+        {
+            return InvalidCode;
+        }
+
+        if (!TryRowVersion(request.RowVersion, out var expected))
+        {
+            return InvalidRowVersion;
+        }
+
+        var created = await repository.SaveConditionAsync(normalized, request, expected, cancellationToken).ConfigureAwait(false);
         return new Saved(normalized, created);
     }
 

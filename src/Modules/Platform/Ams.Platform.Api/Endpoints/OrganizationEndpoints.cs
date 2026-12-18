@@ -75,6 +75,22 @@ internal static class OrganizationEndpoints
             .WithSummary("Create or update a brand. Deactivate instead of delete.")
             .Produces<ApiResponse<Saved>>();
 
+        // Conditions (New, Good, Damaged ...) are picked on asset and audit screens, so anyone signed in can read them.
+        platform.MapGet("/conditions", async (bool? includeInactive, IOrganizationService service, HttpContext http, IRequestContext ctx, CancellationToken ct) =>
+                (await service.ListConditionsAsync(includeInactive ?? false, ct)).ToHttpResult(http, ctx))
+            .RequireAuthorization()
+            .WithName("Platform.Conditions.List")
+            .WithSummary("The organisation's asset conditions, in display order, with asset counts and last change.")
+            .Produces<ApiResponse<IReadOnlyList<ConditionItem>>>();
+
+        platform.MapPut("/conditions/{code}", async (string code, SaveConditionRequest request, IOrganizationService service, HttpContext http, IRequestContext ctx, CancellationToken ct) =>
+                (await service.SaveConditionAsync(code, request, ct)).ToHttpResult(http, ctx))
+            .Validate<SaveConditionRequest>()
+            .RequirePermission(Manage)
+            .WithName("Platform.Conditions.Save")
+            .WithSummary("Create or update an asset condition. Deactivate instead of delete.")
+            .Produces<ApiResponse<Saved>>();
+
         platform.MapGet("/models", async (bool? includeInactive, IOrganizationService service, HttpContext http, IRequestContext ctx, CancellationToken ct) =>
                 (await service.ListModelsAsync(includeInactive ?? false, ct)).ToHttpResult(http, ctx))
             .RequireAuthorization()

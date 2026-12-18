@@ -8,6 +8,7 @@ import { QuickAddContext, type QuickAddApi, type QuickAddPrefill } from '../comp
 import type { MasterKind } from './masters';
 import { BRAND_MANAGE, BrandDialog, ModelDialog } from '../pages/admin/BrandModelScreens';
 import { CategoryDialog } from '../pages/admin/CategoriesScreen';
+import { CONDITION_MANAGE, ConditionDialog } from '../pages/admin/ConditionsScreen';
 import { NodeDrawer } from '../pages/admin/OrganizationPage';
 import { StatusDialog } from '../pages/admin/StatusesScreen';
 import { VENDOR_MANAGE, VendorDialog } from '../pages/admin/VendorsScreen';
@@ -21,6 +22,7 @@ export const QUICK_ADD_PERMISSION: Record<MasterKind, string> = {
   departments: 'Platform.Organization.Manage',
   brands: BRAND_MANAGE,
   models: BRAND_MANAGE,
+  conditions: CONDITION_MANAGE,
 };
 
 /** Gives every master dropdown in the app its "+" popup (shown only to users who may add to that master). */
@@ -44,6 +46,7 @@ function QuickAddDialog({ master, context, onSaved, onClose }: { master: MasterK
     case 'vendors': return <VendorDialog item={null} onSaved={onSaved} onClose={onClose} />;
     case 'brands': return <BrandDialog item={null} onSaved={onSaved} onClose={onClose} />;
     case 'models': return <ModelDialog item={null} brandCode={context?.brandCode} categoryCode={context?.categoryCode} onSaved={onSaved} onClose={onClose} />;
+    case 'conditions': return <ConditionDialog item={null} onSaved={onSaved} onClose={onClose} />;
     case 'locations':
     case 'departments': return <NodeDrawer master={master} code={null} parent={null} canManage onSaved={onSaved} onClose={onClose} />;
   }

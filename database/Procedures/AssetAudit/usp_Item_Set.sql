@@ -22,8 +22,7 @@ BEGIN
     IF @TenantId IS NULL OR @TenantId <> CAST(SESSION_CONTEXT(N'TenantId') AS INT)
         THROW 53001, 'TENANT_MISMATCH|The request tenant does not match the connection tenant.', 1;
     IF @Result NOT IN ('Found', 'Missing', 'Pending') THROW 50716, 'INVALID_RESULT|Result must be Found, Missing or Pending.', 1;
-    IF @Condition IS NOT NULL AND @Condition NOT IN ('New', 'Good', 'Fair', 'Poor', 'Damaged')
-        THROW 50714, 'INVALID_CONDITION|Condition must be New, Good, Fair, Poor or Damaged.', 1;
+    EXEC Core.usp_Condition_Check @Condition = @Condition, @TenantId = @TenantId, @UserId = @UserId;
     IF @ChecklistJson IS NOT NULL AND ISJSON(@ChecklistJson) = 0 THROW 50715, 'INVALID_CHECKLIST|The checklist is not valid.', 1;
     DECLARE @LocationId INT = NULL, @FoundUserId BIGINT = NULL;
     IF @LocationCode IS NOT NULL
@@ -66,7 +65,7 @@ BEGIN
     UPDATE AssetAudit.AuditItem
     SET LocationMismatch = CASE WHEN AssetId IS NOT NULL AND FoundLocationId IS NOT NULL AND ISNULL(ExpectedLocationId, -1) <> FoundLocationId THEN 1 ELSE 0 END,
         OwnerMismatch = CASE WHEN AssetId IS NOT NULL AND FoundUserId IS NOT NULL AND ISNULL(ExpectedUserId, -1) <> FoundUserId THEN 1 ELSE 0 END,
-        IsDamaged = CASE WHEN Condition IN ('Poor', 'Damaged') THEN 1 ELSE 0 END
+        IsDamaged = CASE WHEN EXISTS (SELECT 1 FROM Core.Condition AS cn WHERE cn.TenantId = @TenantId AND cn.Code = AssetAudit.AuditItem.Condition AND cn.IsDamaged = 1) THEN 1 ELSE 0 END
     WHERE ItemId = @ItemId;
     COMMIT;
 END;

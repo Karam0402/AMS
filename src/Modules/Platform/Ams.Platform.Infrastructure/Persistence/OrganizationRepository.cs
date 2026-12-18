@@ -85,6 +85,23 @@ internal sealed class OrganizationRepository(IStoredProcedureExecutor sp) : IOrg
             }),
             cancellationToken).ConfigureAwait(false);
 
+    public Task<IReadOnlyList<ConditionItem>> ListConditionsAsync(bool includeInactive, CancellationToken cancellationToken) =>
+        sp.QueryAsync<ConditionItem>(new SpCommand("Core.usp_Condition_List", new { IncludeInactive = includeInactive }), cancellationToken);
+
+    public async Task<bool> SaveConditionAsync(string code, SaveConditionRequest request, byte[]? expectedRowVersion, CancellationToken cancellationToken) =>
+        await sp.QuerySingleOrDefaultAsync<bool>(
+            new SpCommand("Core.usp_Condition_Save", new
+            {
+                Code = code,
+                Name = request.Name.Trim(),
+                Description = Text(request.Description),
+                request.IsDamaged,
+                request.SortOrder,
+                request.IsActive,
+                ExpectedRowVer = expectedRowVersion,
+            }),
+            cancellationToken).ConfigureAwait(false);
+
     public Task<IReadOnlyList<ModelItem>> ListModelsAsync(bool includeInactive, CancellationToken cancellationToken) =>
         sp.QueryAsync<ModelItem>(new SpCommand("Core.usp_Model_List", new { IncludeInactive = includeInactive }), cancellationToken);
 

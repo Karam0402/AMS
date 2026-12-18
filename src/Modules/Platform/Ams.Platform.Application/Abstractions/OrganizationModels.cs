@@ -153,6 +153,26 @@ public sealed class BrandItem
     public string RowVersion => Ams.SharedKernel.Api.RowVersion.Encode(RowVer);
 }
 
+/// <summary>An asset condition (New, Good, Damaged ...). Flat, in display order. IsDamaged: audits report it as damaged.</summary>
+public sealed class ConditionItem
+{
+    public required string Code { get; init; }
+    public required string Name { get; init; }
+    public string? Description { get; init; }
+    public bool IsDamaged { get; init; }
+    public int SortOrder { get; init; }
+    public bool IsActive { get; init; }
+    public int AssetCount { get; init; }
+    public string? ChangedBy { get; init; }
+    public DateTime? ChangedAt { get; init; }
+
+    /// <summary>The row version as SQL Server returns it; clients see <see cref="RowVersion"/>.</summary>
+    [System.Text.Json.Serialization.JsonIgnore]
+    public byte[] RowVer { get; init; } = [];
+
+    public string RowVersion => Ams.SharedKernel.Api.RowVersion.Encode(RowVer);
+}
+
 /// <summary>An asset model, optionally of one brand and one category. Flat (no parent/child).</summary>
 public sealed class ModelItem
 {

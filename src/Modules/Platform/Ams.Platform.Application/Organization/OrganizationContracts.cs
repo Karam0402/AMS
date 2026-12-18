@@ -98,6 +98,19 @@ public sealed class SaveBrandRequestValidator : AbstractValidator<SaveBrandReque
     }
 }
 
+public sealed record SaveConditionRequest(string Name, string? Description, bool IsDamaged, int SortOrder, bool IsActive, string? RowVersion);
+
+public sealed class SaveConditionRequestValidator : AbstractValidator<SaveConditionRequest>
+{
+    public SaveConditionRequestValidator()
+    {
+        RuleFor(x => x.Name).NotEmpty().MaximumLength(100).WithErrorCode("INVALID_NAME");
+        RuleFor(x => x.Description).MaximumLength(500).WithErrorCode("INVALID_DESCRIPTION");
+        RuleFor(x => x.SortOrder).InclusiveBetween(0, 100000).WithErrorCode("INVALID_SORT_ORDER");
+        RuleFor(x => x.RowVersion).MaximumLength(20).WithErrorCode("INVALID_ROW_VERSION");
+    }
+}
+
 public sealed record SaveModelRequest(string Name, string? CategoryCode, string? BrandCode, string? ModelNumber, string? Description, bool IsActive, string? RowVersion);
 
 public sealed class SaveModelRequestValidator : AbstractValidator<SaveModelRequest>

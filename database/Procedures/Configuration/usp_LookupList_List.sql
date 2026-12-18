@@ -23,6 +23,15 @@ BEGIN
         SELECT N'SYS_MODELS', N'Models', 1,
                (SELECT COUNT(*) FROM Core.Model WHERE TenantId = @TenantId AND IsActive = 1), 1, 0
         UNION ALL
+        SELECT N'SYS_CONDITIONS', N'Conditions', 1,
+               (SELECT COUNT(*) FROM Core.Condition WHERE TenantId = @TenantId AND IsActive = 1), 1, 0
+        UNION ALL
+        SELECT N'SYS_LANGUAGES', N'Languages', 1,
+               (SELECT COUNT(*) FROM Core.Language WHERE IsActive = 1), 1, 0
+        UNION ALL
+        SELECT N'SYS_CURRENCIES', N'Currencies', 1,
+               (SELECT COUNT(*) FROM Core.Currency WHERE IsActive = 1), 1, 0
+        UNION ALL
         SELECT N'SYS_VENDORS', N'Vendors', 1,
                (SELECT COUNT(*) FROM Core.Vendor WHERE TenantId = @TenantId AND IsActive = 1), 1, 0
         UNION ALL

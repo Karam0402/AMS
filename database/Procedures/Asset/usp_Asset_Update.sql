@@ -14,7 +14,7 @@ CREATE OR ALTER PROCEDURE Asset.usp_Asset_Update
     @Latitude                     DECIMAL(9,6) = NULL,
     @Longitude                    DECIMAL(9,6) = NULL,
     @CwipInvoiceId                NVARCHAR(50) = NULL,
-    @Condition                    VARCHAR(20) = 'New',
+    @Condition                    VARCHAR(20) = 'GOOD',
     @BrandCode                    NVARCHAR(50) = NULL,
     @ModelCode                    NVARCHAR(50) = NULL,
     @SerialNumber                 NVARCHAR(100) = NULL,
@@ -54,15 +54,17 @@ BEGIN
         THROW 53001, 'TENANT_MISMATCH|The request tenant does not match the connection tenant.', 1;
 
     BEGIN TRANSACTION;
-    DECLARE @Id BIGINT, @RowVer BINARY(8), @OldLifecycle VARCHAR(20), @OldStatusId INT, @OldLocationId INT, @OldDepartmentId INT, @OldUserId BIGINT, @OldJson NVARCHAR(MAX);
+    DECLARE @Id BIGINT, @RowVer BINARY(8), @OldLifecycle VARCHAR(20), @OldStatusId INT, @OldLocationId INT, @OldDepartmentId INT, @OldUserId BIGINT, @OldJson NVARCHAR(MAX), @OldCondition VARCHAR(20);
     SELECT @Id = a.AssetId, @RowVer = a.RowVer, @OldLifecycle = a.Status, @OldStatusId = a.StatusId, @OldLocationId = a.LocationId,
-           @OldDepartmentId = a.DepartmentId, @OldUserId = a.AssignedUserId
+           @OldDepartmentId = a.DepartmentId, @OldUserId = a.AssignedUserId, @OldCondition = a.Condition
     FROM Asset.Asset a WITH (UPDLOCK, HOLDLOCK)
     WHERE a.TenantId = @TenantId AND a.AssetTag = @AssetTag AND a.IsDeleted = 0;
     IF @Id IS NULL THROW 51401, 'ASSET_NOT_FOUND|The asset does not exist.', 1;
     IF @ExpectedRowVer IS NOT NULL AND @ExpectedRowVer <> @RowVer
         THROW 52406, 'ASSET_CHANGED|Someone else changed this asset. Reload and try again.', 1;
     IF @OldLifecycle = 'Disposed' THROW 52407, 'ASSET_DISPOSED|A disposed asset cannot be changed.', 1;
+    SET @Condition = ISNULL(@Condition, @OldCondition);
+    EXEC Core.usp_Condition_Check @Condition = @Condition, @Current = @OldCondition, @TenantId = @TenantId, @UserId = @UserId;
     IF @SerialNumber IS NOT NULL AND EXISTS (SELECT 1 FROM Asset.Asset WHERE TenantId = @TenantId AND SerialNumber = @SerialNumber AND IsDeleted = 0 AND AssetId <> @Id)
         THROW 52404, 'DUPLICATE_SERIAL|Another asset already has this serial number.', 1;
 

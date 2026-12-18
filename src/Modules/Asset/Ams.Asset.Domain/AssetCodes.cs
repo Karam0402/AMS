@@ -14,7 +14,6 @@ public static partial class AssetCodes
 
     public static readonly IReadOnlyList<string> Classifications = ["Fixed", "IT", "Furniture", "Vehicle", "Machinery", "Consumable", "Other"];
 
-    public static readonly IReadOnlyList<string> Conditions = ["New", "Good", "Fair", "Poor", "Damaged"];
 
     public static readonly IReadOnlyList<string> DisposalMethods = ["Sold", "Scrapped", "Donated", "WrittenOff", "Returned"];
 
@@ -23,6 +22,9 @@ public static partial class AssetCodes
         code = (value ?? string.Empty).Trim().ToUpperInvariant();
         return CodePattern().IsMatch(code);
     }
+
+    /// <summary>A condition code of the Condition master (Core.Condition), or none. The database checks that it exists.</summary>
+    public static bool IsConditionCode(string? value) => value is null || (TryCode(value, out var code) && code.Length <= 20);
 
     public static bool TryTag(string? value, out string tag)
     {

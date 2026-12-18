@@ -154,7 +154,13 @@ export function refreshSession(): Promise<WebSession | null> {
 export async function signIn(tenantCode: string, userName: string, password: string): Promise<WebSession> {
   const session = await api.post<WebSession>('/auth/web/login', { tenantCode, userName, password });
   setAccessToken(session.accessToken);
+  clearNavState();
   return session;
+}
+
+/** Every menu section starts folded after sign-in: forget which ones were open (see SideNav). */
+function clearNavState() {
+  try { sessionStorage.removeItem('ams.nav.open'); localStorage.removeItem('ams.nav.open'); } catch { /* storage unavailable */ }
 }
 
 export async function signOut(): Promise<void> {
@@ -162,6 +168,7 @@ export async function signOut(): Promise<void> {
     await fetch(`${base}/auth/web/logout`, { method: 'POST', headers: { 'X-AMS-Client': 'web' }, credentials: 'same-origin' });
   } finally {
     setAccessToken(null);
+    clearNavState();
   }
 }
 

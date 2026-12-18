@@ -55,6 +55,22 @@ internal static class RoleEndpoints
             .WithSummary("Permissions that can be given to roles in your organisation.")
             .Produces<ApiResponse<IReadOnlyList<PermissionInfo>>>();
 
+        platform.MapGet("/product-levels", async (IRoleService service, HttpContext http, IRequestContext ctx, CancellationToken ct) =>
+                (await service.ListProductLevelsAsync(ct)).ToHttpResult(http, ctx))
+            .WithTags("Roles")
+            .RequirePermission("Platform.Roles.Read")
+            .WithName("Platform.ProductLevels.List")
+            .WithSummary("The organisation's products with the permissions each access level (1 View, 2 Use, 3 Manage, 4 Full) gives.")
+            .Produces<ApiResponse<IReadOnlyList<ProductLevels>>>();
+
+        platform.MapGet("/users/{userId:guid}/access", async (Guid userId, IRoleService service, HttpContext http, IRequestContext ctx, CancellationToken ct) =>
+                (await service.GetEffectiveAccessAsync(userId, ct)).ToHttpResult(http, ctx))
+            .WithTags("Users")
+            .RequirePermission("Platform.Users.Read")
+            .WithName("Platform.Users.EffectiveAccess")
+            .WithSummary("A user's access once their roles are combined: for each product the highest level any role gives.")
+            .Produces<ApiResponse<EffectiveAccess>>();
+
         var settings = platform.MapGroup("/settings").WithTags("Settings");
 
         settings.MapGet("", async (ITenantSettingsService service, HttpContext http, IRequestContext ctx, CancellationToken ct) =>
@@ -71,5 +87,27 @@ internal static class RoleEndpoints
             .WithName("Platform.Settings.Save")
             .WithSummary("Save organisation settings. Security limits cannot go below the product minimums.")
             .Produces<ApiResponse<TenantSettings>>();
+
+        // The company logo: anyone signed in reads it (top bar, labels); only settings managers change it.
+        settings.MapGet("/logo", async (ICompanyLogoService service, HttpContext http, IRequestContext ctx, CancellationToken ct) =>
+                (await service.GetAsync(ct)).ToHttpResult(http, ctx))
+            .RequireAuthorization()
+            .WithName("Platform.Settings.Logo.Get")
+            .WithSummary("The organisation's company logo as a data URL; dataUrl is null when none is set.")
+            .Produces<ApiResponse<CompanyLogo>>();
+
+        settings.MapPut("/logo", async (SaveCompanyLogoRequest request, ICompanyLogoService service, HttpContext http, IRequestContext ctx, CancellationToken ct) =>
+                (await service.SaveAsync(request, ct)).ToHttpResult(http, ctx))
+            .RequirePermission("Platform.Tenant.Manage")
+            .WithName("Platform.Settings.Logo.Save")
+            .WithSummary("Set the company logo: PNG, JPG or SVG up to 512 KB, sent as base64 in content.")
+            .Produces<ApiResponse<CompanyLogo>>();
+
+        settings.MapDelete("/logo", async (ICompanyLogoService service, HttpContext http, IRequestContext ctx, CancellationToken ct) =>
+                (await service.DeleteAsync(ct)).ToHttpResult(http, ctx))
+            .RequirePermission("Platform.Tenant.Manage")
+            .WithName("Platform.Settings.Logo.Delete")
+            .WithSummary("Remove the company logo.")
+            .Produces<ApiResponse<CompanyLogo>>();
     }
 }

@@ -55,11 +55,15 @@ public interface IRoleRepository
     Task<RoleDetails> GetAsync(string roleCode, CancellationToken cancellationToken);
 
     /// <summary>Creates or updates a role. Returns true when it was created.</summary>
-    Task<bool> SaveAsync(string roleCode, string name, string? description, IReadOnlyList<string> permissionCodes, byte[]? expectedRowVersion, CancellationToken cancellationToken);
+    Task<bool> SaveAsync(string roleCode, string name, string? description, IReadOnlyList<string> permissionCodes, IReadOnlyList<RoleProductLevel>? products, byte[]? expectedRowVersion, CancellationToken cancellationToken);
 
     Task DeleteAsync(string roleCode, byte[]? expectedRowVersion, CancellationToken cancellationToken);
 
     Task<IReadOnlyList<PermissionInfo>> ListPermissionsAsync(CancellationToken cancellationToken);
+
+    Task<IReadOnlyList<ProductLevels>> ListProductLevelsAsync(CancellationToken cancellationToken);
+
+    Task<EffectiveAccess> GetEffectiveAccessAsync(Guid userPublicId, CancellationToken cancellationToken);
 }
 
 public interface IOrganizationRepository
@@ -77,6 +81,10 @@ public interface IOrganizationRepository
     Task<IReadOnlyList<BrandItem>> ListBrandsAsync(bool includeInactive, CancellationToken cancellationToken);
 
     Task<bool> SaveBrandAsync(string code, SaveBrandRequest request, byte[]? expectedRowVersion, CancellationToken cancellationToken);
+
+    Task<IReadOnlyList<ConditionItem>> ListConditionsAsync(bool includeInactive, CancellationToken cancellationToken);
+
+    Task<bool> SaveConditionAsync(string code, SaveConditionRequest request, byte[]? expectedRowVersion, CancellationToken cancellationToken);
 
     Task<IReadOnlyList<ModelItem>> ListModelsAsync(bool includeInactive, CancellationToken cancellationToken);
 

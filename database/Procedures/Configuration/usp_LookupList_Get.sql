@@ -2,7 +2,7 @@
   One dropdown list. Result 1: the list (no row if not found). Result 2: its items, in display order.
   Codes starting with SYS_ are master-data lists, read live from their master tables so every module and every
   Form Builder dropdown shares one source: SYS_LOCATIONS (Core.Location), SYS_DEPARTMENTS (Core.Department),
-  SYS_ASSET_CATEGORIES (Core.Category), SYS_STATUSES (Core.Status), SYS_VENDORS (Core.Vendor), SYS_BRANDS (Core.Brand) and SYS_MODELS (Core.Model). They are read-only here; they are kept in their own master screens.
+  SYS_ASSET_CATEGORIES (Core.Category), SYS_STATUSES (Core.Status), SYS_VENDORS (Core.Vendor), SYS_BRANDS (Core.Brand), SYS_MODELS (Core.Model), SYS_CONDITIONS (Core.Condition), SYS_LANGUAGES (Core.Language) and SYS_CURRENCIES (Core.Currency). They are read-only here; they are kept in their own master screens.
   Hint is the parent path, so two places with the same name can be told apart.
 
   Locations and departments can hold hundreds of thousands of rows, so they are ServerSearch lists: they return only
@@ -204,6 +204,49 @@ BEGIN
         FROM Core.Brand AS b
         WHERE b.TenantId = @TenantId
           AND (@CodesJson IS NULL OR b.Code IN (SELECT j.value FROM OPENJSON(@CodesJson) AS j))
+        ORDER BY SortOrder;
+        RETURN;
+    END;
+
+    IF @ListCode = N'SYS_CONDITIONS'
+    BEGIN
+        EXEC Core.usp_Condition_EnsureDefaults @TenantId = @TenantId, @UserId = @UserId;
+        SELECT N'SYS_CONDITIONS' AS Code, N'Conditions' AS Name, CAST(1 AS BIT) AS IsActive, CAST(1 AS BIT) AS IsSystem, CAST(0 AS BIT) AS ServerSearch;
+
+        SELECT CAST(c.Code AS NVARCHAR(50)) AS Code, c.Name AS Label, CAST(ROW_NUMBER() OVER (ORDER BY c.SortOrder, c.Name, c.Code) AS INT) AS SortOrder, c.IsActive,
+               CAST(NULL AS NVARCHAR(200)) AS Hint
+        FROM Core.Condition AS c
+        WHERE c.TenantId = @TenantId
+          AND (@CodesJson IS NULL OR c.Code IN (SELECT j.value FROM OPENJSON(@CodesJson) AS j))
+        ORDER BY SortOrder;
+        RETURN;
+    END;
+
+    IF @ListCode = N'SYS_LANGUAGES'
+    BEGIN
+        -- The languages of the application (Core.Language, kept on Platform › Languages); shared by every organisation.
+        SELECT N'SYS_LANGUAGES' AS Code, N'Languages' AS Name, CAST(1 AS BIT) AS IsActive, CAST(1 AS BIT) AS IsSystem, CAST(0 AS BIT) AS ServerSearch;
+
+        SELECT CAST(l.LanguageCode AS NVARCHAR(50)) AS Code,
+               CASE WHEN l.NativeName <> l.Name THEN l.Name + N' · ' + l.NativeName ELSE l.Name END AS Label,
+               CAST(ROW_NUMBER() OVER (ORDER BY l.SortOrder, l.Name, l.LanguageCode) AS INT) AS SortOrder, l.IsActive,
+               CAST(CASE WHEN l.IsRtl = 1 THEN N'Right to left' END AS NVARCHAR(200)) AS Hint
+        FROM Core.Language AS l
+        WHERE @CodesJson IS NULL OR l.LanguageCode IN (SELECT j.value FROM OPENJSON(@CodesJson) AS j)
+        ORDER BY SortOrder;
+        RETURN;
+    END;
+
+    IF @ListCode = N'SYS_CURRENCIES'
+    BEGIN
+        -- The currencies (Core.Currency, kept on Platform › Currencies); shared by every organisation. Hint is the symbol.
+        SELECT N'SYS_CURRENCIES' AS Code, N'Currencies' AS Name, CAST(1 AS BIT) AS IsActive, CAST(1 AS BIT) AS IsSystem, CAST(0 AS BIT) AS ServerSearch;
+
+        SELECT CAST(c.CurrencyCode AS NVARCHAR(50)) AS Code, CAST(c.CurrencyCode AS NVARCHAR(10)) + N' · ' + c.Name AS Label,
+               CAST(ROW_NUMBER() OVER (ORDER BY c.SortOrder, c.CurrencyCode) AS INT) AS SortOrder, c.IsActive,
+               CAST(c.Symbol AS NVARCHAR(200)) AS Hint
+        FROM Core.Currency AS c
+        WHERE @CodesJson IS NULL OR c.CurrencyCode IN (SELECT j.value FROM OPENJSON(@CodesJson) AS j)
         ORDER BY SortOrder;
         RETURN;
     END;
