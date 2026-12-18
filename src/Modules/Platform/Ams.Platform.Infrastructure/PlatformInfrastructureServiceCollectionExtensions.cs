@@ -18,8 +18,14 @@ public static class PlatformInfrastructureServiceCollectionExtensions
         services.AddScoped<IRefreshTokenRepository, RefreshTokenRepository>();
         services.AddScoped<IRoleRepository, RoleRepository>();
         services.AddScoped<ITenantSettingRepository, TenantSettingRepository>();
+        services.AddScoped<Ams.Platform.Application.Settings.ICompanyLogoRepository, CompanyLogoRepository>();
         services.AddScoped<IOrganizationRepository, OrganizationRepository>();
         services.AddScoped<ITenantAdminRepository, TenantAdminRepository>();
+        services.AddScoped<Ams.Platform.Application.Menus.IMenuRepository, MenuRepository>();
+        services.AddScoped<Ams.Platform.Application.Translations.ITranslationRepository, TranslationRepository>();
+        services.AddScoped<Ams.Platform.Application.Currencies.ICurrencyRepository, CurrencyRepository>();
+        services.AddScoped<Ams.Platform.Application.Account.IMyProfileRepository, MyProfileRepository>();
+        services.AddSingleton<Ams.Platform.Application.Translations.ITranslationSpreadsheet, Translations.TranslationSpreadsheet>();
         services.AddScoped<ILogQueryRepository, LogQueryRepository>();
         services.AddScoped<IRetentionRepository, RetentionRepository>();
         services.AddHostedService<Retention.RetentionHostedService>();

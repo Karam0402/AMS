@@ -1,8 +1,10 @@
 import { Suspense, lazy } from 'react';
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router';
 import { useAuth } from './auth/AuthContext';
+import { SCREENS } from './api/regional';
 import { Layout } from './components/Layout';
 import { LoginPage } from './pages/LoginPage';
+import { useT } from './i18n';
 import { ChangePasswordPage } from './pages/ChangePasswordPage';
 
 // Each page is its own download, fetched the first time it is opened.
@@ -22,6 +24,11 @@ const LabelDesignerPage = lazy(() => import('./pages/admin/LabelDesignerPage').t
 const TaxPage = lazy(() => import('./pages/admin/TaxScreens').then((m) => ({ default: m.TaxPage })));
 const LogsPage = lazy(() => import('./pages/admin/LogsPage').then((m) => ({ default: m.LogsPage })));
 const TenantsPage = lazy(() => import('./pages/admin/TenantsPage').then((m) => ({ default: m.TenantsPage })));
+const TranslationsPage = lazy(() => import('./pages/admin/TranslationsPage').then((m) => ({ default: m.TranslationsPage })));
+const LanguagesPage = lazy(() => import('./pages/admin/LanguagesPage').then((m) => ({ default: m.LanguagesPage })));
+const CurrenciesPage = lazy(() => import('./pages/admin/CurrenciesPage').then((m) => ({ default: m.CurrenciesPage })));
+const MenusPage = lazy(() => import('./pages/admin/MenusPage').then((m) => ({ default: m.MenusPage })));
+const ProductsPage = lazy(() => import('./pages/admin/MenusPage').then((m) => ({ default: m.ProductsPage })));
 const AssetsPage = lazy(() => import('./pages/asset/AssetsPage').then((m) => ({ default: m.AssetsPage })));
 const AssetDetailPage = lazy(() => import('./pages/asset/AssetDetailPage').then((m) => ({ default: m.AssetDetailPage })));
 const AssetFormPage = lazy(() => import('./pages/asset/AssetFormPage').then((m) => ({ default: m.AssetFormPage })));
@@ -42,12 +49,16 @@ const AUDIT_ANY = ['Audit.Campaigns.Read', 'Audit.Campaigns.Manage', 'Audit.Camp
 /** Shows the page only when the user has the permission; otherwise a short explanation. */
 function Guard({ permission, children }: { permission: string | string[]; children: React.ReactElement }) {
   const { can } = useAuth();
+  const t = useT();
   const ok = (Array.isArray(permission) ? permission : [permission]).some(can);
-  return ok ? children : <div className="empty">You do not have permission to open this page. Ask your administrator.</div>;
+  return ok ? children : <div className="empty">{t('app.noPermission', 'You do not have permission to open this page. Ask your administrator.')}</div>;
 }
 
 function Home() {
-  const { can } = useAuth();
+  const { can, preferences } = useAuth();
+  // The user's default screen from the user master, when they may open it.
+  const screen = SCREENS.find((s) => s.code === preferences.defaultScreen);
+  if (screen && (!screen.permission || can(screen.permission))) return <Navigate to={screen.code} replace />;
   if (can('Reporting.Reports.View')) return <Navigate to="/dashboard" replace />;
   if (can('Asset.Assets.Read')) return <Navigate to="/assets" replace />;
   if (can('Audit.Campaigns.Conduct')) return <Navigate to="/audits" replace />;
@@ -59,14 +70,15 @@ function Home() {
 
 export function App() {
   const { status, user } = useAuth();
-  if (status === 'loading') return <div className="center-page">Loading…</div>;
+  const t = useT();
+  if (status === 'loading') return <div className="center-page">{t('common.loadingDots', 'Loading…')}</div>;
   if (status === 'signedOut') return <LoginPage />;
   if (user?.mustChangePassword) return <ChangePasswordPage />;
 
   return (
     <BrowserRouter>
       <Routes>
-        <Route path="audits/:code/scan" element={<Guard permission={AUDIT_ANY}><Suspense fallback={<div className="center-page">Loading…</div>}><ScanPage /></Suspense></Guard>} />
+        <Route path="audits/:code/scan" element={<Guard permission={AUDIT_ANY}><Suspense fallback={<div className="center-page">{t('common.loadingDots', 'Loading…')}</div>}><ScanPage /></Suspense></Guard>} />
         <Route element={<Layout />}>
           <Route index element={<Home />} />
           <Route path="forms" element={<FormsPage />} />
@@ -104,7 +116,14 @@ export function App() {
           <Route path="admin/settings" element={<Guard permission="Platform.Tenant.Manage"><SettingsPage /></Guard>} />
           <Route path="admin/logs" element={<Guard permission={['Platform.Logs.Read', 'Platform.Audit.Read']}><LogsPage /></Guard>} />
           <Route path="system/tenants" element={<Guard permission="System.Tenants.Manage"><TenantsPage /></Guard>} />
-          <Route path="*" element={<div className="empty">This page does not exist.</div>} />
+          <Route path="system/languages" element={<Guard permission="System.Translations.Manage"><LanguagesPage /></Guard>} />
+          <Route path="system/currencies" element={<Guard permission="System.Currencies.Manage"><CurrenciesPage /></Guard>} />
+          <Route path="system/translations" element={<Guard permission="System.Translations.Manage"><TranslationsPage scope="global" /></Guard>} />
+          <Route path="admin/app-translation" element={<Navigate to="/admin/translations" replace />} />
+          <Route path="admin/translations" element={<Guard permission="Platform.Translations.Manage"><TranslationsPage scope="tenant" /></Guard>} />
+          <Route path="system/menus" element={<Guard permission="System.Menus.Manage"><MenusPage /></Guard>} />
+          <Route path="system/products" element={<Guard permission="System.Menus.Manage"><ProductsPage /></Guard>} />
+          <Route path="*" element={<div className="empty">{t('app.notFound', 'This page does not exist.')}</div>} />
         </Route>
       </Routes>
     </BrowserRouter>

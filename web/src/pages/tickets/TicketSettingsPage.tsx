@@ -127,7 +127,7 @@ function SlaTargets() {
 
   return (
     <>
-      <Tabs numbered label="SLA sections" value={tab} onChange={setTab}
+      <Tabs label="SLA sections" value={tab} onChange={setTab}
         tabs={SLA_TABS.map((t) => ({ id: t.id, label: t.label, flagged: t.id === 'clock' ? badHours || noDays : false }))} />
       <section className="panel stack sla-panel">
         <ErrorAlert error={settings.error ?? save.error} />
