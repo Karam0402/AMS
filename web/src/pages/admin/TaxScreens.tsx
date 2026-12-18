@@ -9,6 +9,7 @@ import { ChangedCell, MasterHistory, MasterToolbar, SortTh, sortRows, type Maste
 import { Tabs } from '../../components/Tabs';
 import { Dialog, ErrorAlert } from '../../components/ui';
 import { ActiveChip, CODE, CodeField } from './CategoriesScreen';
+import { useT } from '../../i18n';
 
 /*
   Tax settings (Core.TaxGroup, Core.TaxRate), under Administration › Manage Tax. A tax group (for example GST)
@@ -34,13 +35,14 @@ const PAGES = {
 } as const;
 
 export function TaxPage() {
+  const t = useT();
   const { kind } = useParams();
   const page = kind === 'groups' ? 'groups' : 'rates';
   return (
     <>
       <div className="page-head">
         <div>
-          <p className="crumbs">Administration › Manage Tax</p>
+          <p className="crumbs">{t('masters.tax.administrationManageTax', 'Administration › Manage Tax')}</p>
           <h1 className="page-title">{PAGES[page].title}</h1>
           <p className="sub">{PAGES[page].sub}</p>
         </div>
@@ -55,6 +57,7 @@ const pct = (n: number) => `${n.toLocaleString(undefined, { maximumFractionDigit
 // ---------- Tax groups ----------
 
 function TaxGroupsScreen() {
+  const t = useT();
   const { can } = useAuth();
   const canManage = can(MANAGE);
   const [view, setView] = useState<MasterView>('table');
@@ -71,7 +74,7 @@ function TaxGroupsScreen() {
     <>
       <MasterToolbar plural="tax groups" singular="tax group" views={['table', 'history']} view={view} onView={setView} search={search} onSearch={setSearch}
         busy={list.isFetching} inactive={inactive} onInactive={setInactive}>
-        {canManage && <button type="button" className="btn primary" onClick={() => setOpen('new')}>New tax group</button>}
+        {canManage && <button type="button" className="btn primary" onClick={() => setOpen('new')}>{t('masters.tax.newTaxGroup', 'New tax group')}</button>}
       </MasterToolbar>
       {view === 'history' && <MasterHistory module="Platform" entityType="TaxGroup" noun="tax groups" />}
       {view === 'table' && (
@@ -80,11 +83,11 @@ function TaxGroupsScreen() {
           <div className="table-wrap">
             <table className="t clickable">
               <thead><tr>
-                <SortTh label="Tax group" by="name" sort={sort} onSort={setSort} />
-                <SortTh label="Code" by="code" sort={sort} onSort={setSort} />
-                <SortTh label="Tax rates" by="rates" sort={sort} onSort={setSort} />
-                <SortTh label="Status" by="active" sort={sort} onSort={setSort} />
-                <SortTh label="Last changed" by="changed" sort={sort} onSort={setSort} />
+                <SortTh label={t('masters.tax.taxGroup', 'Tax group')} by="name" sort={sort} onSort={setSort} />
+                <SortTh label={t('common.code', 'Code')} by="code" sort={sort} onSort={setSort} />
+                <SortTh label={t('masters.tax.taxRates', 'Tax rates')} by="rates" sort={sort} onSort={setSort} />
+                <SortTh label={t('common.status', 'Status')} by="active" sort={sort} onSort={setSort} />
+                <SortTh label={t('common.lastChanged', 'Last changed')} by="changed" sort={sort} onSort={setSort} />
               </tr></thead>
               <tbody>
                 {rows.map((g) => (
@@ -98,7 +101,7 @@ function TaxGroupsScreen() {
                 ))}
               </tbody>
             </table>
-            {all.length === 0 && !list.isLoading && <div className="empty">No tax groups yet. Add groups such as GST or VAT.</div>}
+            {all.length === 0 && !list.isLoading && <div className="empty">{t('masters.tax.noTaxGroupsYetAdd', 'No tax groups yet. Add groups such as GST or VAT.')}</div>}
             {all.length > 0 && rows.length === 0 && <div className="empty">No tax group matches "{search.trim()}".</div>}
           </div>
         </>
@@ -109,6 +112,7 @@ function TaxGroupsScreen() {
 }
 
 function TaxGroupDialog({ item, onClose }: { item: TaxGroupItem | null; onClose: () => void }) {
+  const t = useT();
   const { can } = useAuth();
   const canManage = can(MANAGE);
   const queryClient = useQueryClient();
@@ -120,16 +124,16 @@ function TaxGroupDialog({ item, onClose }: { item: TaxGroupItem | null; onClose:
   });
   return (
     <Dialog title={item ? item.name : 'Add tax group'} onClose={onClose} variant="drawer"
-      footer={canManage ? <><button type="button" className="btn" onClick={onClose}>Cancel</button><button type="button" className="btn primary" disabled={save.isPending || !CODE.test(f.code) || !f.name.trim()} onClick={() => save.mutate()}>Save</button></> : undefined}>
-      {item && <Tabs tabs={[{ id: 'details', label: 'Details' }, { id: 'history', label: 'History' }]} value={tab} onChange={setTab} label="Sections" />}
+      footer={canManage ? <><button type="button" className="btn" onClick={onClose}>{t('common.cancel', 'Cancel')}</button><button type="button" className="btn primary" disabled={save.isPending || !CODE.test(f.code) || !f.name.trim()} onClick={() => save.mutate()}>{t('common.save', 'Save')}</button></> : undefined}>
+      {item && <Tabs tabs={[{ id: 'details', label: 'Details' }, { id: 'history', label: 'History' }]} value={tab} onChange={setTab} label={t('common.sections', 'Sections')} />}
       <ErrorAlert error={save.error} />
       {tab === 'details' && (
         <>
           <div className="row2">
             <CodeField value={f.code} onChange={(code) => setF({ ...f, code })} locked={!!item} />
-            <label className="field"><span className="label">Tax group name<span className="req">*</span></span><input className="input" value={f.name} disabled={!canManage} maxLength={200} placeholder="For example GST" onChange={(e) => setF({ ...f, name: e.target.value })} /></label>
+            <label className="field"><span className="label">{t('masters.tax.taxGroupName', 'Tax group name')}<span className="req">*</span></span><input className="input" value={f.name} disabled={!canManage} maxLength={200} placeholder={t('masters.tax.forExampleGst', 'For example GST')} onChange={(e) => setF({ ...f, name: e.target.value })} /></label>
           </div>
-          <label className="check"><input type="checkbox" checked={f.isActive} disabled={!canManage} onChange={(e) => setF({ ...f, isActive: e.target.checked })} /> Active</label>
+          <label className="check"><input type="checkbox" checked={f.isActive} disabled={!canManage} onChange={(e) => setF({ ...f, isActive: e.target.checked })} /> {t('common.active', 'Active')}</label>
         </>
       )}
       {tab === 'history' && item && <HistoryPanel module="Platform" entityType="TaxGroup" entityId={item.code} />}
@@ -140,6 +144,7 @@ function TaxGroupDialog({ item, onClose }: { item: TaxGroupItem | null; onClose:
 // ---------- Tax rates ----------
 
 function TaxRatesScreen() {
+  const t = useT();
   const { can } = useAuth();
   const canManage = can(MANAGE);
   const [view, setView] = useState<MasterView>('table');
@@ -155,8 +160,8 @@ function TaxRatesScreen() {
   return (
     <>
       <MasterToolbar plural="tax rates" singular="tax rate" views={['table', 'history']} view={view} onView={setView} search={search} onSearch={setSearch}
-        busy={list.isFetching} searchHint="Find a tax rate by code, name or tax group" inactive={inactive} onInactive={setInactive}>
-        {canManage && <button type="button" className="btn primary" onClick={() => setOpen('new')}>New tax rate</button>}
+        busy={list.isFetching} searchHint={t('masters.tax.findATaxRateBy', 'Find a tax rate by code, name or tax group')} inactive={inactive} onInactive={setInactive}>
+        {canManage && <button type="button" className="btn primary" onClick={() => setOpen('new')}>{t('masters.tax.newTaxRate', 'New tax rate')}</button>}
       </MasterToolbar>
       {view === 'history' && <MasterHistory module="Platform" entityType="TaxRate" noun="tax rates" />}
       {view === 'table' && (
@@ -165,12 +170,12 @@ function TaxRatesScreen() {
           <div className="table-wrap">
             <table className="t clickable">
               <thead><tr>
-                <SortTh label="Tax name" by="name" sort={sort} onSort={setSort} />
-                <SortTh label="Code" by="code" sort={sort} onSort={setSort} />
-                <SortTh label="Tax rate (%)" by="rate" sort={sort} onSort={setSort} />
-                <SortTh label="Tax group" by="group" sort={sort} onSort={setSort} />
-                <SortTh label="Status" by="active" sort={sort} onSort={setSort} />
-                <SortTh label="Last changed" by="changed" sort={sort} onSort={setSort} />
+                <SortTh label={t('masters.tax.taxName', 'Tax name')} by="name" sort={sort} onSort={setSort} />
+                <SortTh label={t('common.code', 'Code')} by="code" sort={sort} onSort={setSort} />
+                <SortTh label={t('masters.tax.taxRate', 'Tax rate (%)')} by="rate" sort={sort} onSort={setSort} />
+                <SortTh label={t('masters.tax.taxGroup', 'Tax group')} by="group" sort={sort} onSort={setSort} />
+                <SortTh label={t('common.status', 'Status')} by="active" sort={sort} onSort={setSort} />
+                <SortTh label={t('common.lastChanged', 'Last changed')} by="changed" sort={sort} onSort={setSort} />
               </tr></thead>
               <tbody>
                 {rows.map((r) => (
@@ -185,7 +190,7 @@ function TaxRatesScreen() {
                 ))}
               </tbody>
             </table>
-            {all.length === 0 && !list.isLoading && <div className="empty">No tax rates yet. Add a tax group first, then its rates.</div>}
+            {all.length === 0 && !list.isLoading && <div className="empty">{t('masters.tax.noTaxRatesYetAdd', 'No tax rates yet. Add a tax group first, then its rates.')}</div>}
             {all.length > 0 && rows.length === 0 && <div className="empty">No tax rate matches "{search.trim()}".</div>}
           </div>
         </>
@@ -196,6 +201,7 @@ function TaxRatesScreen() {
 }
 
 function TaxRateDialog({ item, onClose }: { item: TaxRateItem | null; onClose: () => void }) {
+  const t = useT();
   const { can } = useAuth();
   const canManage = can(MANAGE);
   const queryClient = useQueryClient();
@@ -216,29 +222,29 @@ function TaxRateDialog({ item, onClose }: { item: TaxRateItem | null; onClose: (
   const ready = CODE.test(f.code) && !!f.name.trim() && f.rate.trim() !== '' && !rateBad && !!f.group;
   return (
     <Dialog title={item ? item.name : 'Add tax rate'} onClose={onClose} variant="drawer"
-      footer={canManage ? <><button type="button" className="btn" onClick={onClose}>Cancel</button><button type="button" className="btn primary" disabled={save.isPending || !ready} onClick={() => save.mutate()}>Save</button></> : undefined}>
-      {item && <Tabs tabs={[{ id: 'details', label: 'Details' }, { id: 'history', label: 'History' }]} value={tab} onChange={setTab} label="Sections" />}
+      footer={canManage ? <><button type="button" className="btn" onClick={onClose}>{t('common.cancel', 'Cancel')}</button><button type="button" className="btn primary" disabled={save.isPending || !ready} onClick={() => save.mutate()}>{t('common.save', 'Save')}</button></> : undefined}>
+      {item && <Tabs tabs={[{ id: 'details', label: 'Details' }, { id: 'history', label: 'History' }]} value={tab} onChange={setTab} label={t('common.sections', 'Sections')} />}
       <ErrorAlert error={save.error ?? groups.error} />
       {tab === 'details' && (
         <>
           <div className="row2">
             <CodeField value={f.code} onChange={(code) => setF({ ...f, code })} locked={!!item} />
-            <label className="field"><span className="label">Tax name<span className="req">*</span></span><input className="input" value={f.name} disabled={!canManage} maxLength={200} placeholder="For example CGST 9%" onChange={(e) => setF({ ...f, name: e.target.value })} /></label>
+            <label className="field"><span className="label">{t('masters.tax.taxName', 'Tax name')}<span className="req">*</span></span><input className="input" value={f.name} disabled={!canManage} maxLength={200} placeholder={t('masters.tax.forExampleCgst9', 'For example CGST 9%')} onChange={(e) => setF({ ...f, name: e.target.value })} /></label>
             <label className="field">
               <span className="label">Tax rate (%)<span className="req">*</span></span>
-              <input className="input num" type="number" min={0} max={100} step="0.001" inputMode="decimal" value={f.rate} disabled={!canManage} aria-invalid={rateBad} placeholder="For example 9" onChange={(e) => setF({ ...f, rate: e.target.value })} />
-              {rateBad && <span className="error-text">A percentage from 0 to 100, with at most 3 decimals.</span>}
+              <input className="input num" type="number" min={0} max={100} step="0.001" inputMode="decimal" value={f.rate} disabled={!canManage} aria-invalid={rateBad} placeholder={t('masters.tax.forExample9', 'For example 9')} onChange={(e) => setF({ ...f, rate: e.target.value })} />
+              {rateBad && <span className="error-text">{t('masters.tax.aPercentageFrom0To', 'A percentage from 0 to 100, with at most 3 decimals.')}</span>}
             </label>
             <label className="field">
-              <span className="label">Tax group name<span className="req">*</span></span>
+              <span className="label">{t('masters.tax.taxGroupName', 'Tax group name')}<span className="req">*</span></span>
               <select className="select" value={f.group} disabled={!canManage} onChange={(e) => setF({ ...f, group: e.target.value })}>
-                <option value="">Select an option</option>
+                <option value="">{t('masters.tax.selectAnOption', 'Select an option')}</option>
                 {options.map((g) => <option key={g.code} value={g.code}>{g.name}</option>)}
               </select>
-              {groups.data?.length === 0 && <span className="help">No tax groups yet. Add one under Tax Groups first.</span>}
+              {groups.data?.length === 0 && <span className="help">{t('masters.tax.noTaxGroupsYetAdd2', 'No tax groups yet. Add one under Tax Groups first.')}</span>}
             </label>
           </div>
-          <label className="check"><input type="checkbox" checked={f.isActive} disabled={!canManage} onChange={(e) => setF({ ...f, isActive: e.target.checked })} /> Active</label>
+          <label className="check"><input type="checkbox" checked={f.isActive} disabled={!canManage} onChange={(e) => setF({ ...f, isActive: e.target.checked })} /> {t('common.active', 'Active')}</label>
         </>
       )}
       {tab === 'history' && item && <HistoryPanel module="Platform" entityType="TaxRate" entityId={item.code} />}

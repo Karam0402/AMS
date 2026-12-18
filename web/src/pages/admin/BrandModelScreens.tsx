@@ -9,6 +9,7 @@ import { MasterSelect } from '../../components/SearchSelect';
 import { Tabs } from '../../components/Tabs';
 import { Dialog, ErrorAlert } from '../../components/ui';
 import { ActiveChip, CODE, CodeField } from './CategoriesScreen';
+import { useT } from '../../i18n';
 
 export const BRAND_MANAGE = 'Platform.Organization.Manage';
 const MANAGE = BRAND_MANAGE;
@@ -29,6 +30,7 @@ async function refreshMasters(queryClient: ReturnType<typeof useQueryClient>, ke
 
 /** The brand master (Core.Brand). Flat: no parent/child. Models belong to a brand. */
 export function BrandsScreen() {
+  const t = useT();
   const { can } = useAuth();
   const canManage = can(MANAGE);
   const [view, setView] = useState<MasterView>('table');
@@ -45,7 +47,7 @@ export function BrandsScreen() {
     <>
       <MasterToolbar plural="brands" singular="brand" views={['table', 'history']} view={view} onView={setView} search={search} onSearch={setSearch}
         busy={list.isFetching} inactive={inactive} onInactive={setInactive}>
-        {canManage && <button type="button" className="btn primary" onClick={() => setOpen('new')}>New brand</button>}
+        {canManage && <button type="button" className="btn primary" onClick={() => setOpen('new')}>{t('masters.brandModel.newBrand', 'New brand')}</button>}
       </MasterToolbar>
       {view === 'history' && <MasterHistory module="Platform" entityType="Brand" noun="brands" />}
       {view === 'table' && (
@@ -54,11 +56,11 @@ export function BrandsScreen() {
           <div className="table-wrap">
             <table className="t clickable">
               <thead><tr>
-                <SortTh label="Brand" by="name" sort={sort} onSort={setSort} />
-                <SortTh label="Code" by="code" sort={sort} onSort={setSort} />
-                <SortTh label="Models" by="models" sort={sort} onSort={setSort} />
-                <SortTh label="Status" by="active" sort={sort} onSort={setSort} />
-                <SortTh label="Last changed" by="changed" sort={sort} onSort={setSort} />
+                <SortTh label={t('masters.brandModel.brand', 'Brand')} by="name" sort={sort} onSort={setSort} />
+                <SortTh label={t('common.code', 'Code')} by="code" sort={sort} onSort={setSort} />
+                <SortTh label={t('masters.brandModel.models', 'Models')} by="models" sort={sort} onSort={setSort} />
+                <SortTh label={t('common.status', 'Status')} by="active" sort={sort} onSort={setSort} />
+                <SortTh label={t('common.lastChanged', 'Last changed')} by="changed" sort={sort} onSort={setSort} />
               </tr></thead>
               <tbody>
                 {rows.map((b) => (
@@ -72,7 +74,7 @@ export function BrandsScreen() {
                 ))}
               </tbody>
             </table>
-            {all.length === 0 && !list.isLoading && <div className="empty">No brands yet. Add makes such as Dell, HP or Lenovo.</div>}
+            {all.length === 0 && !list.isLoading && <div className="empty">{t('masters.brandModel.noBrandsYetAddMakes', 'No brands yet. Add makes such as Dell, HP or Lenovo.')}</div>}
             {all.length > 0 && rows.length === 0 && <div className="empty">No brand matches "{search.trim()}".</div>}
           </div>
         </>
@@ -83,6 +85,7 @@ export function BrandsScreen() {
 }
 
 export function BrandDialog({ item, onClose, onSaved }: { item: BrandItem | null; onClose: () => void; onSaved?: (code: string) => void }) {
+  const t = useT();
   const { can } = useAuth();
   const canManage = can(MANAGE);
   const queryClient = useQueryClient();
@@ -97,17 +100,17 @@ export function BrandDialog({ item, onClose, onSaved }: { item: BrandItem | null
   });
   return (
     <Dialog title={item ? item.name : 'New brand'} onClose={onClose} variant="drawer"
-      footer={canManage ? <><button type="button" className="btn" onClick={onClose}>Cancel</button><button type="button" className="btn primary" disabled={save.isPending || !CODE.test(f.code) || !f.name.trim()} onClick={() => save.mutate()}>Save</button></> : undefined}>
-      {item && <Tabs tabs={[{ id: 'details', label: 'Details' }, { id: 'history', label: 'History' }]} value={tab} onChange={setTab} label="Sections" />}
+      footer={canManage ? <><button type="button" className="btn" onClick={onClose}>{t('common.cancel', 'Cancel')}</button><button type="button" className="btn primary" disabled={save.isPending || !CODE.test(f.code) || !f.name.trim()} onClick={() => save.mutate()}>{t('common.save', 'Save')}</button></> : undefined}>
+      {item && <Tabs tabs={[{ id: 'details', label: 'Details' }, { id: 'history', label: 'History' }]} value={tab} onChange={setTab} label={t('common.sections', 'Sections')} />}
       <ErrorAlert error={save.error} />
       {tab === 'details' && (
         <>
           <div className="row2">
             <CodeField value={f.code} onChange={(code) => setF({ ...f, code })} locked={!!item} />
-            <label className="field"><span className="label">Brand name<span className="req">*</span></span><input className="input" value={f.name} disabled={!canManage} maxLength={200} placeholder="For example Dell" onChange={(e) => setF({ ...f, name: e.target.value })} /></label>
+            <label className="field"><span className="label">{t('masters.brandModel.brandName', 'Brand name')}<span className="req">*</span></span><input className="input" value={f.name} disabled={!canManage} maxLength={200} placeholder={t('masters.brandModel.forExampleDell', 'For example Dell')} onChange={(e) => setF({ ...f, name: e.target.value })} /></label>
           </div>
-          <label className="field"><span className="label">Description</span><textarea className="textarea" value={f.description} disabled={!canManage} maxLength={500} onChange={(e) => setF({ ...f, description: e.target.value })} /></label>
-          <label className="check"><input type="checkbox" checked={f.isActive} disabled={!canManage} onChange={(e) => setF({ ...f, isActive: e.target.checked })} /> Active</label>
+          <label className="field"><span className="label">{t('common.description', 'Description')}</span><textarea className="textarea" value={f.description} disabled={!canManage} maxLength={500} onChange={(e) => setF({ ...f, description: e.target.value })} /></label>
+          <label className="check"><input type="checkbox" checked={f.isActive} disabled={!canManage} onChange={(e) => setF({ ...f, isActive: e.target.checked })} /> {t('common.active', 'Active')}</label>
         </>
       )}
       {tab === 'history' && item && <HistoryPanel module="Platform" entityType="Brand" entityId={item.code} />}
@@ -119,6 +122,7 @@ export function BrandDialog({ item, onClose, onSaved }: { item: BrandItem | null
 
 /** The asset model master (Core.Model): optionally of one brand and one category. Flat: no parent/child. */
 export function ModelsScreen() {
+  const t = useT();
   const { can } = useAuth();
   const canManage = can(MANAGE);
   const [view, setView] = useState<MasterView>('table');
@@ -134,8 +138,8 @@ export function ModelsScreen() {
   return (
     <>
       <MasterToolbar plural="models" singular="model" views={['table', 'history']} view={view} onView={setView} search={search} onSearch={setSearch}
-        busy={list.isFetching} searchHint="Find a model by code, name, brand, model number or category" inactive={inactive} onInactive={setInactive}>
-        {canManage && <button type="button" className="btn primary" onClick={() => setOpen('new')}>New model</button>}
+        busy={list.isFetching} searchHint={t('masters.brandModel.findAModelByCode', 'Find a model by code, name, brand, model number or category')} inactive={inactive} onInactive={setInactive}>
+        {canManage && <button type="button" className="btn primary" onClick={() => setOpen('new')}>{t('masters.brandModel.newModel', 'New model')}</button>}
       </MasterToolbar>
       {view === 'history' && <MasterHistory module="Platform" entityType="Model" noun="models" />}
       {view === 'table' && (
@@ -144,13 +148,13 @@ export function ModelsScreen() {
           <div className="table-wrap">
             <table className="t clickable">
               <thead><tr>
-                <SortTh label="Model" by="name" sort={sort} onSort={setSort} />
-                <SortTh label="Code" by="code" sort={sort} onSort={setSort} />
-                <SortTh label="Brand" by="brand" sort={sort} onSort={setSort} />
-                <SortTh label="Model number" by="number" sort={sort} onSort={setSort} />
-                <SortTh label="Category" by="category" sort={sort} onSort={setSort} />
-                <SortTh label="Status" by="active" sort={sort} onSort={setSort} />
-                <SortTh label="Last changed" by="changed" sort={sort} onSort={setSort} />
+                <SortTh label={t('masters.brandModel.model', 'Model')} by="name" sort={sort} onSort={setSort} />
+                <SortTh label={t('common.code', 'Code')} by="code" sort={sort} onSort={setSort} />
+                <SortTh label={t('masters.brandModel.brand', 'Brand')} by="brand" sort={sort} onSort={setSort} />
+                <SortTh label={t('masters.brandModel.modelNumber', 'Model number')} by="number" sort={sort} onSort={setSort} />
+                <SortTh label={t('common.category', 'Category')} by="category" sort={sort} onSort={setSort} />
+                <SortTh label={t('common.status', 'Status')} by="active" sort={sort} onSort={setSort} />
+                <SortTh label={t('common.lastChanged', 'Last changed')} by="changed" sort={sort} onSort={setSort} />
               </tr></thead>
               <tbody>
                 {rows.map((m) => (
@@ -166,7 +170,7 @@ export function ModelsScreen() {
                 ))}
               </tbody>
             </table>
-            {all.length === 0 && !list.isLoading && <div className="empty">No models yet.</div>}
+            {all.length === 0 && !list.isLoading && <div className="empty">{t('masters.brandModel.noModelsYet', 'No models yet.')}</div>}
             {all.length > 0 && rows.length === 0 && <div className="empty">No model matches "{search.trim()}".</div>}
           </div>
         </>
@@ -177,14 +181,15 @@ export function ModelsScreen() {
 }
 
 export function ModelDialog({ item, brandCode, categoryCode, onClose, onSaved }: { item: ModelItem | null; brandCode?: string; categoryCode?: string; onClose: () => void; onSaved?: (code: string) => void }) {
+  const t = useT();
   const { can } = useAuth();
   const canManage = can(MANAGE);
   const queryClient = useQueryClient();
   const [tab, setTab] = useState<'details' | 'history'>('details');
-  const t = (v: string | null | undefined) => v ?? '';
+  const str = (v: string | null | undefined) => v ?? '';
   const [f, setF] = useState({
-    code: t(item?.code), name: t(item?.name), categoryCode: t(item?.categoryCode ?? categoryCode), brandCode: t(item?.brandCode ?? brandCode),
-    modelNumber: t(item?.modelNumber), description: t(item?.description), isActive: item?.isActive ?? true,
+    code: str(item?.code), name: str(item?.name), categoryCode: str(item?.categoryCode ?? categoryCode), brandCode: str(item?.brandCode ?? brandCode),
+    modelNumber: str(item?.modelNumber), description: str(item?.description), isActive: item?.isActive ?? true,
   });
   const blank = (s: string) => s.trim() || null;
   const save = useMutation({
@@ -196,20 +201,20 @@ export function ModelDialog({ item, brandCode, categoryCode, onClose, onSaved }:
   });
   return (
     <Dialog title={item ? item.name : 'New model'} onClose={onClose} variant="drawer"
-      footer={canManage ? <><button type="button" className="btn" onClick={onClose}>Cancel</button><button type="button" className="btn primary" disabled={save.isPending || !CODE.test(f.code) || !f.name.trim()} onClick={() => save.mutate()}>Save</button></> : undefined}>
-      {item && <Tabs tabs={[{ id: 'details', label: 'Details' }, { id: 'history', label: 'History' }]} value={tab} onChange={setTab} label="Sections" />}
+      footer={canManage ? <><button type="button" className="btn" onClick={onClose}>{t('common.cancel', 'Cancel')}</button><button type="button" className="btn primary" disabled={save.isPending || !CODE.test(f.code) || !f.name.trim()} onClick={() => save.mutate()}>{t('common.save', 'Save')}</button></> : undefined}>
+      {item && <Tabs tabs={[{ id: 'details', label: 'Details' }, { id: 'history', label: 'History' }]} value={tab} onChange={setTab} label={t('common.sections', 'Sections')} />}
       <ErrorAlert error={save.error} />
       {tab === 'details' && (
         <>
           <div className="row2">
             <CodeField value={f.code} onChange={(code) => setF({ ...f, code })} locked={!!item} />
-            <label className="field"><span className="label">Model name<span className="req">*</span></span><input className="input" value={f.name} disabled={!canManage} maxLength={200} onChange={(e) => setF({ ...f, name: e.target.value })} /></label>
-            <MasterSelect canAdd master="brands" label="Brand" emptyLabel="No brand" value={f.brandCode} disabled={!canManage} onChange={(v) => setF({ ...f, brandCode: v })} />
-            <label className="field"><span className="label">Model number</span><input className="input mono" value={f.modelNumber} disabled={!canManage} maxLength={100} onChange={(e) => setF({ ...f, modelNumber: e.target.value })} /></label>
+            <label className="field"><span className="label">{t('masters.brandModel.modelName', 'Model name')}<span className="req">*</span></span><input className="input" value={f.name} disabled={!canManage} maxLength={200} onChange={(e) => setF({ ...f, name: e.target.value })} /></label>
+            <MasterSelect canAdd master="brands" label={t('masters.brandModel.brand', 'Brand')} emptyLabel={t('masters.brandModel.noBrand', 'No brand')} value={f.brandCode} disabled={!canManage} onChange={(v) => setF({ ...f, brandCode: v })} />
+            <label className="field"><span className="label">{t('masters.brandModel.modelNumber', 'Model number')}</span><input className="input mono" value={f.modelNumber} disabled={!canManage} maxLength={100} onChange={(e) => setF({ ...f, modelNumber: e.target.value })} /></label>
           </div>
-          <MasterSelect canAdd master="categories" label="Category" emptyLabel="Any category" value={f.categoryCode} disabled={!canManage} onChange={(v) => setF({ ...f, categoryCode: v })} />
-          <label className="field"><span className="label">Description</span><textarea className="textarea" value={f.description} disabled={!canManage} maxLength={1000} onChange={(e) => setF({ ...f, description: e.target.value })} /></label>
-          <label className="check"><input type="checkbox" checked={f.isActive} disabled={!canManage} onChange={(e) => setF({ ...f, isActive: e.target.checked })} /> Active</label>
+          <MasterSelect canAdd master="categories" label={t('common.category', 'Category')} emptyLabel={t('masters.brandModel.anyCategory', 'Any category')} value={f.categoryCode} disabled={!canManage} onChange={(v) => setF({ ...f, categoryCode: v })} />
+          <label className="field"><span className="label">{t('common.description', 'Description')}</span><textarea className="textarea" value={f.description} disabled={!canManage} maxLength={1000} onChange={(e) => setF({ ...f, description: e.target.value })} /></label>
+          <label className="check"><input type="checkbox" checked={f.isActive} disabled={!canManage} onChange={(e) => setF({ ...f, isActive: e.target.checked })} /> {t('common.active', 'Active')}</label>
         </>
       )}
       {tab === 'history' && item && <HistoryPanel module="Platform" entityType="Model" entityId={item.code} />}

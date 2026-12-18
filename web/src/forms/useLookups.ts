@@ -2,7 +2,7 @@ import { useQueries } from '@tanstack/react-query';
 import { api } from '../api/client';
 import { qs } from '../api/platform';
 import type { FormDefinition, LookupListDetails, RecordData } from '../api/types';
-import { isServerSearch } from './masters';
+import { isServerSearch, useDataLabel } from './masters';
 
 /**
  * Loads every dropdown list a form uses. Returns list code → items (code → label).
@@ -33,11 +33,12 @@ export function useLookups(def: FormDefinition | undefined, records: (RecordData
     };
   });
   const results = useQueries({ queries });
+  const label = useDataLabel();
   const map = new Map<string, Map<string, string>>();
   results.forEach((r, i) => {
     if (r.data) {
       // Inactive items keep their names so saved values still read well.
-      map.set(codes[i]!, new Map([...r.data.items].sort((a, b) => a.sortOrder - b.sortOrder).map((it) => [it.code, it.label])));
+      map.set(codes[i]!, new Map([...r.data.items].sort((a, b) => a.sortOrder - b.sortOrder).map((it) => [it.code, label(codes[i], it.code, it.label)])));
     }
   });
   return map;

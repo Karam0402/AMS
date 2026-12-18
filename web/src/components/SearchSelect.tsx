@@ -3,6 +3,7 @@ import { Link } from 'react-router';
 import { MASTER_HOME, MASTER_LISTS, SEARCH_TOP, isServerSearch, useLookupCodes, useLookupList, useLookupSearch, type MasterKind } from '../forms/masters';
 import { useQuickAdd, type QuickAddPrefill } from './QuickAddContext';
 import { useDebounced } from './ui';
+import { useT } from '../i18n';
 
 export interface SelectItem {
   code: string;
@@ -69,7 +70,8 @@ interface MultiProps extends BaseProps {
  * Inactive items are not offered, but a saved inactive value still shows its name.
  */
 export function SearchSelect(props: SingleProps | MultiProps) {
-  const { items, loading, disabled, placeholder = 'Choose…', invalid, describedBy, exclude, footer, onTermChange, onOpen, known, more } = props;
+  const t = useT();
+  const { items, loading, disabled, placeholder = t('select.choose', 'Choose…'), invalid, describedBy, exclude, footer, onTermChange, onOpen, known, more } = props;
   const autoId = useId();
   const id = props.id ?? autoId;
   const listId = `${id}-list`;
@@ -164,7 +166,7 @@ export function SearchSelect(props: SingleProps | MultiProps) {
         {props.multiple && selected.map((c) => (
           <span key={c} className="ss-chip">
             {label(c)}
-            {!disabled && <button type="button" aria-label={`Remove ${label(c)}`} onMouseDown={(e) => e.stopPropagation()} onClick={() => props.onChange(props.value.filter((v) => v !== c))}>×</button>}
+            {!disabled && <button type="button" aria-label={t('select.remove', 'Remove {{item}}', { item: label(c) })} onMouseDown={(e) => e.stopPropagation()} onClick={() => props.onChange(props.value.filter((v) => v !== c))}>×</button>}
           </span>
         ))}
         <input
@@ -181,7 +183,7 @@ export function SearchSelect(props: SingleProps | MultiProps) {
           disabled={disabled}
           autoComplete="off"
           value={shownText}
-          placeholder={open ? 'Type to search…' : selected.length ? '' : props.multiple ? placeholder : (props.emptyLabel ?? placeholder)}
+          placeholder={open ? t('select.typeToSearch', 'Type to search…') : selected.length ? '' : props.multiple ? placeholder : (props.emptyLabel ?? placeholder)}
           onFocus={openList}
           onChange={(e) => { changeTerm(e.target.value); setActive(0); if (!open) { onOpen?.(); setOpen(true); } }}
           onKeyDown={onKey}
@@ -192,7 +194,7 @@ export function SearchSelect(props: SingleProps | MultiProps) {
       {open && (
         <div className="ss-pop">
           <ul id={listId} role="listbox" aria-multiselectable={props.multiple || undefined} className="ss-list">
-            {loading && !items && <li className="ss-note">{onTermChange && term ? 'Searching…' : 'Loading…'}</li>}
+            {loading && !items && <li className="ss-note">{onTermChange && term ? t('select.searching', 'Searching…') : t('common.loadingDots', 'Loading…')}</li>}
             {rows.map((r, i) => {
               const isSel = r ? selected.includes(r.code) : !props.value;
               return (
@@ -218,9 +220,9 @@ export function SearchSelect(props: SingleProps | MultiProps) {
                 </li>
               );
             })}
-            {!loading && items && matches.length === 0 && <li className="ss-note">{term ? `Nothing matches “${term}”.` : 'The list is empty.'}</li>}
-            {matches.length > SHOWN && <li className="ss-note">Showing {SHOWN} of {matches.length.toLocaleString()}. Type to narrow.</li>}
-            {more && matches.length <= SHOWN && <li className="ss-note">{term ? 'Showing the first matches. Type more to narrow.' : 'Showing the top level. Type a name or code to search everything.'}</li>}
+            {!loading && items && matches.length === 0 && <li className="ss-note">{term ? t('select.noMatch', 'Nothing matches “{{term}}”.', { term }) : t('select.empty', 'The list is empty.')}</li>}
+            {matches.length > SHOWN && <li className="ss-note">{t('select.showingOf', 'Showing {{shown}} of {{total}}. Type to narrow.', { shown: SHOWN, total: matches.length.toLocaleString() })}</li>}
+            {more && matches.length <= SHOWN && <li className="ss-note">{term ? t('select.firstMatches', 'Showing the first matches. Type more to narrow.') : t('select.topLevel', 'Showing the top level. Type a name or code to search everything.')}</li>}
           </ul>
           {footer && <div className="ss-foot">{footer}</div>}
         </div>
@@ -238,6 +240,7 @@ type LookupSelectProps =
  * ones (locations, departments) search on the server as you type and fetch only the saved value(s) by code.
  */
 export function LookupSelect(props: LookupSelectProps) {
+  const t = useT();
   const { listCode } = props;
   const remote = isServerSearch(listCode);
   const [opened, setOpened] = useState(false);
@@ -255,12 +258,17 @@ export function LookupSelect(props: LookupSelectProps) {
     onTermChange: remote ? setTerm : undefined,
     onOpen: remote ? () => setOpened(true) : undefined,
     more: remote && (found.data?.length ?? 0) >= SEARCH_TOP,
-    footer: props.footer ?? (home && <>Maintained in <Link to={home.to}>{home.label}</Link></>),
+    footer: props.footer ?? (home && <>{t('select.maintainedIn', 'Maintained in')} <Link to={home.to}>{t('menu.ADM_MASTERS', 'Application Master')} › {t(`menu.${home.menu}`, home.label.split(' › ')[1] ?? home.label)}</Link></>),
   };
   return props.multiple ? <SearchSelect {...props} {...common} /> : <SearchSelect {...props} {...common} />;
 }
 
-const MASTER_NAMES: Record<MasterKind, string> = { locations: 'location', departments: 'department', categories: 'category', statuses: 'status', vendors: 'vendor', brands: 'brand', models: 'model' };
+/** The name of one record of a master, in the user's language: "Choose a location", "Add a new brand". */
+const masterNoun = (t: ReturnType<typeof useT>, master: MasterKind): string => ({
+  locations: t('master.noun.locations', 'location'), departments: t('master.noun.departments', 'department'), categories: t('master.noun.categories', 'category'),
+  statuses: t('master.noun.statuses', 'status'), vendors: t('master.noun.vendors', 'vendor'), brands: t('master.noun.brands', 'brand'),
+  models: t('master.noun.models', 'model'), conditions: t('master.noun.conditions', 'condition'),
+})[master];
 
 /** A searchable dropdown fed by one of the shared masters (locations, departments, asset categories). */
 export function MasterSelect({ master, value, onChange, label, emptyLabel, required, disabled, exclude, id, canAdd, prefill }: {
@@ -277,8 +285,10 @@ export function MasterSelect({ master, value, onChange, label, emptyLabel, requi
   exclude?: ReadonlySet<string>;
   id?: string;
 }) {
+  const t = useT();
   const autoId = useId();
   const inputId = id ?? autoId;
+  const noun = masterNoun(t, master);
   const select = (
     <LookupSelect
       listCode={MASTER_LISTS[master]}
@@ -287,8 +297,8 @@ export function MasterSelect({ master, value, onChange, label, emptyLabel, requi
       onChange={onChange}
       disabled={disabled}
       exclude={exclude}
-      emptyLabel={required ? undefined : (emptyLabel ?? `No ${MASTER_NAMES[master]}`)}
-      placeholder={`Choose a ${MASTER_NAMES[master]}`}
+      emptyLabel={required ? undefined : (emptyLabel ?? t('select.noneOf', 'No {{noun}}', { noun }))}
+      placeholder={t('select.chooseA', 'Choose a {{noun}}', { noun })}
     />
   );
   const control = canAdd && !disabled ? <QuickAddRow master={master} prefill={prefill} onAdded={onChange}>{select}</QuickAddRow> : select;
@@ -310,14 +320,15 @@ export const masterOfList = (listCode: string | null | undefined): MasterKind | 
  * The "+" shows only to users who may add to that master.
  */
 export function QuickAddRow({ master, prefill, onAdded, children }: { master: MasterKind; prefill?: QuickAddPrefill; onAdded: (code: string) => void; children: ReactNode }) {
+  const t = useT();
   const quick = useQuickAdd();
   const [adding, setAdding] = useState(false);
   if (!quick?.canAdd(master)) return <>{children}</>;
-  const noun = MASTER_NAMES[master];
+  const noun = masterNoun(t, master);
   return (
     <div className="ms-add-row">
       {children}
-      <button type="button" className="btn ms-add" title={`Add a new ${noun}`} aria-label={`Add a new ${noun}`} onClick={() => setAdding(true)}>+</button>
+      <button type="button" className="btn ms-add" title={t('select.addNew', 'Add a new {{noun}}', { noun })} aria-label={t('select.addNew', 'Add a new {{noun}}', { noun })} onClick={() => setAdding(true)}>+</button>
       {adding && quick.render(master, prefill, onAdded, () => setAdding(false))}
     </div>
   );

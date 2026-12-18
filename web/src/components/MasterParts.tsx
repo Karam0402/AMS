@@ -5,6 +5,7 @@ import { localTime, qs, type AuditRow, type LogPage } from '../api/platform';
 import { useAuth } from '../auth/AuthContext';
 import { AuditChanges } from './History';
 import { ErrorAlert, SearchBox, useDebounced } from './ui';
+import { useT } from '../i18n';
 
 /** A row of small toggle buttons, e.g. Table · Tree · History. */
 export function ViewSwitch<T extends string>({ value, options, onChange, label }: { value: T; options: { id: T; label: string }[]; onChange: (v: T) => void; label: string }) {
@@ -39,7 +40,8 @@ export function dayWindow(from: string, to: string): { from: string; to: string 
 }
 
 /** Every change to one master (all its records), newest first: when, who, which record, what changed. Last month by default. */
-export function MasterHistory({ module, entityType, noun }: { module: string; entityType: string; noun: string }) {
+export function MasterHistory({ module, entityType }: { module: string; entityType: string; noun: string }) {
+  const t = useT();
   const { can } = useAuth();
   const allowed = can('Platform.Audit.Read');
   const [range, setRange] = useState(lastMonth);
@@ -54,41 +56,40 @@ export function MasterHistory({ module, entityType, noun }: { module: string; en
     placeholderData: keepPreviousData,
     enabled: allowed && validRange,
   });
-  if (!allowed) return <div className="panel empty">You need the "View business audit history" permission to see who changed what.</div>;
+  if (!allowed) return <div className="panel empty">{t('master.needAudit', 'You need the "View business audit history" permission to see who changed what.')}</div>;
   const rows = history.data?.pages.flatMap((p) => p.items) ?? [];
-  const one = noun.replace(/ies$/, 'y').replace(/s$/, '');
   return (
     <>
       <div className="history-filters">
-        <div className="grow"><SearchBox busy={history.isFetching} value={search} onChange={setSearch} placeholder={`Find a ${one} by code or name`} label={`Search ${noun} history`} /></div>
-        <label className="field-inline">From <input type="date" value={range.from} max={range.to || undefined} onChange={(e) => setRange((r) => ({ ...r, from: e.target.value }))} /></label>
-        <label className="field-inline">To <input type="date" value={range.to} min={range.from || undefined} onChange={(e) => setRange((r) => ({ ...r, to: e.target.value }))} /></label>
-        <button type="button" className="btn tiny" onClick={() => { setRange(lastMonth()); setSearch(''); }}>Last month</button>
+        <div className="grow"><SearchBox busy={history.isFetching} value={search} onChange={setSearch} placeholder={t('master.findByCodeOrName', 'Find by code or name')} label={t('master.searchHistory', 'Search the history')} /></div>
+        <label className="field-inline">{t('master.from', 'From')} <input type="date" value={range.from} max={range.to || undefined} onChange={(e) => setRange((r) => ({ ...r, from: e.target.value }))} /></label>
+        <label className="field-inline">{t('master.to', 'To')} <input type="date" value={range.to} min={range.from || undefined} onChange={(e) => setRange((r) => ({ ...r, to: e.target.value }))} /></label>
+        <button type="button" className="btn tiny" onClick={() => { setRange(lastMonth()); setSearch(''); }}>{t('master.lastMonth', 'Last month')}</button>
       </div>
-      <p className="help">Who added or changed {noun}{term ? <> matching "{term}"</> : null}, newest first. Open a {one} to see its full history.</p>
-      {!validRange && <div className="alert">Choose a start date on or before the end date.</div>}
+      <p className="help">{t('master.historyHelp', 'Who added or changed these records, newest first. Open a record to see its full history.')}</p>
+      {!validRange && <div className="alert">{t('master.chooseAStartDateOn', 'Choose a start date on or before the end date.')}</div>}
       <ErrorAlert error={history.error} />
       <div className="table-wrap">
         <table className="t history-table">
-          <thead><tr><th>When</th><th>Who</th><th>Code</th><th>Action</th><th>What changed</th></tr></thead>
+          <thead><tr><th>{t('master.when', 'When')}</th><th>{t('master.who', 'Who')}</th><th>{t('common.code', 'Code')}</th><th>{t('master.action', 'Action')}</th><th>{t('master.whatChanged', 'What changed')}</th></tr></thead>
           <tbody>
             {rows.map((r) => (
               <tr key={r.id}>
                 <td className="nowrap">{localTime(r.changedAt)}</td>
-                <td>{r.userName ?? 'system'}</td>
+                <td>{r.userName ?? t('master.system', 'system')}</td>
                 <td className="num">{r.entityId}</td>
-                <td><span className={`chip ${r.action === 'Create' ? 'published' : 'neutral'}`}>{r.action === 'Create' ? 'Added' : r.action === 'Update' ? 'Changed' : r.action}</span></td>
+                <td><span className={`chip ${r.action === 'Create' ? 'published' : 'neutral'}`}>{r.action === 'Create' ? t('master.added', 'Added') : r.action === 'Update' ? t('master.changed', 'Changed') : r.action}</span></td>
                 <td><AuditChanges row={r} /></td>
               </tr>
             ))}
           </tbody>
         </table>
-        {history.isLoading && <div className="empty">Loading…</div>}
-        {!history.isLoading && validRange && rows.length === 0 && <div className="empty">No changes in this period{term ? ` for "${term}"` : ''}.</div>}
+        {history.isLoading && <div className="empty">{t('common.loadingDots', 'Loading…')}</div>}
+        {!history.isLoading && validRange && rows.length === 0 && <div className="empty">{t('master.noChanges', 'No changes in this period.')}</div>}
       </div>
       {history.hasNextPage && (
         <button type="button" className="btn" disabled={history.isFetchingNextPage} onClick={() => void history.fetchNextPage()}>
-          {history.isFetchingNextPage ? 'Loading…' : 'Show older changes'}
+          {history.isFetchingNextPage ? t('common.loadingDots', 'Loading…') : t('master.older', 'Show older changes')}
         </button>
       )}
     </>
@@ -105,10 +106,11 @@ export function nextSort(current: SortState, by: string): SortState {
 
 /** A sortable column header. */
 export function SortTh({ label, by, sort, onSort, className }: { label: string; by: string; sort: SortState; onSort: (s: SortState) => void; className?: string }) {
+  const t = useT();
   const on = sort?.by === by;
   return (
     <th className={className} aria-sort={on ? (sort!.desc ? 'descending' : 'ascending') : 'none'}>
-      <button type="button" className={`th-sort${on ? ' on' : ''}`} onClick={() => onSort(nextSort(sort, by))} title={`Sort by ${label.toLowerCase()}`}>
+      <button type="button" className={`th-sort${on ? ' on' : ''}`} onClick={() => onSort(nextSort(sort, by))} title={t('master.sortBy', 'Sort by {{column}}', { column: label.toLowerCase() })}>
         {label}<span className="th-arrow" aria-hidden="true">{on ? (sort!.desc ? '▼' : '▲') : '↕'}</span>
       </button>
     </th>
@@ -162,18 +164,19 @@ const VIEW_LABELS: Record<MasterView, string> = { table: 'Table', tree: 'Tree', 
  * The one toolbar every core master uses: Table · Tree · History, a search box (table and tree views),
  * "Show inactive", and the master's own buttons on the right. New masters get the same behaviour by using it.
  */
-export function MasterToolbar({ plural, singular, views, view, onView, search, onSearch, busy, searchHint, inactive, onInactive, children }: {
+export function MasterToolbar({ views, view, onView, search, onSearch, busy, searchHint, inactive, onInactive, children }: {
   plural: string; singular: string; views: MasterView[]; view: MasterView; onView: (v: MasterView) => void;
   search: string; onSearch: (v: string) => void; busy?: boolean; searchHint?: string;
   inactive?: boolean; onInactive?: (v: boolean) => void; children?: ReactNode;
 }) {
+  const t = useT();
   return (
     <div className="master-bar">
-      <ViewSwitch label={`Show ${plural} as`} value={view} onChange={onView} options={views.map((id) => ({ id, label: VIEW_LABELS[id] }))} />
+      <ViewSwitch label={t('master.showAs', 'Show as')} value={view} onChange={onView} options={views.map((id) => ({ id, label: { table: t('common.table', 'Table'), tree: t('common.tree', 'Tree'), history: t('common.history', 'History') }[id] ?? VIEW_LABELS[id] }))} />
       {view !== 'history' && (
-        <div className="grow"><SearchBox busy={busy} value={search} onChange={onSearch} placeholder={searchHint ?? `Find a ${singular} by code or name`} label={`Search ${plural}`} /></div>
+        <div className="grow"><SearchBox busy={busy} value={search} onChange={onSearch} placeholder={searchHint ?? t('master.findByCodeOrName', 'Find by code or name')} label={t('common.search', 'Search')} /></div>
       )}
-      {view !== 'history' && onInactive && <label className="check"><input type="checkbox" checked={!!inactive} onChange={(e) => onInactive(e.target.checked)} /> Show inactive</label>}
+      {view !== 'history' && onInactive && <label className="check"><input type="checkbox" checked={!!inactive} onChange={(e) => onInactive(e.target.checked)} /> {t('common.showInactive', 'Show inactive')}</label>}
       {children && <div className="right">{children}</div>}
     </div>
   );
@@ -203,6 +206,7 @@ type TreeItemBase = { code: string; name: string; parentCode?: string | null; is
 export function MemoryTree<T extends TreeItemBase>({ items, label, search, maxLevel, onOpen, onAddChild, badge }: {
   items: T[]; label: string; search: string; maxLevel: number; onOpen: (item: T) => void; onAddChild?: (item: T) => void; badge?: (item: T) => ReactNode;
 }) {
+  const t = useT();
   const term = search.trim();
   const visible = term ? withAncestors(items, filterByText(items, term)) : null;
   const shown = visible ? items.filter((i) => visible.has(i.code)) : items;
@@ -223,13 +227,13 @@ export function MemoryTree<T extends TreeItemBase>({ items, label, search, maxLe
           <li key={i.code} role="treeitem" aria-expanded={children.length ? open : undefined}>
             <div className="tree-row">
               {children.length ? (
-                <button type="button" className="icon-btn tree-toggle" aria-label={open ? `Close ${i.name}` : `Open ${i.name}`} onClick={() => toggle(i.code)}>{open ? '▾' : '▸'}</button>
+                <button type="button" className="icon-btn tree-toggle" aria-label={open ? t('master.closeItem', 'Close {{name}}', { name: i.name }) : t('master.openItem', 'Open {{name}}', { name: i.name })} onClick={() => toggle(i.code)}>{open ? '▾' : '▸'}</button>
               ) : <span className="tree-toggle" aria-hidden="true" />}
               <button type="button" className="row-link" onClick={() => onOpen(i)}>{i.name}</button>
               <span className="help num">{i.code}</span>
               {badge?.(i)}
-              {!i.isActive && <span className="chip draft">Inactive</span>}
-              {onAddChild && depth < maxLevel && <button type="button" className="link-add" onClick={() => onAddChild(i)}>+ Add below</button>}
+              {!i.isActive && <span className="chip draft">{t('common.inactive', 'Inactive')}</span>}
+              {onAddChild && depth < maxLevel && <button type="button" className="link-add" onClick={() => onAddChild(i)}>{t('master.addBelow', '+ Add below')}</button>}
             </div>
             {open && children.length > 0 && level(i.code, depth + 1)}
           </li>
@@ -239,7 +243,7 @@ export function MemoryTree<T extends TreeItemBase>({ items, label, search, maxLe
   );
   return (
     <div className="panel tree" role="tree" aria-label={label}>
-      {shown.length === 0 ? <div className="help">{term ? `Nothing matches "${term}".` : 'Nothing here yet.'}</div> : level(null, 1)}
+      {shown.length === 0 ? <div className="help">{term ? t('master.nothingMatches', 'Nothing matches "{{term}}".', { term }) : t('master.nothingYet', 'Nothing here yet.')}</div> : level(null, 1)}
     </div>
   );
 }

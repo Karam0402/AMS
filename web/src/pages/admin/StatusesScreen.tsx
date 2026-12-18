@@ -9,6 +9,7 @@ import { ChangedCell, MasterHistory, MasterToolbar, MemoryTree, SortTh, filterBy
 import { Tabs } from '../../components/Tabs';
 import { Dialog, ErrorAlert } from '../../components/ui';
 import { MASTER_LISTS, useLookupList } from '../../forms/masters';
+import { useT } from '../../i18n';
 
 const CODE = /^[A-Z0-9][A-Z0-9._/-]{0,49}$/;
 
@@ -17,6 +18,7 @@ const codeFrom = (name: string) => name.trim().toUpperCase().replace(/[^A-Z0-9]+
 
 /** Statuses (Core.Status), grouped by their fixed status type (Core.StatusType). */
 export function StatusesScreen() {
+  const t = useT();
   const { can } = useAuth();
   const canManage = can('Platform.Organization.Manage');
   const [view, setView] = useState<MasterView>('table');
@@ -33,31 +35,31 @@ export function StatusesScreen() {
   return (
     <>
       <div className="status-types">
-        {types.data?.map((t) => (
-          <div key={t.code} className={`status-type st-${t.code.toLowerCase()}`}>
-            <div className="st-head"><strong>{t.name}</strong><span className="chip-mini" title="Status types are fixed business data">Fixed</span></div>
-            <p className="help">{t.description}</p>
-            <span className="st-count">{t.statusCount} active status{t.statusCount === 1 ? '' : 'es'}</span>
+        {types.data?.map((st) => (
+          <div key={st.code} className={`status-type st-${st.code.toLowerCase()}`}>
+            <div className="st-head"><strong>{st.name}</strong><span className="chip-mini" title={t('masters.status.statusTypesAreFixedBusiness', 'Status types are fixed business data')}>{t('masters.status.fixed', 'Fixed')}</span></div>
+            <p className="help">{st.description}</p>
+            <span className="st-count">{st.statusCount} active status{st.statusCount === 1 ? '' : 'es'}</span>
           </div>
         ))}
       </div>
       <MasterToolbar plural="statuses" singular="status" views={['table', 'tree', 'history']} view={view} onView={setView} search={search} onSearch={setSearch} busy={list.isFetching} inactive={inactive} onInactive={setInactive}>
-        {canManage && <button type="button" className="btn primary" onClick={() => setOpen({ item: null })}>New status</button>}
+        {canManage && <button type="button" className="btn primary" onClick={() => setOpen({ item: null })}>{t('masters.status.newStatus', 'New status')}</button>}
       </MasterToolbar>
       <ErrorAlert error={types.error ?? list.error} />
       {view === 'history' && <MasterHistory module="Platform" entityType="Status" noun="statuses" />}
-      {view === 'tree' && <MemoryTree items={list.data ?? []} label="Statuses" search={search} maxLevel={2} onOpen={(s) => setOpen({ item: s })} onAddChild={canManage ? (s) => setOpen({ item: null, parent: s }) : undefined}
+      {view === 'tree' && <MemoryTree items={list.data ?? []} label={t('masters.status.statuses', 'Statuses')} search={search} maxLevel={2} onOpen={(s) => setOpen({ item: s })} onAddChild={canManage ? (s) => setOpen({ item: null, parent: s }) : undefined}
         badge={(s) => <span className={`chip st-chip st-${s.statusTypeCode.toLowerCase()}`}>{s.statusTypeName}</span>} />}
       {view === 'table' && <div className="table-wrap">
         <table className="t clickable">
           <thead><tr>
-            <SortTh label="Status" by="name" sort={sort} onSort={setSort} />
-            <SortTh label="Code" by="code" sort={sort} onSort={setSort} />
-            <SortTh label="Status type" by="type" sort={sort} onSort={setSort} />
-            <SortTh label="Visible for categories" by="categories" sort={sort} onSort={setSort} />
-            <SortTh label="Active" by="active" sort={sort} onSort={setSort} />
-            <SortTh label="Last changed" by="changed" sort={sort} onSort={setSort} />
-            <th><span className="sr-only">Actions</span></th>
+            <SortTh label={t('common.status', 'Status')} by="name" sort={sort} onSort={setSort} />
+            <SortTh label={t('common.code', 'Code')} by="code" sort={sort} onSort={setSort} />
+            <SortTh label={t('masters.status.statusType', 'Status type')} by="type" sort={sort} onSort={setSort} />
+            <SortTh label={t('masters.status.visibleForCategories', 'Visible for categories')} by="categories" sort={sort} onSort={setSort} />
+            <SortTh label={t('common.active', 'Active')} by="active" sort={sort} onSort={setSort} />
+            <SortTh label={t('common.lastChanged', 'Last changed')} by="changed" sort={sort} onSort={setSort} />
+            <th><span className="sr-only">{t('common.actions', 'Actions')}</span></th>
           </tr></thead>
           <tbody>
             {rows.map((s) => (
@@ -65,15 +67,15 @@ export function StatusesScreen() {
                 <td style={sort ? undefined : { paddingLeft: 16 + (s.level - 1) * 22 }}>{!sort && s.level > 1 && <span className="tree-indent">└ </span>}<strong>{s.name}</strong>{sort && s.parentName && <span className="help"> · under {s.parentName}</span>}{s.description && <div className="help">{s.description}</div>}</td>
                 <td className="num">{s.code}</td>
                 <td><span className={`chip st-chip st-${s.statusTypeCode.toLowerCase()}`}>{s.statusTypeName}</span></td>
-                <td>{s.categoryCodes.length ? s.categoryCodes.map(categoryName).join(', ') : <span className="help">All categories</span>}</td>
-                <td>{s.isActive ? <span className="chip published">Active</span> : <span className="chip neutral">Inactive</span>}</td>
+                <td>{s.categoryCodes.length ? s.categoryCodes.map(categoryName).join(', ') : <span className="help">{t('masters.status.allCategories', 'All categories')}</span>}</td>
+                <td>{s.isActive ? <span className="chip published">{t('common.active', 'Active')}</span> : <span className="chip neutral">{t('common.inactive', 'Inactive')}</span>}</td>
                 <td><ChangedCell by={s.changedBy} at={s.changedAt} /></td>
-                <td className="row-actions">{canManage && s.level < 3 && <button type="button" className="btn tiny" title={`Add a status under ${s.name}`} onClick={(e) => { e.stopPropagation(); setOpen({ item: null, parent: s }); }}>Add below</button>}</td>
+                <td className="row-actions">{canManage && s.level < 3 && <button type="button" className="btn tiny" title={`Add a status under ${s.name}`} onClick={(e) => { e.stopPropagation(); setOpen({ item: null, parent: s }); }}>{t('common.addBelow', 'Add below')}</button>}</td>
               </tr>
             ))}
           </tbody>
         </table>
-        {list.data?.length === 0 && <div className="empty">No statuses yet.</div>}
+        {list.data?.length === 0 && <div className="empty">{t('masters.status.noStatusesYet', 'No statuses yet.')}</div>}
         {!!list.data?.length && rows.length === 0 && <div className="empty">No status matches "{search.trim()}".</div>}
       </div>}
       {open && <StatusDialog item={open.item} parent={open.parent} all={list.data ?? []} types={types.data ?? []} canManage={canManage} onClose={() => setOpen(null)} />}
@@ -82,6 +84,7 @@ export function StatusesScreen() {
 }
 
 export function StatusDialog({ item, parent, all, types, canManage, onClose, onSaved }: { item: StatusItem | null; parent?: StatusItem; all: StatusItem[]; types: StatusTypeItem[]; canManage: boolean; onClose: () => void; onSaved?: (code: string) => void }) {
+  const t = useT();
   const queryClient = useQueryClient();
   const [tab, setTab] = useState<'details' | 'history'>('details');
   const [codeTouched, setCodeTouched] = useState(!!item);
@@ -130,50 +133,50 @@ export function StatusDialog({ item, parent, all, types, canManage, onClose, onS
   const ro = !canManage;
   return (
     <Dialog title={item ? item.name : parent ? `New status under ${parent.name}` : 'New status'} onClose={onClose} variant="drawer"
-      footer={canManage ? <><button type="button" className="btn" onClick={onClose}>Cancel</button><button type="button" className="btn primary" disabled={save.isPending || !codeOk || !f.name.trim() || !f.statusTypeCode} onClick={() => save.mutate()}>Save</button></> : undefined}>
-      {item && <Tabs tabs={[{ id: 'details', label: 'Details' }, { id: 'history', label: 'History' }]} value={tab} onChange={setTab} label="Sections" />}
+      footer={canManage ? <><button type="button" className="btn" onClick={onClose}>{t('common.cancel', 'Cancel')}</button><button type="button" className="btn primary" disabled={save.isPending || !codeOk || !f.name.trim() || !f.statusTypeCode} onClick={() => save.mutate()}>{t('common.save', 'Save')}</button></> : undefined}>
+      {item && <Tabs tabs={[{ id: 'details', label: 'Details' }, { id: 'history', label: 'History' }]} value={tab} onChange={setTab} label={t('common.sections', 'Sections')} />}
       <ErrorAlert error={save.error} />
       {tab === 'details' && (
         <>
           <div className="row2">
             <div className="field">
-              <label htmlFor="st-type"><span className="label">Status type</span><span className="req" aria-hidden="true">*</span></label>
+              <label htmlFor="st-type"><span className="label">{t('masters.status.statusType', 'Status type')}</span><span className="req" aria-hidden="true">*</span></label>
               <span className="help">Allotted statuses make "Transferred to" (a user) required on the asset. Unallotted statuses need no user. Discarded statuses are offered as the reason when discarding an asset.</span>
               <select id="st-type" className="select" value={f.statusTypeCode} disabled={ro || !!f.parentCode} onChange={(e) => setF({ ...f, statusTypeCode: e.target.value })}>
-                <option value="">Select an option</option>
+                <option value="">{t('masters.status.selectAnOption', 'Select an option')}</option>
                 {types.map((t) => <option key={t.code} value={t.code}>{t.name}</option>)}
               </select>
             </div>
             <div className="field">
-              <label htmlFor="st-parent"><span className="label">Parent status</span></label>
+              <label htmlFor="st-parent"><span className="label">{t('masters.status.parentStatus', 'Parent status')}</span></label>
               <span className="help">Select this if the status should be a sub-status of another. It takes the parent's status type.</span>
-              <SearchSelect id="st-parent" items={parents} value={f.parentCode} disabled={ro || !f.statusTypeCode} emptyLabel="None (top level)"
+              <SearchSelect id="st-parent" items={parents} value={f.parentCode} disabled={ro || !f.statusTypeCode} emptyLabel={t('masters.status.noneTopLevel', 'None (top level)')}
                 placeholder={f.statusTypeCode ? 'None (top level)' : 'Choose the status type first'}
                 onChange={(code) => setF({ ...f, parentCode: code, statusTypeCode: all.find((x) => x.code === code)?.statusTypeCode ?? f.statusTypeCode })} />
               {parentRow && <span className="help">Under {parentRow.name} ({parentRow.statusTypeName}).</span>}
             </div>
-            <label className="field"><span className="label">Status name<span className="req">*</span></span>
+            <label className="field"><span className="label">{t('masters.status.statusName', 'Status name')}<span className="req">*</span></span>
               <input className="input" value={f.name} disabled={ro} maxLength={100}
                 onChange={(e) => setF({ ...f, name: e.target.value, code: codeTouched ? f.code : codeFrom(e.target.value) })} />
             </label>
-            <label className="field"><span className="label">Code<span className="req">*</span></span>
+            <label className="field"><span className="label">{t('common.code', 'Code')}<span className="req">*</span></span>
               <input className="input mono" value={f.code} disabled={ro || !!item} maxLength={50} aria-invalid={!!f.code && !codeOk}
                 onChange={(e) => { setCodeTouched(true); setF({ ...f, code: e.target.value.toUpperCase() }); }} />
               {!item && <span className="help">Filled in from the name; change it if you like. It cannot change later.</span>}
             </label>
-            <label className="field"><span className="label">Sort order</span>
+            <label className="field"><span className="label">{t('masters.status.sortOrder', 'Sort order')}</span>
               <input className="input" type="number" min={0} max={100000} value={f.sortOrder} disabled={ro} onChange={(e) => setF({ ...f, sortOrder: e.target.value })} />
             </label>
           </div>
           <div className="field">
-            <label htmlFor="st-cats"><span className="label">Only visible for categories</span></label>
+            <label htmlFor="st-cats"><span className="label">{t('masters.status.onlyVisibleForCategories', 'Only visible for categories')}</span></label>
             <span className="help">Choose the categories where this status applies. It won't show when updating assets of other categories. Leave blank to show it for all categories.</span>
-            <LookupSelect multiple id="st-cats" listCode={MASTER_LISTS.categories} value={f.categoryCodes} disabled={ro} onChange={(codes) => setF({ ...f, categoryCodes: codes })} placeholder="All categories" />
+            <LookupSelect multiple id="st-cats" listCode={MASTER_LISTS.categories} value={f.categoryCodes} disabled={ro} onChange={(codes) => setF({ ...f, categoryCodes: codes })} placeholder={t('masters.status.allCategories', 'All categories')} />
           </div>
-          <label className="field"><span className="label">Description</span>
+          <label className="field"><span className="label">{t('common.description', 'Description')}</span>
             <textarea className="textarea" value={f.description} disabled={ro} maxLength={500} onChange={(e) => setF({ ...f, description: e.target.value })} />
           </label>
-          <label className="check"><input type="checkbox" checked={f.isActive} disabled={ro} onChange={(e) => setF({ ...f, isActive: e.target.checked })} /> Active</label>
+          <label className="check"><input type="checkbox" checked={f.isActive} disabled={ro} onChange={(e) => setF({ ...f, isActive: e.target.checked })} /> {t('common.active', 'Active')}</label>
         </>
       )}
       {tab === 'history' && item && <HistoryPanel module="Platform" entityType="Status" entityId={item.code} />}

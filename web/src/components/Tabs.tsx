@@ -1,4 +1,5 @@
 import { useEffect, useRef, type ReactNode } from 'react';
+import { useT } from '../i18n';
 
 export interface TabItem<T extends string> {
   id: T;
@@ -9,9 +10,10 @@ export interface TabItem<T extends string> {
 
 /**
  * Accessible tabs: a row of buttons above the selected panel. The same look is used everywhere (asset form, masters,
- * settings, detail pages). `numbered` puts a step number in front of each label, for forms split into sections.
+ * settings, detail pages). Tabs show their names only, with a red dot where something needs attention.
  */
-export function Tabs<T extends string>({ tabs, value, onChange, label, numbered }: { tabs: TabItem<T>[]; value: T; onChange: (id: T) => void; label: string; numbered?: boolean }) {
+export function Tabs<T extends string>({ tabs, value, onChange, label }: { tabs: TabItem<T>[]; value: T; onChange: (id: T) => void; label: string }) {
+  const t = useT();
   const row = useRef<HTMLDivElement>(null);
   // On a narrow screen the row scrolls sideways; keep the selected tab visible (Next can move it off-screen).
   useEffect(() => {
@@ -20,11 +22,10 @@ export function Tabs<T extends string>({ tabs, value, onChange, label, numbered 
   }, [value]);
   return (
     <div className="tabs" role="tablist" aria-label={label} ref={row}>
-      {tabs.map((t, i) => (
-        <button key={t.id} type="button" role="tab" aria-selected={t.id === value} className={t.id === value ? 'tab active' : 'tab'} onClick={() => onChange(t.id)}>
-          {numbered && <span className="tab-n">{i + 1}</span>}
-          {t.label}
-          {t.flagged && <span className="tab-dot" title="Something to fill in or fix here" />}
+      {tabs.map((tab) => (
+        <button key={tab.id} type="button" role="tab" aria-selected={tab.id === value} className={tab.id === value ? 'tab active' : 'tab'} onClick={() => onChange(tab.id)}>
+          {tab.label}
+          {tab.flagged && <span className="tab-dot" title={t('tabs.flagged', 'Something to fill in or fix here')} />}
         </button>
       ))}
     </div>
@@ -33,13 +34,14 @@ export function Tabs<T extends string>({ tabs, value, onChange, label, numbered 
 
 /** Previous / Next buttons for a form split into tabs. */
 export function TabSteps<T extends string>({ tabs, value, onChange }: { tabs: readonly { id: T }[]; value: T; onChange: (id: T) => void }) {
-  const i = tabs.findIndex((t) => t.id === value);
+  const t = useT();
+  const i = tabs.findIndex((x) => x.id === value);
   const prev = tabs[i - 1];
   const next = tabs[i + 1];
   return (
     <>
-      <button type="button" className="btn" disabled={!prev} onClick={() => prev && onChange(prev.id)}>‹ Previous</button>
-      <button type="button" className="btn" disabled={!next} onClick={() => next && onChange(next.id)}>Next ›</button>
+      <button type="button" className="btn" disabled={!prev} onClick={() => prev && onChange(prev.id)}>‹ {t('common.previous', 'Previous')}</button>
+      <button type="button" className="btn" disabled={!next} onClick={() => next && onChange(next.id)}>{t('common.next', 'Next')} ›</button>
     </>
   );
 }
