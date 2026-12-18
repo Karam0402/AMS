@@ -99,7 +99,17 @@ function fromAsset(a: AssetDetails | undefined): Fields {
 const text = (s: string) => (s.trim() === '' ? null : s.trim());
 const decimal = (s: string) => (s.trim() === '' ? null : Number(s));
 
-/** The form's sections, in order. Which ones are folded is remembered on this device. */
+/** The form's sections, shown as tabs in this order. */
+/** Which tab each saved field is on, to point at a field the server refused. */
+const FIELD_TAB: Record<string, SectionId> = {
+  name: 'details', assetTag: 'details', categoryCode: 'details', locationCode: 'details', statusCode: 'details', latitude: 'details', longitude: 'details', cwipInvoiceId: 'details',
+  condition: 'additional', brandCode: 'additional', modelCode: 'additional', serialNumber: 'additional', description: 'additional', linkedAssetTags: 'additional',
+  vendorCode: 'purchase', purchaseOrderNo: 'purchase', invoiceNumber: 'purchase', invoiceDate: 'purchase', purchaseDate: 'purchase', purchaseCost: 'purchase',
+  capitalizationPrice: 'financial', capitalizationDate: 'financial', endOfLife: 'financial', depreciationPercent: 'financial', accumulatedDepreciation: 'financial', scrapValue: 'financial', incomeTaxDepreciationPercent: 'financial',
+  departmentCode: 'allotment', assignedTo: 'allotment', remarks: 'allotment',
+  warrantyVendorCode: 'warranty', amcVendorCode: 'warranty', warrantyStart: 'warranty', warrantyExpiry: 'warranty', amcStart: 'warranty', amcEnd: 'warranty', insuranceStart: 'warranty', insuranceEnd: 'warranty',
+};
+
 const SECTIONS = [
   { id: 'details', title: 'Asset details', hint: 'Required' },
   { id: 'additional', title: 'Additional information' },
@@ -109,17 +119,6 @@ const SECTIONS = [
   { id: 'warranty', title: 'Warranty & AMC' },
 ] as const;
 type SectionId = (typeof SECTIONS)[number]['id'];
-const FOLD_KEY = 'ams.assetForm.closed';
-
-function readFolded(): Set<SectionId> {
-  try {
-    const v = JSON.parse(localStorage.getItem(FOLD_KEY) ?? '[]') as unknown;
-    return new Set(Array.isArray(v) ? (v as SectionId[]) : []);
-  } catch {
-    return new Set();
-  }
-}
-
 const IMAGE_TYPES = 'image/png,image/jpeg,image/webp';
 const MAX_IMAGE = 5 * 1024 * 1024;
 const MAX_FILE = 20 * 1024 * 1024;
@@ -142,12 +141,16 @@ function AssetFormBody({ asset }: { asset?: AssetDetails }) {
   const queryClient = useQueryClient();
   const [f, setF] = useState<Fields>(() => fromAsset(asset));
   const set = (patch: Partial<Fields>) => setF((x) => ({ ...x, ...patch }));
-  const [folded, setFolded] = useState<Set<SectionId>>(readFolded);
   const [image, setImage] = useState<File | null>(null);
   const [files, setFiles] = useState<File[]>([]);
   const [localError, setLocalError] = useState<string | null>(null);
   const [geoBusy, setGeoBusy] = useState(false);
-  const refs = useRef<Partial<Record<SectionId, HTMLElement | null>>>({});
+  const [tab, setTab] = useState<SectionId>('details');
+  const step = (by: number) => {
+    const i = SECTIONS.findIndex((x) => x.id === tab) + by;
+    const next = SECTIONS[Math.min(SECTIONS.length - 1, Math.max(0, i))];
+    if (next) setTab(next.id);
+  };
 
   const settings = useQuery({ queryKey: ['settings'], queryFn: () => api.get<TenantSettings | { values: TenantSettings }>('/platform/settings'), retry: false, staleTime: 300_000 });
   const tenantSettings = settings.data && 'values' in settings.data ? settings.data.values : settings.data;
@@ -158,21 +161,6 @@ function AssetFormBody({ asset }: { asset?: AssetDetails }) {
   const discarded = useMemo(() => new Set((statuses.data ?? []).filter((s) => s.hint?.startsWith('Discarded') && s.code !== asset?.statusCode).map((s) => s.code)), [statuses.data, asset?.statusCode]);
   const chosenStatus = statuses.data?.find((s) => s.code === f.statusCode);
   const allotted = chosenStatus?.hint?.startsWith('Allotted') ?? false;
-
-  function toggle(id: SectionId) {
-    setFolded((prev) => {
-      const next = new Set(prev);
-      if (next.has(id)) next.delete(id);
-      else next.add(id);
-      localStorage.setItem(FOLD_KEY, JSON.stringify([...next]));
-      return next;
-    });
-  }
-
-  function jump(id: SectionId) {
-    if (folded.has(id)) toggle(id);
-    refs.current[id]?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-  }
 
   function useMyLocation() {
     if (!navigator.geolocation) return setLocalError('This browser cannot share its location.');
@@ -241,6 +229,7 @@ function AssetFormBody({ asset }: { asset?: AssetDetails }) {
         setF({ ...fromAsset(undefined), categoryCode: f.categoryCode, locationCode: f.locationCode, statusCode: f.statusCode });
         setImage(null);
         setFiles([]);
+        setTab('details');
         window.scrollTo({ top: 0 });
       } else {
         navigate(`/assets/${encodeURIComponent(saved.assetTag)}`);
@@ -249,6 +238,16 @@ function AssetFormBody({ asset }: { asset?: AssetDetails }) {
   });
 
   const err = (field: string) => (save.error instanceof ApiError ? save.error.forField(field)[0]?.message : undefined);
+  const errorTabs = useMemo(() => {
+    const out = new Set<SectionId>();
+    if (save.error instanceof ApiError) for (const [field, id] of Object.entries(FIELD_TAB)) if (save.error.forField(field).length) out.add(id);
+    return out;
+  }, [save.error]);
+  // A refused field on another tab: open that tab so the message is seen.
+  useEffect(() => {
+    const first = SECTIONS.find((x) => errorTabs.has(x.id));
+    if (first) setTab((t) => (errorTabs.has(t) ? t : first.id));
+  }, [errorTabs]);
   const missing = !f.name.trim() || !f.categoryCode || !f.locationCode || (allotted && !f.assignedTo);
 
   const input = (key: keyof Fields, label: string, opts: { type?: string; required?: boolean; max?: number; prefix?: string; suffix?: string; placeholder?: string; full?: boolean; help?: string } = {}) => (
@@ -274,21 +273,13 @@ function AssetFormBody({ asset }: { asset?: AssetDetails }) {
     </label>
   );
 
-  const section = (id: SectionId, n: number, children: ReactNode) => {
+  // Only the open tab is drawn; the others keep their values in the form state.
+  const section = (id: SectionId, children: ReactNode) => {
+    if (id !== tab) return null;
     const s = SECTIONS.find((x) => x.id === id)!;
-    const open = !folded.has(id);
-    return (
-      <section className={open ? 'af-sec' : 'af-sec closed'} ref={(el) => { refs.current[id] = el; }} aria-labelledby={`af-${id}`}>
-        <button type="button" className="af-head" aria-expanded={open} aria-controls={`af-body-${id}`} onClick={() => toggle(id)}>
-          <span className="af-n">{n}</span>
-          <span className="af-title" id={`af-${id}`}>{s.title}</span>
-          {'hint' in s && <span className="af-hint">{s.hint}</span>}
-          <span className="af-car" aria-hidden="true">{open ? '▴' : '▾'}</span>
-        </button>
-        {open && <div className="af-body" id={`af-body-${id}`}>{children}</div>}
-      </section>
-    );
+    return <section className="af-sec" role="tabpanel" id={`af-panel-${id}`} aria-labelledby={`af-tab-${id}`} aria-label={s.title}><div className="af-body">{children}</div></section>;
   };
+  const flagged = (id: SectionId) => (id === 'details' && (!f.name.trim() || !f.categoryCode || !f.locationCode)) || (id === 'allotment' && allotted && !f.assignedTo) || errorTabs.has(id);
 
   return (
     <>
@@ -296,25 +287,22 @@ function AssetFormBody({ asset }: { asset?: AssetDetails }) {
         <div>
           <p className="crumbs"><Link to="/assets">Asset register</Link>{asset && <> › <Link to={`/assets/${encodeURIComponent(asset.assetTag)}`}>{asset.assetTag}</Link></>}</p>
           <h1 className="page-title">{asset ? `Edit ${asset.name}` : 'Add asset'}</h1>
-          <p className="sub">Fields marked <span className="req">*</span> are required. Click a section's title to fold it away.</p>
-        </div>
-        <div className="actions">
-          <button type="button" className="btn" onClick={() => setFolded(new Set())}>Expand all</button>
-          <button type="button" className="btn" onClick={() => { const all = new Set<SectionId>(SECTIONS.map((s) => s.id).filter((id) => id !== 'details')); setFolded(all); localStorage.setItem(FOLD_KEY, JSON.stringify([...all])); }}>Collapse all</button>
+          <p className="sub">Fields marked <span className="req">*</span> are required. You can save from any tab; a red dot marks a tab that still needs something.</p>
         </div>
       </div>
 
+      <div className="af-tabs" role="tablist" aria-label="Form sections">
+        {SECTIONS.map((x, i) => (
+          <button key={x.id} id={`af-tab-${x.id}`} type="button" role="tab" aria-selected={tab === x.id} aria-controls={`af-panel-${x.id}`} className={tab === x.id ? 'af-tab on' : 'af-tab'} onClick={() => setTab(x.id)}>
+            <span className="af-n">{i + 1}</span>{x.title}{flagged(x.id) && <span className="af-dot" title="Something to fill in or fix here" />}
+          </button>
+        ))}
+      </div>
       <div className="af-layout">
-        <nav className="af-toc" aria-label="Form sections">
-          {SECTIONS.map((s) => (
-            <button key={s.id} type="button" className={folded.has(s.id) ? 'af-toc-i' : 'af-toc-i on'} onClick={() => jump(s.id)}>{s.title}</button>
-          ))}
-        </nav>
-
         <div className="af-main">
           <ErrorAlert error={save.error ?? (localError ? new Error(localError) : null)} />
 
-          {section('details', 1, (
+          {section('details', (
             <>
               {input('name', 'Asset name', { required: true, max: 200 })}
               <AssetImage asset={asset} file={image} onFile={(file) => { if (file && file.size > MAX_IMAGE) { setLocalError('Photos can be up to 5 MB.'); return; } setLocalError(null); setImage(file); }} />
@@ -345,7 +333,7 @@ function AssetFormBody({ asset }: { asset?: AssetDetails }) {
             </>
           ))}
 
-          {section('additional', 2, (
+          {section('additional', (
             <>
               <label className="field">
                 <span className="label">Condition</span>
@@ -365,7 +353,7 @@ function AssetFormBody({ asset }: { asset?: AssetDetails }) {
             </>
           ))}
 
-          {section('purchase', 3, (
+          {section('purchase', (
             <>
               <WithAdd master="vendors"><MasterSelect master="vendors" label="Vendor name" value={f.vendorCode} onChange={(v) => set({ vendorCode: v })} /></WithAdd>
               {input('purchaseOrderNo', 'PO number', { max: 50 })}
@@ -376,7 +364,7 @@ function AssetFormBody({ asset }: { asset?: AssetDetails }) {
             </>
           ))}
 
-          {section('financial', 4, (
+          {section('financial', (
             <>
               {input('capitalizationPrice', 'Capitalization price', { type: 'number', prefix: currency })}
               {input('capitalizationDate', 'Capitalization date', { type: 'date' })}
@@ -388,7 +376,7 @@ function AssetFormBody({ asset }: { asset?: AssetDetails }) {
             </>
           ))}
 
-          {section('allotment', 5, (
+          {section('allotment', (
             <>
               <WithAdd master="departments"><MasterSelect master="departments" label="Department" value={f.departmentCode} onChange={(v) => set({ departmentCode: v })} /></WithAdd>
               <UserSelect value={f.assignedTo} required={allotted} known={asset?.assignedUserName ? { userName: asset.assignedUserName, displayName: asset.assignedUserDisplayName ?? asset.assignedUserName } : undefined} onChange={(v) => set({ assignedTo: v })} error={err('assignedTo')} />
@@ -396,7 +384,7 @@ function AssetFormBody({ asset }: { asset?: AssetDetails }) {
             </>
           ))}
 
-          {section('warranty', 6, (
+          {section('warranty', (
             <>
               <MasterSelect master="vendors" label="Warranty vendor" value={f.warrantyVendorCode} onChange={(v) => set({ warrantyVendorCode: v })} />
               <MasterSelect master="vendors" label="AMC vendor" value={f.amcVendorCode} onChange={(v) => set({ amcVendorCode: v })} />
@@ -412,6 +400,8 @@ function AssetFormBody({ asset }: { asset?: AssetDetails }) {
       </div>
 
       <div className="af-foot">
+        <button type="button" className="btn" disabled={tab === 'details'} onClick={() => step(-1)}>‹ Previous</button>
+        <button type="button" className="btn" disabled={tab === 'warranty'} onClick={() => step(1)}>Next ›</button>
         <span className="help">{missing ? 'Fill in the required fields: asset name, category and location' + (allotted ? ', and the user for an allotted status' : '') + '.' : asset ? 'Changes to status, location, department or user are added to the asset history.' : 'Ready to save.'}</span>
         <button type="button" className="btn" onClick={() => navigate(asset ? `/assets/${encodeURIComponent(asset.assetTag)}` : '/assets')}>Cancel</button>
         {!asset && <button type="button" className="btn" disabled={save.isPending || missing} onClick={() => save.mutate(true)}>Save and add another</button>}
