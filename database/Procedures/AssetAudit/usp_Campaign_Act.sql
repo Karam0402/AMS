@@ -72,8 +72,8 @@ BEGIN
             INSERT INTO #Scope SELECT a.AssetId FROM Asset.vw_AssetRef a WHERE a.TenantId = @TenantId AND a.DepartmentId IN (SELECT DepartmentId FROM t) AND a.Status <> 'Disposed'
             OPTION (MAXRECURSION 20);
         ELSE IF @ScopeType = 'Category'
-            WITH t AS (SELECT CategoryId FROM Asset.Category WHERE TenantId = @TenantId AND Code = @ScopeCode
-                       UNION ALL SELECT c.CategoryId FROM Asset.Category c INNER JOIN t ON c.ParentCategoryId = t.CategoryId WHERE c.TenantId = @TenantId)
+            WITH t AS (SELECT CategoryId FROM Core.Category WHERE TenantId = @TenantId AND Code = @ScopeCode
+                       UNION ALL SELECT c.CategoryId FROM Core.Category c INNER JOIN t ON c.ParentCategoryId = t.CategoryId WHERE c.TenantId = @TenantId)
             INSERT INTO #Scope SELECT a.AssetId FROM Asset.vw_AssetRef a WHERE a.TenantId = @TenantId AND a.CategoryId IN (SELECT CategoryId FROM t) AND a.Status <> 'Disposed'
             OPTION (MAXRECURSION 20);
         ELSE IF @ScopeType = 'Employee'

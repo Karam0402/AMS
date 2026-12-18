@@ -12,7 +12,9 @@ public static partial class AuditRules
         "Planned", "InProgress", "Verified", "DiscrepancyFound", "UnderReview", "Approved", "Closed", "Cancelled",
     };
 
-    public static readonly IReadOnlySet<string> Conditions = new HashSet<string>(StringComparer.Ordinal) { "New", "Good", "Fair", "Poor", "Damaged" };
+    /// <summary>A condition code of the Condition master (Core.Condition), or none. The database checks that it exists.</summary>
+    public static bool IsConditionCode(string? value) =>
+        value is null || (value.Trim().Length is > 0 and <= 20 && value.Trim().All(ch => char.IsAsciiLetterOrDigit(ch) || ch is '.' or '_' or '-'));
 
     public static readonly IReadOnlySet<string> ItemFilters = new HashSet<string>(StringComparer.Ordinal) { "All", "Pending", "Found", "Missing", "Unregistered", "Discrepancy", "Unresolved" };
 

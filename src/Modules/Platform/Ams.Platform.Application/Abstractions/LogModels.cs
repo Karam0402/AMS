@@ -18,7 +18,7 @@ public sealed record DbLogFilter(string? ProcedureName, int? MinDurationMs, bool
 
 public sealed record SecurityEventFilter(string? UserName, string? EventType, bool FailedOnly);
 
-public sealed record AuditFilter(string? UserName, string? Module, string? EntityType, string? EntityId, string? Action);
+public sealed record AuditFilter(string? UserName, string? Module, string? EntityType, string? EntityId, string? Action, string? Search = null);
 
 public sealed class ApiLogRow : IKeysetRow
 {

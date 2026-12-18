@@ -16,6 +16,8 @@ BEGIN
     SET XACT_ABORT ON;
     IF @TenantId IS NULL OR @TenantId <> CAST(SESSION_CONTEXT(N'TenantId') AS INT)
         THROW 53001, 'TENANT_MISMATCH|The request tenant does not match the connection tenant.', 1;
+    IF @ListCode LIKE N'SYS[_]%'
+        THROW 50022, 'RESERVED_LIST_CODE|Lists starting with SYS_ are master data. Change them on their own master screen.', 1;
     IF ISJSON(@ItemsJson) = 0
         THROW 50021, 'INVALID_ITEMS|The list items are not valid JSON.', 1;
 

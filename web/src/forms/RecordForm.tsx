@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import type { FormDefinition, FormField, RecordData } from '../api/types';
+import { LookupSelect, QuickAddRow, masterOfList } from '../components/SearchSelect';
 import { fieldsOf, isRequired, isVisible, orderedSections } from './definition';
 
 interface Props {
@@ -64,7 +65,7 @@ interface FieldProps {
   readOnly?: boolean;
 }
 
-function FieldInput({ field, value, required, error, items, onChange, readOnly }: FieldProps) {
+function FieldInput({ field, value, required, error, onChange, readOnly }: FieldProps) {
   const id = `f-${field.code}`;
   const describedBy = [field.helpText ? `${id}-help` : null, error ? `${id}-err` : null].filter(Boolean).join(' ') || undefined;
   const common = { id, 'aria-invalid': !!error, 'aria-describedby': describedBy, disabled: readOnly, 'aria-required': required };
@@ -101,22 +102,22 @@ function FieldInput({ field, value, required, error, items, onChange, readOnly }
           {error && <span id={`${id}-err`} className="error-text">{error}</span>}
         </div>
       );
-    case 'dropdown':
-      control = (
-        <select className="select" {...common} value={text} onChange={(e) => onChange(e.target.value || null)}>
-          <option value="">{field.placeholder ?? 'Choose…'}</option>
-          {[...(items ?? new Map<string, string>())].map(([code, label]) => <option key={code} value={code}>{label}</option>)}
-          {text && items && !items.has(text) && <option value={text}>{text} (no longer in the list)</option>}
-        </select>
+    case 'dropdown': {
+      const select = (
+        <LookupSelect listCode={field.lookupList} id={id} invalid={!!error} describedBy={describedBy} disabled={readOnly}
+          value={text} onChange={(code) => onChange(code || null)} emptyLabel={required ? undefined : (field.placeholder ?? 'None')}
+          placeholder={field.placeholder ?? 'Choose…'} />
       );
+      // A dropdown on a shared master list (locations, vendors…) can add a missing entry in a popup.
+      const master = masterOfList(field.lookupList);
+      control = master && !readOnly ? <QuickAddRow master={master} onAdded={(code) => onChange(code)}>{select}</QuickAddRow> : select;
       break;
+    }
     case 'multiselect': {
       const selected = Array.isArray(value) ? value.map(String) : [];
       control = (
-        <select className="select" {...common} multiple value={selected}
-          onChange={(e) => onChange([...e.target.selectedOptions].map((o) => o.value))}>
-          {[...(items ?? new Map<string, string>())].map(([code, label]) => <option key={code} value={code}>{label}</option>)}
-        </select>
+        <LookupSelect multiple listCode={field.lookupList} id={id} invalid={!!error} describedBy={describedBy} disabled={readOnly}
+          value={selected} onChange={(codes) => onChange(codes)} placeholder={field.placeholder ?? 'Choose one or more…'} />
       );
       break;
     }

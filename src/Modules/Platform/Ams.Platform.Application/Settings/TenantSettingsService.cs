@@ -16,7 +16,8 @@ public sealed record SaveTenantSettingsRequest(
     int ApiLogRetentionDays,
     int SecurityLogRetentionDays,
     int AuditRetentionDays,
-    string? RowVersion);
+    string? RowVersion,
+    string? LanguageCode = null);
 
 public sealed class SaveTenantSettingsRequestValidator : AbstractValidator<SaveTenantSettingsRequest>
 {
@@ -25,7 +26,9 @@ public sealed class SaveTenantSettingsRequestValidator : AbstractValidator<SaveT
     public SaveTenantSettingsRequestValidator()
     {
         RuleFor(x => x.TimeZone).NotEmpty().MaximumLength(64)
-            .Must(BeKnownTimeZone).WithMessage("Unknown time zone.").WithErrorCode("INVALID_TIME_ZONE");
+            .Must(RegionalRules.IsKnownTimeZone).WithMessage("Unknown time zone.").WithErrorCode("INVALID_TIME_ZONE");
+        RuleFor(x => x.LanguageCode).Matches(RegionalRules.LanguagePattern).When(x => !string.IsNullOrEmpty(x.LanguageCode))
+            .WithMessage("Language must be a code such as en or en-IN.").WithErrorCode("INVALID_LANGUAGE");
         RuleFor(x => x.DateFormat).Must(f => DateFormats.Contains(f))
             .WithMessage($"Date format must be one of: {string.Join(", ", DateFormats)}.").WithErrorCode("INVALID_DATE_FORMAT");
         RuleFor(x => x.CurrencyCode).NotEmpty().Matches("^[A-Z]{3}$").WithErrorCode("INVALID_CURRENCY");
@@ -38,12 +41,6 @@ public sealed class SaveTenantSettingsRequestValidator : AbstractValidator<SaveT
         RuleFor(x => x.AuditRetentionDays).InclusiveBetween(365, 36500).WithErrorCode("INVALID_SETTING");
         RuleFor(x => x.RowVersion).MaximumLength(20).WithErrorCode("INVALID_ROW_VERSION");
     }
-
-    // Windows ids ("India Standard Time") and IANA ids ("Asia/Kolkata") are both accepted, whichever OS the API runs on.
-    private static bool BeKnownTimeZone(string id) =>
-        TimeZoneInfo.TryFindSystemTimeZoneById(id, out _)
-        || TimeZoneInfo.TryConvertWindowsIdToIanaId(id, out _)
-        || TimeZoneInfo.TryConvertIanaIdToWindowsId(id, out _);
 }
 
 public interface ITenantSettingsService
@@ -75,7 +72,8 @@ public sealed class TenantSettingsService(ITenantSettingRepository settings) : I
         var values = new TenantSettingsValues(
             request.TimeZone.Trim(), request.DateFormat, request.CurrencyCode,
             request.PasswordMinLength, request.PasswordHistoryCount, request.MaxFailedAttempts, request.LockoutMinutes,
-            request.ApiLogRetentionDays, request.SecurityLogRetentionDays, request.AuditRetentionDays);
+            request.ApiLogRetentionDays, request.SecurityLogRetentionDays, request.AuditRetentionDays,
+            string.IsNullOrWhiteSpace(request.LanguageCode) ? "en" : request.LanguageCode.Trim());
         await settings.SaveAsync(values, expected, cancellationToken).ConfigureAwait(false);
         return await settings.GetAsync(cancellationToken).ConfigureAwait(false);
     }

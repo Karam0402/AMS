@@ -34,7 +34,12 @@ export interface WebSession {
 }
 
 export interface CurrentUser {
-  profile: { displayName: string; userName: string; email?: string | null; tenantName: string; roles: { code: string; name: string }[] };
+  profile: {
+    displayName: string; userName: string; email?: string | null; tenantName: string; roles: { code: string; name: string }[];
+    /** Effective values: the user's own, otherwise the organisation's. */
+    languageCode?: string; currencyCode?: string | null; timeZone?: string | null;
+    defaultScreen?: string | null; locationCode?: string | null;
+  };
   permissions: string[];
 }
 
@@ -140,6 +145,8 @@ export interface LookupListSummary {
   name: string;
   isActive: boolean;
   itemCount: number;
+  /** SYS_ master-data list (locations, departments, asset categories): read-only, kept on its own master screen. */
+  isSystem?: boolean;
 }
 
 export interface LookupItem {
@@ -147,6 +154,8 @@ export interface LookupItem {
   label: string;
   sortOrder: number;
   isActive: boolean;
+  /** Parent path in the master tree, for master-data lists. */
+  hint?: string | null;
 }
 
 export interface LookupListDetails {
@@ -154,6 +163,9 @@ export interface LookupListDetails {
   name: string;
   isActive: boolean;
   items: LookupItem[];
+  isSystem?: boolean;
+  /** Too large to send whole (locations, departments): items are only the matches of q / codes. */
+  serverSearch?: boolean;
 }
 
 export type RecordData = Record<string, unknown>;

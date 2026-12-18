@@ -27,5 +27,8 @@ public sealed class PlatformModule : IModule
         versionedApi.MapRoleEndpoints();
         versionedApi.MapOrganizationEndpoints();
         versionedApi.MapLogEndpoints();
+        versionedApi.MapMenuEndpoints();
+        versionedApi.MapTranslationEndpoints();
+        versionedApi.MapCurrencyEndpoints();
     }
 }

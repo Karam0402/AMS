@@ -3,12 +3,13 @@ import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tansta
 import { Link, useParams } from 'react-router';
 import { api } from '../../api/client';
 import {
-  CONDITIONS, CampaignChip, IssueTags, ProgressBar, SCOPE_TYPES, auditLabel, parseList, stepLabel,
+  CampaignChip, IssueTags, ProgressBar, SCOPE_TYPES, auditLabel, parseList, stepLabel,
   type AuditItem, type CampaignDetails,
 } from '../../api/audit';
 import { localTime, qs } from '../../api/platform';
 import type { PagedList } from '../../api/types';
-import { CodePicker } from '../../components/CodePicker';
+import { MasterSelect } from '../../components/SearchSelect';
+import { useConditions } from '../../forms/masters';
 import { DocumentsPanel } from '../../components/Documents';
 import { HistoryPanel } from '../../components/History';
 import { Tabs } from '../../components/Tabs';
@@ -157,6 +158,7 @@ function StepDialog({ c, step, onClose, onDone }: { c: CampaignDetails; step: st
 
 function Items({ c, onChanged }: { c: CampaignDetails; onChanged: () => void }) {
   const counting = c.status === 'InProgress';
+  const { label: conditionLabel } = useConditions();
   const [filter, setFilter] = useState<ItemFilter>(c.status === 'UnderReview' || c.status === 'DiscrepancyFound' ? 'Unresolved' : counting ? 'Pending' : 'All');
   const [search, setSearch] = useState('');
   const [page, setPage] = useState(1);
@@ -193,7 +195,7 @@ function Items({ c, onChanged }: { c: CampaignDetails; onChanged: () => void }) 
                   {i.result === 'Pending' || i.result === 'Missing' ? <span className="help">–</span> : <>
                     <span className={i.locationMismatch ? 'late' : undefined}>{i.foundLocationName ?? <span className="help">Location not recorded</span>}</span>
                     {i.foundUserDisplayName && <div className={i.ownerMismatch ? 'late' : 'help'}>{i.foundUserDisplayName}</div>}
-                    {i.condition && <div className={i.isDamaged ? 'late' : 'help'}>{i.condition}</div>}
+                    {i.condition && <div className={i.isDamaged ? 'late' : 'help'}>{conditionLabel(i.condition)}</div>}
                   </>}
                 </td>
                 <td>{i.result === 'Pending' ? <span className="help">Not yet found</span> : <IssueTags item={i} />}</td>
@@ -213,6 +215,7 @@ function Items({ c, onChanged }: { c: CampaignDetails; onChanged: () => void }) 
 
 function ItemDialog({ c, item, onClose, onSaved }: { c: CampaignDetails; item: AuditItem; onClose: () => void; onSaved: () => void }) {
   const canSet = c.canCount;
+  const conditions = useConditions();
   const canResolve = c.canReconcile && item.hasDiscrepancy && !item.resolution && item.result !== 'Pending';
   const questions = parseList(c.checklistJson);
   const answers = (() => {
@@ -220,7 +223,7 @@ function ItemDialog({ c, item, onClose, onSaved }: { c: CampaignDetails; item: A
   })();
   const [f, setF] = useState({
     result: item.result === 'Unregistered' ? 'Found' : item.result === 'Missing' ? 'Missing' : 'Found',
-    condition: item.condition ?? 'Good',
+    condition: item.condition ?? 'GOOD',
     locationCode: item.foundLocationCode ?? item.expectedLocationCode ?? '',
     foundUserName: item.foundUserName ?? '',
     notes: item.notes ?? '',
@@ -262,7 +265,7 @@ function ItemDialog({ c, item, onClose, onSaved }: { c: CampaignDetails; item: A
         <dt>Result</dt><dd>{item.result === 'Pending' ? 'Not yet found' : <IssueTags item={item} />}</dd>
         <dt>Expected at</dt><dd>{item.expectedLocationName ?? '–'}{item.expectedDepartmentName && <div className="help">{item.expectedDepartmentName}</div>}</dd>
         <dt>Expected with</dt><dd>{item.expectedUserName ?? '–'}</dd>
-        {item.result !== 'Pending' && item.result !== 'Missing' && <><dt>Found at</dt><dd>{item.foundLocationName ?? '–'}</dd><dt>Found with</dt><dd>{item.foundUserDisplayName ?? '–'}</dd><dt>Condition</dt><dd>{item.condition ?? '–'}</dd></>}
+        {item.result !== 'Pending' && item.result !== 'Missing' && <><dt>Found at</dt><dd>{item.foundLocationName ?? '–'}</dd><dt>Found with</dt><dd>{item.foundUserDisplayName ?? '–'}</dd><dt>Condition</dt><dd>{item.condition ? conditions.label(item.condition) : '–'}</dd></>}
         {item.scanCount > 1 && <><dt>Scanned</dt><dd>{item.scanCount} times (more than one item carries this tag)</dd></>}
         {item.notes && <><dt>Notes</dt><dd>{item.notes}</dd></>}
         {item.resolution && <><dt>Reconciled</dt><dd>{auditLabel(item.resolution)}{item.resolutionNotes && <div className="help">{item.resolutionNotes}</div>}<div className="help">{item.resolvedByName} · {localTime(item.resolvedAt)}</div></dd></>}
@@ -280,9 +283,9 @@ function ItemDialog({ c, item, onClose, onSaved }: { c: CampaignDetails; item: A
           {f.result === 'Found' && (
             <>
               <div className="segmented" role="radiogroup" aria-label="Condition">
-                {CONDITIONS.map((x) => <button key={x} type="button" role="radio" aria-checked={f.condition === x} className={f.condition === x ? 'on' : undefined} onClick={() => setF({ ...f, condition: x })}>{x}</button>)}
+                {conditions.items.filter((x) => x.isActive || x.code === f.condition).map((x) => <button key={x.code} type="button" role="radio" aria-checked={f.condition === x.code} className={f.condition === x.code ? 'on' : undefined} onClick={() => setF({ ...f, condition: x.code })}>{x.label}</button>)}
               </div>
-              <CodePicker master="locations" label="Found at" value={f.locationCode} onChange={(v) => setF({ ...f, locationCode: v })} />
+              <MasterSelect canAdd master="locations" label="Found at" value={f.locationCode} onChange={(v) => setF({ ...f, locationCode: v })} />
               <UserPicker label="Found with (optional)" value={f.foundUserName} onChange={(v) => setF({ ...f, foundUserName: v })} />
               {questions.map((q, i) => (
                 <label key={q} className="check"><input type="checkbox" checked={f.checks[i] ?? false} onChange={(e) => setF({ ...f, checks: f.checks.map((x, j) => (j === i ? e.target.checked : x)) })} /> {q}</label>

@@ -1,4 +1,5 @@
-/* The SLA targets per priority and the workflow in force (the tenant's own or the built-in defaults). */
+/* The SLA targets per priority, the workflow in force (the tenant's own or the built-in defaults), and the SLA clock:
+   mode, the seven weekdays (Monday 09:30-18:30 working by default, weekend off) and the holidays. */
 CREATE OR ALTER PROCEDURE Ticket.usp_Settings_Get
     @TenantId       INT,
     @UserId         BIGINT,
@@ -21,5 +22,16 @@ BEGIN
     SELECT FromStatus, ToStatus FROM Ticket.fn_WorkflowDefaults() WHERE @Custom = 0;
 
     SELECT @Custom AS IsCustomWorkflow;
+
+    SELECT ISNULL(c.Mode, '24x7') AS Mode
+    FROM (SELECT 1 AS x) one LEFT JOIN Ticket.SlaCalendar c ON c.TenantId = @TenantId;
+
+    SELECT d.[Day], ISNULL(w.IsWorking, CAST(CASE WHEN d.[Day] <= 5 THEN 1 ELSE 0 END AS BIT)) AS IsWorking,
+           CONVERT(CHAR(5), ISNULL(w.StartTime, '09:30'), 108) AS StartTime, CONVERT(CHAR(5), ISNULL(w.EndTime, '18:30'), 108) AS EndTime
+    FROM (VALUES (1), (2), (3), (4), (5), (6), (7)) d([Day])
+    LEFT JOIN Ticket.SlaWorkingDay w ON w.TenantId = @TenantId AND w.[DayOfWeek] = d.[Day]
+    ORDER BY d.[Day];
+
+    SELECT CONVERT(CHAR(10), HolidayDate, 23) AS [Date], Name FROM Ticket.SlaHoliday WHERE TenantId = @TenantId ORDER BY HolidayDate;
 END;
 GO

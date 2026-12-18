@@ -26,8 +26,13 @@ public static class PlatformApplicationServiceCollectionExtensions
         services.AddScoped<IAccountService, AccountService>();
         services.AddScoped<IRoleService, RoleService>();
         services.AddScoped<ITenantSettingsService, TenantSettingsService>();
+        services.AddScoped<ICompanyLogoService, CompanyLogoService>();
         services.AddScoped<IOrganizationService, OrganizationService>();
         services.AddScoped<ITenantAdminService, TenantAdminService>();
+        services.AddScoped<Menus.IMenuService, Menus.MenuService>();
+        services.AddScoped<Translations.ITranslationService, Translations.TranslationService>();
+        services.AddScoped<Currencies.ICurrencyService, Currencies.CurrencyService>();
+        services.AddScoped<Account.IMyProfileService, Account.MyProfileService>();
         services.AddOptions<RetentionOptions>().Bind(configuration.GetSection(RetentionOptions.SectionName));
         services.AddScoped<RetentionCleanup>();
         return services;

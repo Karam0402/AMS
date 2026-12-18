@@ -1,4 +1,6 @@
 using Ams.Platform.Domain.Users;
+using System.Linq.Expressions;
+using Ams.Platform.Application.Settings;
 using FluentValidation;
 
 namespace Ams.Platform.Application.Users;
@@ -12,7 +14,12 @@ public sealed record CreateUserRequest(
     string? DepartmentCode,
     string? LocationCode,
     string TemporaryPassword,
-    IReadOnlyList<string> Roles);
+    IReadOnlyList<string> Roles,
+    string? ReportingManagerUserName = null,
+    string? LanguageCode = null,
+    string? CurrencyCode = null,
+    string? TimeZone = null,
+    string? DefaultScreen = null);
 
 public sealed record UpdateUserRequest(
     string DisplayName,
@@ -21,7 +28,12 @@ public sealed record UpdateUserRequest(
     string? DepartmentCode,
     string? LocationCode,
     bool IsActive,
-    string? RowVersion);
+    string? RowVersion,
+    string? ReportingManagerUserName = null,
+    string? LanguageCode = null,
+    string? CurrencyCode = null,
+    string? TimeZone = null,
+    string? DefaultScreen = null);
 
 public sealed record SetUserRolesRequest(IReadOnlyList<string> Roles);
 
@@ -34,6 +46,21 @@ public sealed record SessionsRevoked(int Revoked);
 internal static class UserRules
 {
     public const string CodePattern = "^[A-Za-z0-9_-]+$";
+
+    /// <summary>Reporting manager, language, currency, time zone and default screen: all optional.</summary>
+    public static void Preferences<T>(AbstractValidator<T> v, Expression<Func<T, string?>> manager, Expression<Func<T, string?>> language,
+        Expression<Func<T, string?>> currency, Expression<Func<T, string?>> timeZone, Expression<Func<T, string?>> screen)
+    {
+        v.RuleFor(manager).MaximumLength(100).WithErrorCode("INVALID_MANAGER");
+        v.RuleFor(language).Matches(RegionalRules.LanguagePattern)
+            .WithMessage("Language must be a code such as en or en-IN.").WithErrorCode("INVALID_LANGUAGE");
+        v.RuleFor(currency).Matches(RegionalRules.CurrencyPattern)
+            .WithMessage("Currency must be a three-letter code such as INR.").WithErrorCode("INVALID_CURRENCY");
+        v.RuleFor(timeZone).MaximumLength(64).Must(z => string.IsNullOrEmpty(z) || RegionalRules.IsKnownTimeZone(z))
+            .WithMessage("Unknown time zone.").WithErrorCode("INVALID_TIME_ZONE");
+        v.RuleFor(screen).Matches(RegionalRules.ScreenPattern)
+            .WithMessage("Default screen must be an app path such as /assets.").WithErrorCode("INVALID_SCREEN");
+    }
 
     public static void Roles<T>(IRuleBuilder<T, IReadOnlyList<string>> rule) =>
         rule.NotNull().WithErrorCode("INVALID_ROLES")
@@ -54,6 +81,7 @@ public sealed class CreateUserRequestValidator : AbstractValidator<CreateUserReq
         RuleFor(x => x.LocationCode).MaximumLength(50).WithErrorCode("INVALID_LOCATION");
         RuleFor(x => x.TemporaryPassword).NotEmpty().MaximumLength(PasswordPolicy.MaximumLength).WithErrorCode("INVALID_PASSWORD");
         UserRules.Roles(RuleFor(x => x.Roles));
+        UserRules.Preferences(this, x => x.ReportingManagerUserName, x => x.LanguageCode, x => x.CurrencyCode, x => x.TimeZone, x => x.DefaultScreen);
     }
 }
 
@@ -67,6 +95,7 @@ public sealed class UpdateUserRequestValidator : AbstractValidator<UpdateUserReq
         RuleFor(x => x.DepartmentCode).MaximumLength(50).WithErrorCode("INVALID_DEPARTMENT");
         RuleFor(x => x.LocationCode).MaximumLength(50).WithErrorCode("INVALID_LOCATION");
         RuleFor(x => x.RowVersion).MaximumLength(20).WithErrorCode("INVALID_ROW_VERSION");
+        UserRules.Preferences(this, x => x.ReportingManagerUserName, x => x.LanguageCode, x => x.CurrencyCode, x => x.TimeZone, x => x.DefaultScreen);
     }
 }
 

@@ -54,6 +54,10 @@ BEGIN
     IF NOT EXISTS (SELECT 1 FROM Core.TenantSetting WHERE TenantId = @TenantId)
         INSERT INTO Core.TenantSetting (TenantId) VALUES (@TenantId);
 
+    -- An organisation with no products yet gets every active product, so it sees every menu.
+    IF NOT EXISTS (SELECT 1 FROM Core.TenantProduct WHERE TenantId = @TenantId)
+        INSERT INTO Core.TenantProduct (TenantId, ProductId) SELECT @TenantId, ProductId FROM Core.Product WHERE IsActive = 1;
+
     IF NOT EXISTS (SELECT 1 FROM Security.Role WHERE TenantId = @TenantId AND Code = N'VIEWER')
     BEGIN
         INSERT INTO Security.Role (TenantId, Code, Name, Description, IsAdministrator, IsSystem)

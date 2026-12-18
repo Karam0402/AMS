@@ -37,7 +37,7 @@ public interface ITicketRepository
 
     Task<TicketSettings> GetSettingsAsync(CancellationToken cancellationToken);
 
-    Task SaveSettingsAsync(string? slaJson, string? transitionsJson, CancellationToken cancellationToken);
+    Task SaveSettingsAsync(string? slaJson, string? transitionsJson, string? calendarJson, CancellationToken cancellationToken);
 
     Task<PagedList<TicketListItem>> SearchAsync(TicketSearch search, bool onlyMine, int page, int pageSize, CancellationToken cancellationToken);
 

@@ -109,9 +109,16 @@ export function FieldSettings({ field, definition, isPublished, lists, readOnly,
         <label className="field"><span className="label">Dropdown list</span>
           <select className="select" value={field.lookupList ?? ''} disabled={disabled} aria-invalid={!field.lookupList} onChange={(e) => onChange({ lookupList: e.target.value || null })}>
             <option value="">Choose a list…</option>
-            {lists.map((l) => <option key={l.code} value={l.code}>{l.name} ({l.code})</option>)}
+            {lists.some((l) => l.isSystem) && (
+              <optgroup label="Master data (shared by every module)">
+                {lists.filter((l) => l.isSystem).map((l) => <option key={l.code} value={l.code}>{l.name} ({l.itemCount.toLocaleString()} active)</option>)}
+              </optgroup>
+            )}
+            <optgroup label="Dropdown lists">
+              {lists.filter((l) => !l.isSystem).map((l) => <option key={l.code} value={l.code}>{l.name} ({l.code})</option>)}
+            </optgroup>
           </select>
-          <span className="help">Manage lists under Dropdown lists.</span>
+          <span className="help">Master data (locations, departments, asset categories) always shows the live master. Manage other lists under Dropdown lists.</span>
         </label>
       )}
 

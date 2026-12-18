@@ -26,6 +26,8 @@ BEGIN
     INSERT INTO Core.Tenant (Code, Name, Status, TimeZoneId, DefaultCurrency, CreatedBy)
     VALUES (@Code, @Name, 2, N'India Standard Time', 'INR', @UserId);
     DECLARE @NewId INT = SCOPE_IDENTITY();
+    -- A new organisation starts with every active product (and so every menu); the SYSTEM organisation can take some away.
+    INSERT INTO Core.TenantProduct (TenantId, ProductId, CreatedBy) SELECT @NewId, ProductId, @UserId FROM Core.Product WHERE IsActive = 1;
     DECLARE @New NVARCHAR(MAX) = (SELECT @Code AS code, @Name AS name FOR JSON PATH, WITHOUT_ARRAY_WRAPPER);
     EXEC Logging.usp_BusinessAudit_Insert @Module = N'System', @EntityType = N'Tenant', @EntityId = @Code, @Action = 'Create',
         @NewValues = @New, @TenantId = @TenantId, @UserId = @UserId, @CorrelationId = @CorrelationId;

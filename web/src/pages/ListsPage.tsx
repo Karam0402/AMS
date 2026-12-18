@@ -4,7 +4,9 @@ import { Link, useLocation, useNavigate, useParams } from 'react-router';
 import { api } from '../api/client';
 import type { LookupListDetails, LookupListSummary } from '../api/types';
 import { useAuth } from '../auth/AuthContext';
-import { ErrorAlert } from '../components/ui';
+import { ErrorAlert, useDebounced } from '../components/ui';
+import { filterItems } from '../components/SearchSelect';
+import { MASTER_HOME, SEARCH_TOP, isServerSearch, isSystemList, useLookupList, useLookupSearch } from '../forms/masters';
 
 const LIST_CODE = /^[A-Z][A-Z0-9_]{1,49}$/;
 
@@ -31,7 +33,15 @@ export function ListsPage() {
           <table className="t">
             <thead><tr><th>List</th><th>Items</th></tr></thead>
             <tbody>
-              {lists.data?.map((l) => (
+              {lists.data?.some((l) => l.isSystem) && <tr className="group-row"><td colSpan={2}>Master data · shared by every module</td></tr>}
+              {lists.data?.filter((l) => l.isSystem).map((l) => (
+                <tr key={l.code} style={l.code === code ? { background: 'var(--accent-soft)' } : undefined}>
+                  <td><Link to={`/lists/${l.code}`}><strong>{l.name}</strong></Link> <span className="chip-mini">Master</span><div className="help num">{l.code}</div></td>
+                  <td>{l.itemCount.toLocaleString()}</td>
+                </tr>
+              ))}
+              {lists.data?.some((l) => l.isSystem) && <tr className="group-row"><td colSpan={2}>Your dropdown lists</td></tr>}
+              {lists.data?.filter((l) => !l.isSystem).map((l) => (
                 <tr key={l.code} style={l.code === code ? { background: 'var(--accent-soft)' } : undefined}>
                   <td><Link to={`/lists/${l.code}`}><strong>{l.name}</strong></Link><div className="help num">{l.code}{!l.isActive && ' · inactive'}</div></td>
                   <td>{l.itemCount}</td>
@@ -39,10 +49,10 @@ export function ListsPage() {
               ))}
             </tbody>
           </table>
-          {lists.data?.length === 0 && <div className="empty">No lists yet.</div>}
+          {lists.data?.filter((l) => !l.isSystem).length === 0 && <div className="empty">No lists of your own yet.</div>}
         </div>
         <div style={{ flex: '3 1 480px', minWidth: 0 }}>
-          {code ? <ListEditor key={code} code={code === 'new' ? null : code} canManage={canManage} /> : <div className="panel empty">Choose a list to see or change its items.</div>}
+          {code && isSystemList(code) ? <MasterListView key={code} code={code} /> : code ? <ListEditor key={code} code={code === 'new' ? null : code} canManage={canManage} /> : <div className="panel empty">Choose a list to see or change its items.</div>}
         </div>
       </div>
     </>
@@ -144,5 +154,45 @@ function ListEditor({ code, canManage }: { code: string | null; canManage: boole
         </div>
       )}
     </form>
+  );
+}
+
+/** A master-data list, read live from its master table. It is changed on its own master screen, not here. */
+function MasterListView({ code }: { code: string }) {
+  const remote = isServerSearch(code);
+  const [term, setTerm] = useState('');
+  const debounced = useDebounced(term.trim(), 250);
+  const full = useLookupList(remote ? null : code);
+  const found = useLookupSearch(remote ? code : null, debounced);
+  const list = remote ? found : full;
+  const lists = useQuery({ queryKey: ['lookups'], queryFn: () => api.get<LookupListSummary[]>('/configuration/lookups') });
+  const home = MASTER_HOME[code];
+  const name = lists.data?.find((l) => l.code === code)?.name ?? code;
+  const rows = remote ? (list.data ?? []) : filterItems(list.data ?? [], term);
+  return (
+    <div className="panel" style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+      <h2 className="panel-title">{name} <span className="chip-mini">Master</span></h2>
+      <p className="note">
+        This list is the {name.toLowerCase()} master itself. Every module and every Form Builder dropdown that uses <span className="num">{code}</span> shows it live,
+        so a {name.toLowerCase().replace(/ies$/, 'y').replace(/s$/, '')} added or renamed there appears everywhere at once.
+        {home && <> Add or change items in <Link to={home.to}>{home.label}</Link>.</>}
+      </p>
+      <ErrorAlert error={list.error} />
+      <input className="input" type="search" placeholder="Search by name, code or parent" value={term} onChange={(e) => setTerm(e.target.value)} aria-label="Search the list" />
+      <div className="table-wrap">
+        <table className="t">
+          <thead><tr><th>Code</th><th>Name</th><th>Under</th><th>Active</th></tr></thead>
+          <tbody>
+            {rows.slice(0, 300).map((i) => (
+              <tr key={i.code}><td className="num">{i.code}</td><td>{i.label}</td><td className="help">{i.hint}</td><td>{i.isActive ? 'Yes' : 'No'}</td></tr>
+            ))}
+          </tbody>
+        </table>
+        {list.isLoading && <div className="empty">Loading…</div>}
+        {list.data && rows.length === 0 && <div className="empty">Nothing found.</div>}
+      </div>
+      {rows.length > 300 && <p className="help">Showing 300 of {rows.length.toLocaleString()}. Search to narrow.</p>}
+      {remote && rows.length >= SEARCH_TOP && <p className="help">{term ? 'Showing the first matches. Type more to narrow.' : 'Showing the top level. Search to find any of the items.'}</p>}
+    </div>
   );
 }

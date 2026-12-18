@@ -22,26 +22,26 @@ BEGIN
     BEGIN TRANSACTION;
     DECLARE @Id INT, @RowVer BINARY(8), @OldName NVARCHAR(200), @OldParent INT, @OldActive BIT;
     SELECT @Id = CategoryId, @RowVer = RowVer, @OldName = Name, @OldParent = ParentCategoryId, @OldActive = IsActive
-    FROM Asset.Category WITH (UPDLOCK, HOLDLOCK) WHERE TenantId = @TenantId AND Code = @Code;
+    FROM Core.Category WITH (UPDLOCK, HOLDLOCK) WHERE TenantId = @TenantId AND Code = @Code;
     IF @Id IS NOT NULL AND @ExpectedRowVer IS NOT NULL AND @ExpectedRowVer <> @RowVer
         THROW 52401, 'CATEGORY_CHANGED|Someone else changed this category. Reload and try again.', 1;
 
     DECLARE @ParentId INT = NULL, @Depth TINYINT = 1;
     IF @ParentCode IS NOT NULL
     BEGIN
-        SELECT @ParentId = CategoryId, @Depth = Depth + 1 FROM Asset.Category WHERE TenantId = @TenantId AND Code = @ParentCode;
+        SELECT @ParentId = CategoryId, @Depth = Depth + 1 FROM Core.Category WHERE TenantId = @TenantId AND Code = @ParentCode;
         IF @ParentId IS NULL THROW 50402, 'UNKNOWN_PARENT|The parent category does not exist.', 1;
         IF @Depth > 5 THROW 50403, 'TREE_TOO_DEEP|Categories can be at most 5 levels deep.', 1;
         IF @Id IS NOT NULL
         BEGIN
             -- The new parent must not be this category or anything below it.
             WITH Below AS (
-                SELECT CategoryId FROM Asset.Category WHERE CategoryId = @Id
+                SELECT CategoryId FROM Core.Category WHERE CategoryId = @Id
                 UNION ALL
-                SELECT c.CategoryId FROM Asset.Category c INNER JOIN Below b ON c.ParentCategoryId = b.CategoryId WHERE c.TenantId = @TenantId)
+                SELECT c.CategoryId FROM Core.Category c INNER JOIN Below b ON c.ParentCategoryId = b.CategoryId WHERE c.TenantId = @TenantId)
             SELECT @ParentId = CASE WHEN EXISTS (SELECT 1 FROM Below WHERE CategoryId = @ParentId) THEN -1 ELSE @ParentId END;
             IF @ParentId = -1 THROW 50401, 'TREE_CYCLE|A category cannot be inside itself or anything below it.', 1;
-            IF EXISTS (SELECT 1 FROM Asset.Category WHERE TenantId = @TenantId AND ParentCategoryId = @Id) AND @Depth >= 5
+            IF EXISTS (SELECT 1 FROM Core.Category WHERE TenantId = @TenantId AND ParentCategoryId = @Id) AND @Depth >= 5
                 THROW 50403, 'TREE_TOO_DEEP|Categories can be at most 5 levels deep.', 1;
         END;
     END;
@@ -49,12 +49,12 @@ BEGIN
     DECLARE @Created BIT = 0, @Action VARCHAR(20) = 'Update';
     IF @Id IS NULL
     BEGIN
-        INSERT INTO Asset.Category (TenantId, Code, Name, ParentCategoryId, Depth, UsefulLifeMonths, Description, IsActive, CreatedBy)
+        INSERT INTO Core.Category (TenantId, Code, Name, ParentCategoryId, Depth, UsefulLifeMonths, Description, IsActive, CreatedBy)
         VALUES (@TenantId, @Code, @Name, @ParentId, @Depth, @UsefulLifeMonths, @Description, @IsActive, @UserId);
         SET @Created = 1; SET @Action = 'Create';
     END
     ELSE
-        UPDATE Asset.Category
+        UPDATE Core.Category
         SET Name = @Name, ParentCategoryId = @ParentId, Depth = @Depth, UsefulLifeMonths = @UsefulLifeMonths, Description = @Description,
             IsActive = @IsActive, ModifiedBy = @UserId, ModifiedAt = SYSUTCDATETIME()
         WHERE CategoryId = @Id;

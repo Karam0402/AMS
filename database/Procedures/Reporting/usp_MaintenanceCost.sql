@@ -24,7 +24,7 @@ BEGIN
            SUM(ISNULL(w.DowntimeMinutes, 0)) AS DowntimeMinutes, a.PurchaseCost
     FROM Maintenance.WorkOrder w
     INNER JOIN Asset.Asset a ON a.AssetId = w.AssetId
-    INNER JOIN Asset.Category c ON c.CategoryId = a.CategoryId
+    INNER JOIN Core.Category c ON c.CategoryId = a.CategoryId
     LEFT JOIN Core.Location l ON l.LocationId = a.LocationId
     WHERE w.TenantId = @TenantId AND w.Status = 'Completed' AND CAST(w.CompletedAt AS DATE) BETWEEN @FromDate AND @ToDate
       AND (@LocationCode IS NULL OR a.LocationId IN (SELECT LocationId FROM Reporting.fn_LocationTree(@TenantId, @LocationCode)))

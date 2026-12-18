@@ -2,9 +2,10 @@ import { useEffect, useRef, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, useParams } from 'react-router';
 import { api } from '../../api/client';
-import { CONDITIONS, IssueTags, ProgressBar, auditLabel, parseList, type AuditItem, type CampaignDetails, type ScanOutcome } from '../../api/audit';
-import { CodePicker } from '../../components/CodePicker';
+import { IssueTags, ProgressBar, auditLabel, parseList, type AuditItem, type CampaignDetails, type ScanOutcome } from '../../api/audit';
+import { MasterSelect } from '../../components/SearchSelect';
 import { ErrorAlert } from '../../components/ui';
+import { useConditions } from '../../forms/masters';
 
 /** Minimal typing for the browser's barcode reader (Chrome on Android and desktop; not every browser has it). */
 interface DetectedCode { rawValue: string }
@@ -35,7 +36,8 @@ export function ScanPage() {
   const questions = parseList(c?.checklistJson);
   const [value, setValue] = useState('');
   const [location, setLocation] = useState(() => localStorage.getItem(LOCATION_KEY(code)) ?? '');
-  const [condition, setCondition] = useState('Good');
+  const [condition, setCondition] = useState('GOOD');
+  const conditions = useConditions();
   const [checks, setChecks] = useState<boolean[]>([]);
   const [notes, setNotes] = useState('');
   const [description, setDescription] = useState('');
@@ -100,7 +102,7 @@ export function ScanPage() {
         <div className="note">Scanning is possible only while the campaign is in progress and you are one of its auditors.</div>
       ) : (
         <>
-          <CodePicker master="locations" label="I am counting at" value={location} onChange={setLocation} />
+          <MasterSelect master="locations" label="I am counting at" value={location} onChange={setLocation} />
 
           <form className="scan-box" onSubmit={(e) => { e.preventDefault(); submit(value); }}>
             <label className="field">
@@ -120,7 +122,7 @@ export function ScanPage() {
           <details className="scan-more" open={questions.length > 0}>
             <summary>Condition, checklist and notes for the next scan</summary>
             <div className="segmented wrap" role="radiogroup" aria-label="Condition">
-              {CONDITIONS.map((x) => <button key={x} type="button" role="radio" aria-checked={condition === x} className={condition === x ? 'on' : undefined} onClick={() => setCondition(x)}>{x}</button>)}
+              {conditions.items.filter((x) => x.isActive).map((x) => <button key={x.code} type="button" role="radio" aria-checked={condition === x.code} className={condition === x.code ? 'on' : undefined} onClick={() => setCondition(x.code)}>{x.label}</button>)}
             </div>
             {questions.map((q, i) => (
               <label key={q} className="check big"><input type="checkbox" checked={checks[i] ?? false} onChange={(e) => setChecks(checks.map((x, j) => (j === i ? e.target.checked : x)))} /> {q}</label>

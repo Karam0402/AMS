@@ -23,7 +23,7 @@ BEGIN
     FROM AssetAudit.Campaign c
     LEFT JOIN Core.Location l ON c.ScopeType = 'Location' AND l.TenantId = c.TenantId AND l.Code = c.ScopeCode AND l.IsDeleted = 0
     LEFT JOIN Core.Department d ON c.ScopeType = 'Department' AND d.TenantId = c.TenantId AND d.Code = c.ScopeCode AND d.IsDeleted = 0
-    LEFT JOIN Asset.Category cat ON c.ScopeType = 'Category' AND cat.TenantId = c.TenantId AND cat.Code = c.ScopeCode
+    LEFT JOIN Core.Category cat ON c.ScopeType = 'Category' AND cat.TenantId = c.TenantId AND cat.Code = c.ScopeCode
     LEFT JOIN Security.UserAccount u ON c.ScopeType = 'Employee' AND u.TenantId = c.TenantId AND u.NormalizedUserName = UPPER(c.ScopeCode)
     LEFT JOIN Security.UserAccount ab ON ab.UserId = c.ApprovedBy
     LEFT JOIN Security.UserAccount cb ON cb.UserId = c.CreatedBy

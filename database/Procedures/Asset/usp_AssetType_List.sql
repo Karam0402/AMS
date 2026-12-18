@@ -14,7 +14,7 @@ BEGIN
            (SELECT COUNT_BIG(*) FROM Asset.Asset a WHERE a.TenantId = @TenantId AND a.AssetTypeId = t.AssetTypeId AND a.IsDeleted = 0) AS AssetCount,
            t.RowVer
     FROM Asset.AssetType t
-    INNER JOIN Asset.Category c ON c.CategoryId = t.CategoryId
+    INNER JOIN Core.Category c ON c.CategoryId = t.CategoryId
     WHERE t.TenantId = @TenantId AND (@IncludeInactive = 1 OR t.IsActive = 1)
     ORDER BY c.Name, t.Name;
 END;

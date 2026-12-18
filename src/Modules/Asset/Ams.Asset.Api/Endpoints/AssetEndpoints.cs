@@ -21,11 +21,11 @@ internal static class AssetEndpoints
         var assets = api.MapGroup("/asset/assets").WithTags("Assets");
 
         assets.MapGet("/", async (
-                    string? search, string? categoryCode, string? typeCode, string? status, string? locationCode, string? departmentCode,
+                    string? search, string? categoryCode, string? typeCode, string? status, string? statusCode, string? locationCode, string? departmentCode,
                     string? assignedTo, string? vendorCode, int? warrantyWithinDays, string? sortBy, int? page, int? pageSize,
                     IAssetService service, HttpContext http, IRequestContext ctx, CancellationToken ct) =>
                 (await service.SearchAsync(
-                    new AssetSearch(search, categoryCode, typeCode, status, locationCode, departmentCode, assignedTo, vendorCode, warrantyWithinDays, sortBy),
+                    new AssetSearch(search, categoryCode, typeCode, status, statusCode, locationCode, departmentCode, assignedTo, vendorCode, warrantyWithinDays, sortBy),
                     page ?? 1, pageSize ?? 25, ct)).ToHttpResult(http, ctx))
             .RequirePermission("Asset.Assets.Read")
             .WithName("Asset.Assets.Search")
@@ -37,7 +37,7 @@ internal static class AssetEndpoints
             .Validate<RegisterAssetRequest>()
             .RequirePermission("Asset.Assets.Manage")
             .WithName("Asset.Assets.Register")
-            .WithSummary("Register an asset. It starts In store; use allocate to give it to someone.")
+            .WithSummary("Register an asset from the asset form. statusCode is a Status master code (default In store, or Allocated when assignedTo is given).")
             .Produces<ApiResponse<AssetDetails>>();
 
         assets.MapGet("/{tag}", async (string tag, IAssetService service, HttpContext http, IRequestContext ctx, CancellationToken ct) =>
@@ -52,7 +52,7 @@ internal static class AssetEndpoints
             .Validate<UpdateAssetRequest>()
             .RequirePermission("Asset.Assets.Manage")
             .WithName("Asset.Assets.Update")
-            .WithSummary("Change an asset's details. Status, owner and place change only through the lifecycle steps.")
+            .WithSummary("Save the asset form. A change of status, location, department or user is recorded in the asset history.")
             .Produces<ApiResponse<AssetDetails>>();
 
         MapMove(assets, "allocate", AssetAction.Allocate, "Asset.Assets.Move", "Give an in-store asset to a person (userName), optionally at a location and department.");
@@ -61,12 +61,25 @@ internal static class AssetEndpoints
         MapMove(assets, "status", AssetAction.StatusChange, "Asset.Assets.Move", "Send to repair, mark lost, retire, or bring back into store (status).");
         MapMove(assets, "dispose", AssetAction.Dispose, "Asset.Assets.Dispose", "Dispose of an asset (disposalMethod, disposalValue). This is final.");
 
+        MapBulkMove(assets, "allocate", AssetAction.Allocate, "Asset.Assets.Move", "Allocate many in-store assets at once (Allot): the fields of a single allocate, for every asset in assetTags.");
+        MapBulkMove(assets, "transfer", AssetAction.Transfer, "Asset.Assets.Move", "Transfer many assets at once: the fields of a single transfer, for every asset in assetTags.");
+        MapBulkMove(assets, "return", AssetAction.Return, "Asset.Assets.Move", "Return many allocated assets to store at once.");
+        MapBulkMove(assets, "dispose", AssetAction.Dispose, "Asset.Assets.Dispose", "Dispose of many assets at once (disposalMethod, disposalValue). This is final.");
+
         assets.MapGet("/{tag}/history", async (string tag, IAssetService service, HttpContext http, IRequestContext ctx, CancellationToken ct) =>
                 (await service.HistoryAsync(tag, ct)).ToHttpResult(http, ctx))
             .RequirePermission("Asset.Assets.Read")
             .WithName("Asset.Assets.History")
             .WithSummary("Lifecycle movements of an asset, newest first (latest 500).")
             .Produces<ApiResponse<IReadOnlyList<MovementItem>>>();
+
+        api.MapGet("/asset/assignees", async (string? search, string? userNames, string? departmentCode, bool? atMyLocation, IAssetService service, HttpContext http, IRequestContext ctx, CancellationToken ct) =>
+                (await service.AssigneesAsync(search, userNames, departmentCode, atMyLocation == true, ct)).ToHttpResult(http, ctx))
+            .WithTags("Assets")
+            .RequirePermission("Asset.Assets.Read")
+            .WithName("Asset.Assignees.Search")
+            .WithSummary("Active users an asset can be given to (Transferred to): top 50 matching search, or the given userNames (comma separated). With departmentCode: users of that department plus users with no department. With atMyLocation=true: users at the signed-in user's location plus users with no location.")
+            .Produces<ApiResponse<IReadOnlyList<AssigneeItem>>>();
 
         assets.MapDocumentEndpoints(
             "Asset",
@@ -76,6 +89,19 @@ internal static class AssetEndpoints
             (ownerId, http, ct) => http.RequestServices.GetRequiredService<IAssetService>().ExistsAsync(ownerId, ct),
             "Assets");
     }
+
+    /// <summary>
+    /// POST /asset/assets/bulk/{route}. Each asset is saved on its own: one whose status does not allow the step, or that
+    /// fails any other check, is skipped and listed with the reason, and the rest are still saved.
+    /// </summary>
+    private static void MapBulkMove(RouteGroupBuilder assets, string route, string action, string permission, string summary) =>
+        assets.MapPost("/bulk/" + route, async (BulkMoveAssetRequest request, IAssetService service, HttpContext http, IRequestContext ctx, CancellationToken ct) =>
+                (await service.MoveManyAsync(action, request, ct)).ToHttpResult(http, ctx))
+            .Validate<BulkMoveAssetRequest>()
+            .RequirePermission(permission)
+            .WithName("Asset.Assets.Bulk" + action)
+            .WithSummary(summary + " Assets the step does not fit are skipped and reported one by one.")
+            .Produces<ApiResponse<BulkMoveResult>>();
 
     private static void MapMove(RouteGroupBuilder assets, string route, string action, string permission, string summary) =>
         assets.MapPost("/{tag}/" + route, async (string tag, MoveAssetRequest request, IAssetService service, HttpContext http, IRequestContext ctx, CancellationToken ct) =>

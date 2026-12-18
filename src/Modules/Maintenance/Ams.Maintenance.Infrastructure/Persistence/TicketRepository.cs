@@ -30,11 +30,15 @@ internal sealed class TicketRepository(IStoredProcedureExecutor sp) : ITicketRep
             async grid => new TicketSettings(
                 (await grid.ReadAsync<SlaTarget>().ConfigureAwait(false)).ToList(),
                 (await grid.ReadAsync<WorkflowStep>().ConfigureAwait(false)).ToList(),
-                await grid.ReadSingleAsync<bool>().ConfigureAwait(false)),
+                await grid.ReadSingleAsync<bool>().ConfigureAwait(false),
+                new SlaClock(
+                    await grid.ReadSingleAsync<string>().ConfigureAwait(false),
+                    (await grid.ReadAsync<SlaWorkingDay>().ConfigureAwait(false)).ToList(),
+                    (await grid.ReadAsync<SlaHoliday>().ConfigureAwait(false)).ToList())),
             cancellationToken);
 
-    public Task SaveSettingsAsync(string? slaJson, string? transitionsJson, CancellationToken cancellationToken) =>
-        sp.ExecuteAsync(new SpCommand("Ticket.usp_Settings_Save", new { SlaJson = slaJson, TransitionsJson = transitionsJson }), cancellationToken);
+    public Task SaveSettingsAsync(string? slaJson, string? transitionsJson, string? calendarJson, CancellationToken cancellationToken) =>
+        sp.ExecuteAsync(new SpCommand("Ticket.usp_Settings_Save", new { SlaJson = slaJson, TransitionsJson = transitionsJson, CalendarJson = calendarJson }), cancellationToken);
 
     public Task<PagedList<TicketListItem>> SearchAsync(TicketSearch s, bool onlyMine, int page, int pageSize, CancellationToken cancellationToken) =>
         sp.QueryMultipleAsync(

@@ -1,3 +1,4 @@
+using Ams.Configuration.Application.Lookups;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using Ams.Configuration.Application.Abstractions;
@@ -114,7 +115,7 @@ public sealed class RecordService(
             return FormNotFound;
         }
 
-        var checkedData = RecordDataValidator.Validate(form.Definition, request.Data, await LoadLookupsAsync(form.Definition, cancellationToken).ConfigureAwait(false), null);
+        var checkedData = RecordDataValidator.Validate(form.Definition, request.Data, await LookupChoices.LoadAsync(lookups, form.Definition, request.Data, cancellationToken).ConfigureAwait(false), null);
         if (!checkedData.IsValid)
         {
             return Result<FormRecord>.Failure(checkedData.Errors);
@@ -153,7 +154,7 @@ public sealed class RecordService(
             return FormNotFound;
         }
 
-        var checkedData = RecordDataValidator.Validate(form.Definition, request.Data, await LoadLookupsAsync(form.Definition, cancellationToken).ConfigureAwait(false), existing.Data);
+        var checkedData = RecordDataValidator.Validate(form.Definition, request.Data, await LookupChoices.LoadAsync(lookups, form.Definition, request.Data, cancellationToken).ConfigureAwait(false), existing.Data);
         if (!checkedData.IsValid)
         {
             return Result<FormRecord>.Failure(checkedData.Errors);
@@ -217,18 +218,4 @@ public sealed class RecordService(
 
     private async Task<bool> HasAsync(string formCode, string action, CancellationToken cancellationToken) =>
         (await GrantedAsync(cancellationToken).ConfigureAwait(false)).Contains(Permission(formCode, action));
-
-    private async Task<IReadOnlyDictionary<string, IReadOnlySet<string>>> LoadLookupsAsync(FormDefinition definition, CancellationToken cancellationToken)
-    {
-        var result = new Dictionary<string, IReadOnlySet<string>>(StringComparer.Ordinal);
-        foreach (var listCode in definition.Fields.Where(f => !f.Hidden && f.LookupList is not null).Select(f => f.LookupList!).Distinct(StringComparer.Ordinal))
-        {
-            var list = await lookups.GetAsync(listCode, cancellationToken).ConfigureAwait(false);
-            result[listCode] = list is { IsActive: true }
-                ? list.Items.Where(i => i.IsActive).Select(i => i.Code).ToHashSet(StringComparer.Ordinal)
-                : new HashSet<string>();
-        }
-
-        return result;
-    }
 }

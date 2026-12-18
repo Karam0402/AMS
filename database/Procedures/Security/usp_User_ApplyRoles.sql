@@ -46,11 +46,11 @@ BEGIN
             THROW 53103, 'ROLE_ESCALATION|Only an administrator can give the Administrator role.', 1;
 
         IF EXISTS (
-            SELECT rp.PermissionId FROM Security.RolePermission AS rp JOIN @Added AS a ON a.RoleId = rp.RoleId
+            SELECT rp.PermissionId FROM @Added AS a CROSS APPLY Security.fn_RolePermissionIds(a.RoleId) AS rp
             EXCEPT
             SELECT rp.PermissionId FROM Security.UserRole AS ur
             JOIN Security.Role AS r ON r.RoleId = ur.RoleId AND r.IsDeleted = 0
-            JOIN Security.RolePermission AS rp ON rp.RoleId = r.RoleId
+            CROSS APPLY Security.fn_RolePermissionIds(r.RoleId) AS rp
             WHERE ur.UserId = @UserId)
             THROW 53103, 'ROLE_ESCALATION|You can only give roles whose permissions you hold yourself.', 1;
     END;

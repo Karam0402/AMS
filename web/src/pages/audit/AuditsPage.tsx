@@ -2,7 +2,6 @@ import { useState } from 'react';
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useNavigate } from 'react-router';
 import { api } from '../../api/client';
-import type { CategoryItem } from '../../api/asset';
 import {
   CAMPAIGN_STEPS, CampaignChip, ProgressBar, SCOPE_TYPES, auditLabel, parseList, progress,
   type AuditDashboard, type CampaignDetails, type CampaignListItem,
@@ -10,7 +9,7 @@ import {
 import { qs } from '../../api/platform';
 import type { PagedList } from '../../api/types';
 import { useAuth } from '../../auth/AuthContext';
-import { CodePicker } from '../../components/CodePicker';
+import { MasterSelect } from '../../components/SearchSelect';
 import { Tabs } from '../../components/Tabs';
 import { UserPicker } from '../../components/UserPicker';
 import { Dialog, ErrorAlert, Pager, SearchBox, useDebounced } from '../../components/ui';
@@ -109,7 +108,6 @@ export function AuditsPage() {
 /** Plan or change a campaign. Scope and checklist are fixed once counting starts. */
 export function CampaignDialog({ campaign, onClose, onSaved }: { campaign?: CampaignDetails; onClose: () => void; onSaved: (c: CampaignDetails) => void }) {
   const queryClient = useQueryClient();
-  const categories = useQuery({ queryKey: ['asset-categories'], queryFn: () => api.get<CategoryItem[]>('/asset/categories') });
   const today = new Date().toISOString().slice(0, 10);
   const planned = !campaign || campaign.status === 'Planned';
   const [f, setF] = useState({
@@ -150,7 +148,7 @@ export function CampaignDialog({ campaign, onClose, onSaved }: { campaign?: Camp
   return (
     <Dialog title={campaign ? `Change ${campaign.code}` : 'Plan an audit'} onClose={onClose} variant="drawer"
       footer={<><button type="button" className="btn" onClick={onClose}>Cancel</button><button type="button" className="btn primary" disabled={save.isPending || !f.code.trim() || !f.name.trim() || !scopeOk} onClick={() => save.mutate()}>Save</button></>}>
-      <ErrorAlert error={save.error ?? categories.error} />
+      <ErrorAlert error={save.error} />
       <div className="row2">
         <label className="field"><span className="label">Code<span className="req">*</span></span><input className="input mono" value={f.code} disabled={!!campaign} maxLength={50} placeholder="FY26-HQ" onChange={(e) => setF({ ...f, code: e.target.value.toUpperCase() })} /></label>
         <label className="field"><span className="label">Name<span className="req">*</span></span><input className="input" value={f.name} maxLength={200} placeholder="Year-end count, head office" onChange={(e) => setF({ ...f, name: e.target.value })} /></label>
@@ -162,16 +160,10 @@ export function CampaignDialog({ campaign, onClose, onSaved }: { campaign?: Camp
         </select>
         {!planned && <span className="help">The scope is fixed once counting has started.</span>}
       </label>
-      {f.scopeType === 'Location' && <CodePicker master="locations" label="Location (includes everything inside it)" value={f.scopeCode} disabled={!planned} onChange={(v) => setF({ ...f, scopeCode: v })} />}
-      {f.scopeType === 'Department' && <CodePicker master="departments" label="Department (includes sub-departments)" value={f.scopeCode} disabled={!planned} onChange={(v) => setF({ ...f, scopeCode: v })} />}
+      {f.scopeType === 'Location' && <MasterSelect master="locations" label="Location (includes everything inside it)" value={f.scopeCode} disabled={!planned} onChange={(v) => setF({ ...f, scopeCode: v })} />}
+      {f.scopeType === 'Department' && <MasterSelect master="departments" label="Department (includes sub-departments)" value={f.scopeCode} disabled={!planned} onChange={(v) => setF({ ...f, scopeCode: v })} />}
       {f.scopeType === 'Category' && (
-        <label className="field">
-          <span className="label">Category (includes sub-categories)</span>
-          <select className="select" value={f.scopeCode} disabled={!planned} onChange={(e) => setF({ ...f, scopeCode: e.target.value })}>
-            <option value="">Choose…</option>
-            {categories.data?.map((c) => <option key={c.code} value={c.code}>{'· '.repeat(c.depth - 1)}{c.name}</option>)}
-          </select>
-        </label>
+        <MasterSelect master="categories" label="Category (includes sub-categories)" required value={f.scopeCode} disabled={!planned} onChange={(v) => setF({ ...f, scopeCode: v })} />
       )}
       {f.scopeType === 'Employee' && (planned ? <UserPicker label="Employee" value={f.scopeCode} onChange={(v) => setF({ ...f, scopeCode: v })} /> : <p className="help">Employee {f.scopeCode}</p>)}
       {f.scopeType === 'Assets' && (

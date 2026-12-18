@@ -7,6 +7,7 @@ CREATE OR ALTER PROCEDURE Logging.usp_BusinessAudit_List
     @EntityType     NVARCHAR(100) = NULL,
     @EntityId       NVARCHAR(64) = NULL,
     @Action         VARCHAR(20) = NULL,
+    @Search         NVARCHAR(100) = NULL,  -- record code starting with it, or anywhere in the old/new values (names)
     @BeforeId       BIGINT = NULL,
     @PageSize       INT = 100,
     @TenantId       INT,
@@ -21,6 +22,9 @@ BEGIN
         THROW 50201, 'INVALID_DATE_RANGE|Choose a start date before the end date.', 1;
     IF @PageSize NOT BETWEEN 1 AND 5000
         THROW 50202, 'INVALID_PAGE_SIZE|Page size must be between 1 and 5000.', 1;
+
+    SET @Search = NULLIF(LTRIM(RTRIM(@Search)), N'');
+    DECLARE @Esc NVARCHAR(210) = REPLACE(REPLACE(REPLACE(@Search, N'[', N'[[]'), N'_', N'[_]'), N'%', N'[%]');
 
     DECLARE @FilterUserId BIGINT = NULL;
     IF @FilterUserName IS NOT NULL
@@ -43,6 +47,7 @@ BEGIN
       AND (@EntityType IS NULL OR l.EntityType = @EntityType)
       AND (@EntityId IS NULL OR l.EntityId = @EntityId)
       AND (@Action IS NULL OR l.Action = @Action)
+      AND (@Esc IS NULL OR l.EntityId LIKE @Esc + N'%' OR l.NewValues LIKE N'%' + @Esc + N'%' OR l.OldValues LIKE N'%' + @Esc + N'%')
     ORDER BY l.BusinessAuditLogId DESC
     OPTION (RECOMPILE);
 END;

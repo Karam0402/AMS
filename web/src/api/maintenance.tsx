@@ -82,6 +82,14 @@ export interface TicketSettings {
   sla: { priority: string; responseMinutes: number; resolutionMinutes: number; isDefault: boolean }[];
   workflow: { fromStatus: string; toStatus: string }[];
   isCustomWorkflow: boolean;
+  clock: SlaClock;
+}
+
+/** When the SLA clock runs. Day 1 is Monday; times are HH:mm in the company time zone; holiday dates are yyyy-MM-dd. */
+export interface SlaClock {
+  mode: '24x7' | 'Working';
+  days: { day: number; isWorking: boolean; startTime: string; endTime: string }[];
+  holidays: { date: string; name: string }[];
 }
 
 export interface TicketListItem {

@@ -1,4 +1,5 @@
 /** Shapes returned by the platform API: users, roles, settings, organisation masters, logs and tenants. */
+import { api } from './client';
 
 export interface UserListItem {
   publicId: string;
@@ -34,6 +35,17 @@ export interface UserDetails {
   departmentName?: string | null;
   locationCode?: string | null;
   locationName?: string | null;
+  reportingManagerUserName?: string | null;
+  reportingManagerName?: string | null;
+  reportingManagerEmail?: string | null;
+  /** The user's own values; null means the organisation's apply. */
+  languageCode?: string | null;
+  currencyCode?: string | null;
+  timeZone?: string | null;
+  defaultScreen?: string | null;
+  organizationLanguageCode: string;
+  organizationCurrencyCode?: string | null;
+  organizationTimeZone?: string | null;
   rowVersion: string;
   roles: RoleRef[];
 }
@@ -56,6 +68,8 @@ export interface RoleListItem {
   isSystem: boolean;
   userCount: number;
   permissionCount: number;
+  /** "ASSET:2,AUDIT:1": the role's level in each product. */
+  productLevels?: string | null;
 }
 
 export interface RoleDetails {
@@ -65,16 +79,32 @@ export interface RoleDetails {
   isAdministrator: boolean;
   isSystem: boolean;
   rowVersion: string;
+  /** Permissions given one by one, on top of the product levels. */
   permissions: string[];
+  products: { product: string; level: number }[];
   users: { publicId: string; userName: string; displayName: string; isActive: boolean }[];
 }
 
 export interface PermissionInfo { code: string; module: string; description: string }
 
+/** A product the organisation has, with each permission at the lowest level that gives it. */
+export interface ProductLevels { code: string; name: string; description?: string | null; permissions: { code: string; level: number }[] }
+
+/** Access levels in a product. A level gives its own permissions and those of the levels below. */
+export const ACCESS_LEVELS = ['None', 'View', 'Use', 'Manage', 'Full'] as const;
+
+/** A user's access once their roles are combined: for each product the highest level wins. */
+export interface EffectiveAccess {
+  isAdministrator: boolean;
+  products: { productCode: string; productName: string; level: number; fromRoles?: string | null }[];
+  extraPermissions: { permissionCode: string; description: string; fromRoles?: string | null }[];
+}
+
 export interface TenantSettings {
   timeZone: string;
   dateFormat: string;
   currencyCode: string;
+  languageCode: string;
   passwordMinLength: number;
   passwordHistoryCount: number;
   maxFailedAttempts: number;
@@ -83,6 +113,19 @@ export interface TenantSettings {
   securityLogRetentionDays: number;
   auditRetentionDays: number;
   rowVersion: string;
+}
+
+/** GET /platform/settings returns the values and the row version side by side; the screens use one flat object. */
+type TenantSettingsResponse = { values: Omit<TenantSettings, 'rowVersion'>; rowVersion: string } | TenantSettings;
+const flattenSettings = (data: TenantSettingsResponse): TenantSettings => ('values' in data ? { ...data.values, rowVersion: data.rowVersion } : data);
+
+export async function getTenantSettings(): Promise<TenantSettings> {
+  return flattenSettings(await api.get<TenantSettingsResponse>('/platform/settings'));
+}
+
+/** Saves the settings and returns them with the new row version, so a second save in a row is not refused. */
+export async function saveTenantSettings(settings: TenantSettings): Promise<TenantSettings> {
+  return flattenSettings(await api.put<TenantSettingsResponse>('/platform/settings', settings));
 }
 
 export type TreeMasterRoute = 'departments' | 'locations';
@@ -187,4 +230,64 @@ export function qs(params: Record<string, string | number | boolean | null | und
   }
   const s = p.toString();
   return s ? `?${s}` : '';
+}
+
+/** A fixed status type (Allotted, Unallotted, Discarded). Cannot be added or changed. */
+export interface StatusTypeItem {
+  code: string;
+  name: string;
+  description: string;
+  sortOrder: number;
+  statusCount: number;
+}
+
+export interface BrandItem {
+  code: string; name: string; description?: string | null; isActive: boolean; modelCount: number;
+  changedBy?: string | null; changedAt?: string | null; rowVersion: string;
+}
+
+export interface TaxGroupItem {
+  code: string; name: string; isActive: boolean; rateCount: number; changedBy?: string | null; changedAt?: string | null; rowVersion: string;
+}
+
+export interface TaxRateItem {
+  code: string; name: string; ratePercent: number; taxGroupCode: string; taxGroupName: string; isActive: boolean;
+  changedBy?: string | null; changedAt?: string | null; rowVersion: string;
+}
+
+export interface ModelItem {
+  code: string; name: string; brandCode?: string | null; brandName?: string | null; categoryCode?: string | null; categoryName?: string | null; modelNumber?: string | null;
+  description?: string | null; isActive: boolean; changedBy?: string | null; changedAt?: string | null; rowVersion: string;
+}
+
+export interface StatusItem {
+  code: string;
+  name: string;
+  parentCode?: string | null;
+  parentName?: string | null;
+  statusTypeCode: string;
+  statusTypeName: string;
+  description?: string | null;
+  sortOrder: number;
+  isActive: boolean;
+  /** Empty: the status applies to every category. */
+  categoryCodes: string[];
+  changedBy?: string | null;
+  changedAt?: string | null;
+  rowVersion: string;
+}
+
+/** One row of the location or department table view. */
+export interface TreeTableRow {
+  code: string;
+  name: string;
+  parentCode?: string | null;
+  parentName?: string | null;
+  depth: number;
+  isActive: boolean;
+  locationType?: string | null;
+  address?: string | null;
+  hasChildren: boolean;
+  changedBy?: string | null;
+  changedAt?: string | null;
 }

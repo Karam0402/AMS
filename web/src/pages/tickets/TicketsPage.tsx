@@ -12,6 +12,10 @@ import { useAuth } from '../../auth/AuthContext';
 import { Tabs } from '../../components/Tabs';
 import { UserPicker } from '../../components/UserPicker';
 import { Dialog, ErrorAlert, Pager, SearchBox, timeAgo, useDebounced } from '../../components/ui';
+import { PrintLabelsDialog } from '../../labels/LazyPrint';
+import { ticketRows } from '../../labels/rows';
+import { BulkBar, BulkRunDialog, RowCheckbox, SelectAllCheckbox, selCell, useSelection } from '../../components/BulkSelect';
+import { useT } from '../../i18n';
 
 type View = 'mine' | 'unassigned' | 'breached' | 'open' | 'all';
 const PAGE_SIZE = 25;
@@ -30,7 +34,13 @@ export function SlaCell({ t }: { t: TicketListItem }) {
 }
 
 export function TicketsPage() {
-  const { can } = useAuth();
+  const [printing, setPrinting] = useState<TicketListItem[] | null>(null);
+  const t = useT();
+  const queryClient = useQueryClient();
+  const selection = useSelection<TicketListItem>((r) => r.ticketNo);
+  const [assigning, setAssigning] = useState(false);
+  const [assignee, setAssignee] = useState('');
+  const { can, user } = useAuth();
   const navigate = useNavigate();
   const isAgent = can('Ticket.Tickets.Work') || can('Ticket.Tickets.Read');
   const [view, setView] = useState<View>(isAgent ? (can('Ticket.Tickets.Work') ? 'mine' : 'open') : 'all');
@@ -64,7 +74,7 @@ export function TicketsPage() {
     queryFn: () => api.get<PagedList<TicketListItem>>(`/tickets${qs({ ...filters, page, pageSize: PAGE_SIZE })}`),
     placeholderData: keepPreviousData,
   });
-  const t = board.data?.totals;
+  const totals = board.data?.totals;
   const open = (no: string) => navigate(`/tickets/${encodeURIComponent(no)}`);
   const go = (v: View) => { setView(v); setPage(1); };
   const views: { id: View; label: string }[] = isAgent
@@ -87,19 +97,20 @@ export function TicketsPage() {
         </div>
         <div className="actions">
           {can('Ticket.Settings.Manage') && <Link className="btn" to="/tickets/settings">Desk settings</Link>}
+          <button type="button" className="btn" disabled={!list.data?.items.length} onClick={() => setPrinting(list.data?.items ?? [])} title="Print barcode labels for the tickets on this page">Print labels</button>
           {can('Ticket.Tickets.Raise') && <button type="button" className="btn primary" onClick={() => setRaising(true)}>Raise ticket</button>}
         </div>
       </div>
 
-      {t && (
+      {totals && (
         <div className="kpis">
-          <button type="button" className="kpi" onClick={() => go('open')}><div className="kpi-label">Open</div><div className="kpi-value">{t.openCount}</div></button>
-          <button type="button" className="kpi" onClick={() => go('unassigned')}><div className="kpi-label">Unassigned</div><div className="kpi-value">{t.unassignedCount}</div></button>
-          <button type="button" className={t.breachedCount ? 'kpi alert-kpi' : 'kpi'} onClick={() => go('breached')}><div className="kpi-label">SLA breached</div><div className="kpi-value">{t.breachedCount}</div></button>
-          <div className="kpi"><div className="kpi-label">Open critical / high</div><div className="kpi-value">{t.openCritical} / {t.openHigh}</div></div>
-          <div className="kpi"><div className="kpi-label">Resolved (30 days)</div><div className="kpi-value">{t.resolved30Days}</div></div>
-          <div className="kpi"><div className="kpi-label">Within SLA (30 days)</div><div className="kpi-value">{t.slaCompliancePercent != null ? `${t.slaCompliancePercent}%` : '–'}</div></div>
-          <div className="kpi"><div className="kpi-label">Average resolution</div><div className="kpi-value">{t.avgResolutionHours != null ? `${t.avgResolutionHours} h` : '–'}</div></div>
+          <button type="button" className="kpi" onClick={() => go('open')}><div className="kpi-label">Open</div><div className="kpi-value">{totals.openCount}</div></button>
+          <button type="button" className="kpi" onClick={() => go('unassigned')}><div className="kpi-label">Unassigned</div><div className="kpi-value">{totals.unassignedCount}</div></button>
+          <button type="button" className={totals.breachedCount ? 'kpi alert-kpi' : 'kpi'} onClick={() => go('breached')}><div className="kpi-label">SLA breached</div><div className="kpi-value">{totals.breachedCount}</div></button>
+          <div className="kpi"><div className="kpi-label">Open critical / high</div><div className="kpi-value">{totals.openCritical} / {totals.openHigh}</div></div>
+          <div className="kpi"><div className="kpi-label">Resolved (30 days)</div><div className="kpi-value">{totals.resolved30Days}</div></div>
+          <div className="kpi"><div className="kpi-label">Within SLA (30 days)</div><div className="kpi-value">{totals.slaCompliancePercent != null ? `${totals.slaCompliancePercent}%` : '–'}</div></div>
+          <div className="kpi"><div className="kpi-label">Average resolution</div><div className="kpi-value">{totals.avgResolutionHours != null ? `${totals.avgResolutionHours} h` : '–'}</div></div>
         </div>
       )}
 
@@ -123,12 +134,17 @@ export function TicketsPage() {
         </select>
       </div>
       <ErrorAlert error={list.error ?? board.error} />
+      <BulkBar selection={selection} noun={t('bulk.ticket.noun', 'tickets')} actions={[
+        { id: 'assign', label: t('bulk.ticket.assign', 'Assign'), primary: true, hidden: !can('Ticket.Tickets.Work'), onClick: () => setAssigning(true) },
+        { id: 'labels', label: t('bulk.labels', 'Generate labels'), onClick: () => setPrinting(selection.items) },
+      ]} />
       <div className="table-wrap">
         <table className="t clickable">
-          <thead><tr><th>Ticket</th><th>Category</th><th>Priority</th><th>Status</th><th>Asset</th><th>Assignee</th><th>Resolve by</th><th>Updated</th></tr></thead>
+          <thead><tr><th className="sel-col"><SelectAllCheckbox selection={selection} items={list.data?.items ?? []} /></th><th>Ticket</th><th>Category</th><th>Priority</th><th>Status</th><th>Asset</th><th>Assignee</th><th>Resolve by</th><th>Updated</th></tr></thead>
           <tbody>
             {list.data?.items.map((r) => (
-              <tr key={r.ticketNo} tabIndex={0} onClick={() => open(r.ticketNo)} onKeyDown={(e) => e.key === 'Enter' && open(r.ticketNo)}>
+              <tr key={r.ticketNo} tabIndex={0} className={selection.has(r) ? 'selected' : undefined} onClick={() => open(r.ticketNo)} onKeyDown={(e) => e.key === 'Enter' && open(r.ticketNo)}>
+                <td {...selCell}><RowCheckbox selection={selection} item={r} /></td>
                 <td><div className="num">{r.ticketNo}</div><div>{r.title}</div>{r.reportedByName && <div className="help">by {r.reportedByName}</div>}</td>
                 <td>{r.categoryName}</td>
                 <td><PriorityChip priority={r.priority} /><div className="help">{r.severity}</div></td>
@@ -145,6 +161,16 @@ export function TicketsPage() {
       </div>
       {list.data && <Pager busy={list.isFetching} page={page} pageSize={PAGE_SIZE} total={list.data.total} onPage={setPage} />}
       {raising && <RaiseTicketDialog onClose={() => setRaising(false)} onCreated={(r) => open(r.ticketNo)} />}
+      {printing && <PrintLabelsDialog source="Ticket" rows={ticketRows(printing, user?.tenantName ?? '')} onClose={() => setPrinting(null)} />}
+      {assigning && (
+        <BulkRunDialog title={t('bulk.ticket.assignTitle', 'Assign {{count}} tickets', { count: selection.count })} verb={(n) => t('bulk.ticket.assignN', 'Assign {{count}}', { count: n })}
+          items={selection.items} keyOf={(r) => r.ticketNo} label={(r) => <><span className="num">{r.ticketNo}</span> {r.title}</>}
+          skipReason={(r) => (r.status === 'Resolved' || r.status === 'Closed' ? t('bulk.ticket.closed', 'Resolved or closed tickets are not reassigned.') : null)}
+          canRun={!!assignee.trim()} run={(r) => api.post(`/tickets/${encodeURIComponent(r.ticketNo)}/assign`, { assignedUserName: assignee.trim(), remarks: null, rowVersion: null })}
+          onClose={() => setAssigning(false)} onDone={async (done) => { setAssigning(false); setAssignee(''); selection.remove(done); await queryClient.invalidateQueries({ queryKey: ['tickets'] }); await queryClient.invalidateQueries({ queryKey: ['ticket-dashboard'] }); }}>
+          <UserPicker label={t('bulk.ticket.assignTo', 'Assign to')} required value={assignee} onChange={setAssignee} />
+        </BulkRunDialog>
+      )}
     </>
   );
 }

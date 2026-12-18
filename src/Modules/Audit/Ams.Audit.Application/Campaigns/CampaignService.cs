@@ -74,7 +74,7 @@ public sealed class ScanRequestValidator : AbstractValidator<ScanRequest>
     public ScanRequestValidator()
     {
         RuleFor(x => x.Code).NotEmpty().MaximumLength(400).WithName("code").WithErrorCode("INVALID_CODE").WithMessage("Scan or type an asset tag or serial number.");
-        RuleFor(x => x.Condition).Must(c => c is null || AuditRules.Conditions.Contains(c)).WithName("condition").WithErrorCode("INVALID_CONDITION");
+        RuleFor(x => x.Condition).Must(AuditRules.IsConditionCode).WithName("condition").WithErrorCode("INVALID_CONDITION");
         RuleFor(x => x.Notes).MaximumLength(1000).WithName("notes");
         RuleFor(x => x.Description).MaximumLength(200).WithName("description");
         RuleFor(x => x.Checklist).Must(c => c is null || c.Count <= 30).WithName("checklist").WithErrorCode("INVALID_CHECKLIST");
@@ -87,7 +87,7 @@ public sealed class SetItemRequestValidator : AbstractValidator<SetItemRequest>
     {
         RuleFor(x => x.Result).Must(r => AuditRules.ManualResults.Contains(r)).WithName("result").WithErrorCode("INVALID_RESULT")
             .WithMessage("Result must be Found, Missing or Pending.");
-        RuleFor(x => x.Condition).Must(c => c is null || AuditRules.Conditions.Contains(c)).WithName("condition").WithErrorCode("INVALID_CONDITION");
+        RuleFor(x => x.Condition).Must(AuditRules.IsConditionCode).WithName("condition").WithErrorCode("INVALID_CONDITION");
         RuleFor(x => x.Notes).MaximumLength(1000).WithName("notes");
         RuleFor(x => x.Checklist).Must(c => c is null || c.Count <= 30).WithName("checklist").WithErrorCode("INVALID_CHECKLIST");
     }
@@ -260,7 +260,7 @@ public sealed class CampaignService(ICampaignRepository repository, ICallerAcces
         var canManage = await Can(AuditPermissions.Manage, cancellationToken).ConfigureAwait(false);
         var outcome = await repository.ScanAsync(
             c,
-            new ScanInput(request.Code.Trim(), request.Condition, Text.Upper(request.LocationCode), Text.Clean(request.FoundUserName), Text.Clean(request.Notes),
+            new ScanInput(request.Code.Trim(), Text.Upper(request.Condition), Text.Upper(request.LocationCode), Text.Clean(request.FoundUserName), Text.Clean(request.Notes),
                 Checklist(request.Checklist), Text.Clean(request.Description), request.ConfirmDuplicate, canManage),
             cancellationToken).ConfigureAwait(false);
         outcome.Item = await repository.ItemAsync(c, outcome.ItemId, cancellationToken).ConfigureAwait(false);
@@ -279,7 +279,7 @@ public sealed class CampaignService(ICampaignRepository repository, ICallerAcces
         await repository.SetItemAsync(
             c,
             itemId,
-            new ItemResultInput(request.Result, request.Condition, Text.Upper(request.LocationCode), Text.Clean(request.FoundUserName), Text.Clean(request.Notes),
+            new ItemResultInput(request.Result, Text.Upper(request.Condition), Text.Upper(request.LocationCode), Text.Clean(request.FoundUserName), Text.Clean(request.Notes),
                 Checklist(request.Checklist), canManage),
             cancellationToken).ConfigureAwait(false);
         var item = await repository.ItemAsync(c, itemId, cancellationToken).ConfigureAwait(false);

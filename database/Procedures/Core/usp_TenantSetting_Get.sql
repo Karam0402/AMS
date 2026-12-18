@@ -12,7 +12,7 @@ BEGIN
     IF NOT EXISTS (SELECT 1 FROM Core.TenantSetting WHERE TenantId = @TenantId)
         INSERT INTO Core.TenantSetting (TenantId) VALUES (@TenantId);
 
-    SELECT TimeZone, DateFormat, CurrencyCode, PasswordMinLength, PasswordHistoryCount, MaxFailedAttempts, LockoutMinutes,
+    SELECT TimeZone, DateFormat, CurrencyCode, LanguageCode, PasswordMinLength, PasswordHistoryCount, MaxFailedAttempts, LockoutMinutes,
            ApiLogRetentionDays, SecurityLogRetentionDays, AuditRetentionDays, RowVer
     FROM Core.TenantSetting WHERE TenantId = @TenantId;
 END;

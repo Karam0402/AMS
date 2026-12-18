@@ -12,6 +12,8 @@ public sealed class CategoryItem
     public string? Description { get; init; }
     public bool IsActive { get; init; }
     public long AssetCount { get; init; }
+    public string? ChangedBy { get; init; }
+    public DateTime? ChangedAt { get; init; }
     /// <summary>The row version as SQL Server returns it; clients see <see cref="RowVersion"/>.</summary>
     [JsonIgnore]
     public byte[] RowVer { get; init; } = [];
@@ -44,9 +46,26 @@ public sealed class VendorItem
     public string? Email { get; init; }
     public string? Phone { get; init; }
     public string? TaxNumber { get; init; }
-    public string? Address { get; init; }
+    public string? RegistrationNo2 { get; init; }
+    public string? RegistrationNo3 { get; init; }
+    public string? AddressLine1 { get; init; }
+    public string? AddressLine2 { get; init; }
+    public string? City { get; init; }
+    public string? State { get; init; }
+    public string? PostalCode { get; init; }
+    public string? Country { get; init; }
+    public byte? Rating { get; init; }
+    public bool IsCustomer { get; init; }
+    public bool ShowInTicketReportedBy { get; init; }
+    public bool CreateUser { get; init; }
+    public decimal? Amount { get; init; }
+    public string? LocationCode { get; init; }
+    public string? LocationName { get; init; }
+    public string? Notes { get; init; }
     public bool IsActive { get; init; }
     public long AssetCount { get; init; }
+    public string? ChangedBy { get; init; }
+    public DateTime? ChangedAt { get; init; }
     /// <summary>The row version as SQL Server returns it; clients see <see cref="RowVersion"/>.</summary>
     [JsonIgnore]
     public byte[] RowVer { get; init; } = [];
@@ -59,10 +78,17 @@ public sealed class AssetListItem
     public required string AssetTag { get; init; }
     public required string Name { get; init; }
     public required string CategoryName { get; init; }
-    public required string TypeName { get; init; }
+    public string? TypeName { get; init; }
     public string? SerialNumber { get; init; }
     public required string Status { get; init; }
+    public string? StatusCode { get; init; }
+    public string? StatusName { get; init; }
+    public string? StatusTypeCode { get; init; }
     public required string Condition { get; init; }
+    public string? BrandName { get; init; }
+    public string? ModelName { get; init; }
+    public string? VendorName { get; init; }
+    public string? CurrencyCode { get; init; }
     public string? LocationCode { get; init; }
     public string? LocationName { get; init; }
     public string? DepartmentName { get; init; }
@@ -78,14 +104,17 @@ public sealed class AssetDetails
     public required string Name { get; init; }
     public required string CategoryCode { get; init; }
     public required string CategoryName { get; init; }
-    public required string TypeCode { get; init; }
-    public required string TypeName { get; init; }
+    public string? TypeCode { get; init; }
+    public string? TypeName { get; init; }
     public required string Classification { get; init; }
     public string? SerialNumber { get; init; }
     public string? Manufacturer { get; init; }
     public string? Model { get; init; }
     public string? Description { get; init; }
     public required string Status { get; init; }
+    public string? StatusCode { get; init; }
+    public string? StatusName { get; init; }
+    public string? StatusTypeCode { get; init; }
     public required string Condition { get; init; }
     public string? LocationCode { get; init; }
     public string? LocationName { get; init; }
@@ -107,6 +136,36 @@ public sealed class AssetDetails
     public string? ExtraJson { get; init; }
     public string? FormCode { get; init; }
     public int? FormVersionNo { get; init; }
+    public string? BrandCode { get; init; }
+    public string? BrandName { get; init; }
+    public string? ModelCode { get; init; }
+    public string? ModelName { get; init; }
+    public decimal? Latitude { get; init; }
+    public decimal? Longitude { get; init; }
+    public string? CwipInvoiceId { get; init; }
+    public DateTime? InvoiceDate { get; init; }
+    public decimal? CapitalizationPrice { get; init; }
+    public DateTime? CapitalizationDate { get; init; }
+    public DateTime? EndOfLife { get; init; }
+    public decimal? DepreciationPercent { get; init; }
+    public decimal? AccumulatedDepreciation { get; init; }
+    public decimal? ScrapValue { get; init; }
+    public decimal? IncomeTaxDepreciationPercent { get; init; }
+    public string? Remarks { get; init; }
+    public string? WarrantyVendorCode { get; init; }
+    public string? WarrantyVendorName { get; init; }
+    public string? AmcVendorCode { get; init; }
+    public string? AmcVendorName { get; init; }
+    public DateTime? AmcStart { get; init; }
+    public DateTime? AmcEnd { get; init; }
+    public DateTime? InsuranceStart { get; init; }
+    public DateTime? InsuranceEnd { get; init; }
+    public string? ParentAssetTag { get; init; }
+    public string? ParentAssetName { get; init; }
+    /// <summary>The linked (child) assets: [{ assetTag, name }].</summary>
+    public string? LinkedAssetsJson { get; init; }
+    /// <summary>The asset photo: its newest Image document, downloaded from /asset/assets/{tag}/documents/{id}.</summary>
+    public Guid? ImageDocumentId { get; init; }
     public DateTime? DisposedAt { get; init; }
     public string? DisposalMethod { get; init; }
     public decimal? DisposalValue { get; init; }
@@ -125,6 +184,13 @@ public sealed class AssetDetails
     public IReadOnlyList<string> StatusTargets { get; set; } = [];
 }
 
+/// <summary>An active user an asset can be given to.</summary>
+public sealed class AssigneeItem
+{
+    public required string UserName { get; init; }
+    public required string DisplayName { get; init; }
+}
+
 public sealed class MovementItem
 {
     public long MovementId { get; init; }
@@ -141,6 +207,9 @@ public sealed class MovementItem
     public string? Remarks { get; init; }
     public string? CreatedByName { get; init; }
     public DateTime CreatedAt { get; init; }
+    public string? StatusName { get; init; }
+    public string? VendorName { get; init; }
+    public string? CcNames { get; init; }
 }
 
 public sealed record AssetSearch(
@@ -148,33 +217,13 @@ public sealed record AssetSearch(
     string? CategoryCode,
     string? TypeCode,
     string? Status,
+    string? StatusCode,
     string? LocationCode,
     string? DepartmentCode,
     string? AssignedUserName,
     string? VendorCode,
     int? WarrantyWithinDays,
     string? SortBy);
-
-/// <summary>Everything about an asset except its status and placement.</summary>
-public sealed record AssetFields(
-    string Name,
-    string TypeCode,
-    string Classification,
-    string? SerialNumber,
-    string? Manufacturer,
-    string? Model,
-    string? Description,
-    string Condition,
-    string? VendorCode,
-    DateOnly? PurchaseDate,
-    decimal? PurchaseCost,
-    string? CurrencyCode,
-    string? InvoiceNumber,
-    string? PurchaseOrderNo,
-    DateOnly? WarrantyStart,
-    DateOnly? WarrantyExpiry,
-    string? WarrantyNotes,
-    string? ExtraJson);
 
 public sealed record AssetMove(
     string Action,
@@ -186,4 +235,7 @@ public sealed record AssetMove(
     DateOnly? EffectiveDate,
     string? Remarks,
     string? DisposalMethod,
-    decimal? DisposalValue);
+    decimal? DisposalValue,
+    string? ToStatusCode = null,
+    string? VendorCode = null,
+    IReadOnlyList<string>? CcUserNames = null);

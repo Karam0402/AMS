@@ -1,4 +1,5 @@
 /** Shapes returned by the reporting API, plus value formatting shared by the dashboard and the reports page. */
+import { formatMoney } from './currency';
 
 export interface ReportParameter { name: string; label: string; kind: 'Date' | 'Location' | 'Department' | 'Category' | 'Choice' | 'Number' | 'Text'; options?: string[] | null; default?: string | null }
 export interface ReportColumn { key: string; header: string; kind: 'Text' | 'Date' | 'DateTime' | 'Money' | 'Number' | 'Decimal' | 'Bool' | 'Percent'; sum: boolean }
@@ -16,7 +17,8 @@ export interface Overview {
   months: { month: string; assetsAdded: number; maintenanceCost: number; ticketsRaised: number; ticketsResolved: number }[];
 }
 
-export const money = (n: number) => n.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+/** An amount with the user's currency symbol (from the currencies master); not converted. */
+export const money = (n: number) => formatMoney(n);
 export const count = (n: number) => n.toLocaleString();
 
 /** "2026-03" → "Mar 26". */

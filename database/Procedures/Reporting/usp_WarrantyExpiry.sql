@@ -19,8 +19,8 @@ BEGIN
     SELECT TOP (@MaxRows) a.AssetTag, a.Name, c.Name AS Category, a.SerialNumber, v.Name AS Vendor, a.WarrantyStart, a.WarrantyExpiry,
            DATEDIFF(DAY, @Today, a.WarrantyExpiry) AS DaysLeft, a.Status, l.Name AS Location, u.DisplayName AS AssignedTo
     FROM Asset.Asset a
-    INNER JOIN Asset.Category c ON c.CategoryId = a.CategoryId
-    LEFT JOIN Asset.Vendor v ON v.VendorId = a.VendorId
+    INNER JOIN Core.Category c ON c.CategoryId = a.CategoryId
+    LEFT JOIN Core.Vendor v ON v.VendorId = a.VendorId
     LEFT JOIN Core.Location l ON l.LocationId = a.LocationId
     LEFT JOIN Security.UserAccount u ON u.UserId = a.AssignedUserId
     WHERE a.TenantId = @TenantId AND a.IsDeleted = 0 AND a.Status <> 'Disposed'

@@ -6,7 +6,14 @@
     StatusChange  In store -> In repair | Retired | Lost;  Allocated -> In repair | Lost;
                   In repair -> In store | Allocated (if still assigned);  Retired | Lost -> In store
     Dispose       In store | In repair | Retired | Lost -> Disposed (final), with method and value
+  StatusId (the organisation's status shown on screen) follows the new lifecycle state, or is @ToStatusCode
+  ("Transfer status") when given: that status must be of the type the new lifecycle state belongs to
+  (Allocated -> an allotted status; In store / In repair -> an unallotted one).
+  @VendorCode and @CcUserNames (a JSON array of user names, "Person CC") are kept on the movement. The CC people
+  with an email address are sent a notice: one Core.OutboxMessage (Asset.MovementCc.Email) is queued in the same
+  transaction for the mail sender to deliver.
   The same rules are mirrored in Ams.Asset.Domain.AssetLifecycle for messages and the UI.
+  @Quiet = 1 returns no result set; Asset.usp_Asset_MoveBulk calls this once per asset that way.
 */
 CREATE OR ALTER PROCEDURE Asset.usp_Asset_Move
     @AssetTag         NVARCHAR(60),
@@ -20,7 +27,11 @@ CREATE OR ALTER PROCEDURE Asset.usp_Asset_Move
     @Remarks          NVARCHAR(500) = NULL,
     @DisposalMethod   VARCHAR(20) = NULL,
     @DisposalValue    DECIMAL(18,2) = NULL,
+    @ToStatusCode     NVARCHAR(50) = NULL,
+    @VendorCode       NVARCHAR(50) = NULL,
+    @CcUserNames      NVARCHAR(MAX) = NULL,
     @ExpectedRowVer   BINARY(8) = NULL,
+    @Quiet            BIT = 0,
     @TenantId         INT,
     @UserId           BIGINT,
     @CorrelationId    VARCHAR(64)
@@ -52,8 +63,36 @@ BEGIN
         SET @ToDepartmentId = (SELECT DepartmentId FROM Core.Department WHERE TenantId = @TenantId AND Code = @ToDepartmentCode AND IsDeleted = 0 AND IsActive = 1);
         IF @ToDepartmentId IS NULL THROW 50414, 'UNKNOWN_DEPARTMENT|The department does not exist or is inactive.', 1;
     END;
-    IF @Condition IS NOT NULL AND @Condition NOT IN ('New', 'Good', 'Fair', 'Poor', 'Damaged')
-        THROW 50423, 'INVALID_CONDITION|Condition must be New, Good, Fair, Poor or Damaged.', 1;
+    EXEC Core.usp_Condition_Check @Condition = @Condition, @TenantId = @TenantId, @UserId = @UserId;
+
+    DECLARE @ToStatusId INT = NULL, @ToStatusTypeId TINYINT = NULL, @VendorId INT = NULL;
+    IF @ToStatusCode IS NOT NULL
+    BEGIN
+        SELECT @ToStatusId = StatusId, @ToStatusTypeId = StatusTypeId FROM Core.Status WHERE TenantId = @TenantId AND Code = @ToStatusCode AND IsActive = 1;
+        IF @ToStatusId IS NULL THROW 50440, 'UNKNOWN_STATUS|The transfer status does not exist or is inactive.', 1;
+    END;
+    IF @VendorCode IS NOT NULL
+    BEGIN
+        SET @VendorId = (SELECT VendorId FROM Core.Vendor WHERE TenantId = @TenantId AND Code = @VendorCode AND IsActive = 1);
+        IF @VendorId IS NULL THROW 50441, 'UNKNOWN_VENDOR|The vendor does not exist or is inactive.', 1;
+    END;
+    DECLARE @Cc TABLE (UserId BIGINT PRIMARY KEY, UserName NVARCHAR(100), DisplayName NVARCHAR(200), Email NVARCHAR(256));
+    DECLARE @CcJson NVARCHAR(MAX) = NULL;
+    IF @CcUserNames IS NOT NULL
+    BEGIN
+        IF ISJSON(@CcUserNames) <> 1 THROW 50442, 'UNKNOWN_CC_USER|Person CC must be a list of user names.', 1;
+        DECLARE @Wanted TABLE (Name NVARCHAR(100) PRIMARY KEY);
+        INSERT INTO @Wanted (Name) SELECT DISTINCT UPPER(CAST(j.value AS NVARCHAR(100))) FROM OPENJSON(@CcUserNames) j WHERE j.value IS NOT NULL;
+        INSERT INTO @Cc (UserId, UserName, DisplayName, Email)
+        SELECT u.UserId, u.UserName, u.DisplayName, u.Email
+        FROM Security.UserAccount u JOIN @Wanted w ON w.Name = u.NormalizedUserName
+        WHERE u.TenantId = @TenantId AND u.IsActive = 1;
+        IF (SELECT COUNT(*) FROM @Cc) <> (SELECT COUNT(*) FROM @Wanted)
+            THROW 50442, 'UNKNOWN_CC_USER|A person in CC does not exist or is inactive.', 1;
+        IF (SELECT COUNT(*) FROM @Cc) > 20 THROW 50443, 'TOO_MANY_CC|Person CC can have at most 20 people.', 1;
+        IF EXISTS (SELECT 1 FROM @Cc)
+            SET @CcJson = (SELECT N'[' + STRING_AGG(N'"' + STRING_ESCAPE(UserName, 'json') + N'"', N',') + N']' FROM @Cc);
+    END;
 
     BEGIN TRANSACTION;
     DECLARE @Id BIGINT, @RowVer BINARY(8), @Status VARCHAR(20), @LocationId INT, @DepartmentId INT, @AssignedUserId BIGINT;
@@ -85,6 +124,7 @@ BEGIN
         IF @ToUserId IS NOT NULL AND @Status <> 'Allocated' THROW 52411, 'NOT_ALLOCATED|Allocate the asset before transferring it to a user.', 1;
         SELECT @NewLocation = ISNULL(@ToLocationId, @LocationId), @NewDepartment = ISNULL(@ToDepartmentId, @DepartmentId), @NewUser = ISNULL(@ToUserId, @AssignedUserId);
         IF ISNULL(@NewLocation, -1) = ISNULL(@LocationId, -1) AND ISNULL(@NewDepartment, -1) = ISNULL(@DepartmentId, -1) AND ISNULL(@NewUser, -1) = ISNULL(@AssignedUserId, -1)
+           AND (@ToStatusId IS NULL OR @ToStatusId = (SELECT StatusId FROM Asset.Asset WHERE AssetId = @Id))
             THROW 50425, 'NOTHING_TO_TRANSFER|Choose a different location, department or user.', 1;
     END
     ELSE IF @Action = 'StatusChange'
@@ -106,8 +146,14 @@ BEGIN
         SELECT @NewStatus = 'Disposed', @NewUser = NULL;
     END;
 
+    IF @ToStatusId IS NOT NULL AND @ToStatusTypeId <> CASE WHEN @NewStatus = 'Allocated' THEN 1 WHEN @NewStatus IN ('InStore', 'InRepair') THEN 2 ELSE 3 END
+        THROW 50444, 'STATUS_TYPE_MISMATCH|Choose a transfer status that fits the move: an allotted status when the asset is with a person, otherwise an unallotted one.', 1;
+
     UPDATE Asset.Asset
-    SET Status = @NewStatus, LocationId = @NewLocation, DepartmentId = @NewDepartment, AssignedUserId = @NewUser,
+    SET Status = @NewStatus,
+        StatusId = CASE WHEN @ToStatusId IS NOT NULL THEN @ToStatusId
+                        WHEN @NewStatus <> @Status OR StatusId IS NULL THEN Asset.fn_StatusOfLifecycle(@TenantId, @NewStatus) ELSE StatusId END,
+        LocationId = @NewLocation, DepartmentId = @NewDepartment, AssignedUserId = @NewUser,
         AssignedAt = CASE WHEN @NewUser IS NULL THEN NULL WHEN ISNULL(@NewUser, -1) <> ISNULL(@AssignedUserId, -1) THEN SYSUTCDATETIME() ELSE AssignedAt END,
         Condition = ISNULL(@Condition, Condition),
         DisposedAt = CASE WHEN @Action = 'Dispose' THEN @EffectiveDate ELSE DisposedAt END,
@@ -117,16 +163,36 @@ BEGIN
     WHERE AssetId = @Id;
 
     INSERT INTO Asset.AssetMovement (TenantId, AssetId, MovementType, EffectiveDate, FromStatus, ToStatus, FromLocationId, ToLocationId,
-                                     FromDepartmentId, ToDepartmentId, FromUserId, ToUserId, Remarks, CreatedBy, CorrelationId)
+                                     FromDepartmentId, ToDepartmentId, FromUserId, ToUserId, Remarks, StatusId, VendorId, CcUsers, CreatedBy, CorrelationId)
     VALUES (@TenantId, @Id, @Action, @EffectiveDate, @Status, @NewStatus, @LocationId, @NewLocation, @DepartmentId, @NewDepartment,
-            @AssignedUserId, @NewUser, @Remarks, @UserId, @CorrelationId);
+            @AssignedUserId, @NewUser, @Remarks, @ToStatusId, @VendorId, @CcJson, @UserId, @CorrelationId);
+    DECLARE @MovementId BIGINT = SCOPE_IDENTITY();
+
+    IF EXISTS (SELECT 1 FROM @Cc WHERE Email IS NOT NULL)
+        INSERT INTO Core.OutboxMessage (TenantId, Module, EventType, Payload, CorrelationId)
+        SELECT @TenantId, N'Asset', N'Asset.MovementCc.Email',
+               (SELECT @MovementId AS movementId, @AssetTag AS assetTag, a.Name AS assetName, @Action AS action, @EffectiveDate AS effectiveDate,
+                       tu.DisplayName AS toUser, tl.Name AS toLocation, td.Name AS toDepartment, st.Name AS status, v.Name AS vendor,
+                       @Remarks AS remarks, mb.DisplayName AS movedBy,
+                       JSON_QUERY((SELECT c.UserName AS userName, c.DisplayName AS displayName, c.Email AS email FROM @Cc c WHERE c.Email IS NOT NULL FOR JSON PATH)) AS recipients
+                FOR JSON PATH, WITHOUT_ARRAY_WRAPPER, INCLUDE_NULL_VALUES),
+               @CorrelationId
+        FROM Asset.Asset a
+        LEFT JOIN Security.UserAccount tu ON tu.UserId = @NewUser
+        LEFT JOIN Core.Location tl ON tl.LocationId = @NewLocation
+        LEFT JOIN Core.Department td ON td.DepartmentId = @NewDepartment
+        LEFT JOIN Core.Status st ON st.StatusId = a.StatusId
+        LEFT JOIN Core.Vendor v ON v.VendorId = @VendorId
+        LEFT JOIN Security.UserAccount mb ON mb.UserId = @UserId
+        WHERE a.AssetId = @Id;
 
     DECLARE @Old NVARCHAR(MAX) = (SELECT @Status AS status, @LocationId AS locationId, @DepartmentId AS departmentId, @AssignedUserId AS assignedUserId FOR JSON PATH, WITHOUT_ARRAY_WRAPPER, INCLUDE_NULL_VALUES);
     DECLARE @New NVARCHAR(MAX) = (SELECT @NewStatus AS status, @NewLocation AS locationId, @NewDepartment AS departmentId, @NewUser AS assignedUserId,
-        @Action AS action, @Remarks AS remarks, @DisposalMethod AS disposalMethod, @DisposalValue AS disposalValue FOR JSON PATH, WITHOUT_ARRAY_WRAPPER, INCLUDE_NULL_VALUES);
+        @Action AS action, @Remarks AS remarks, @ToStatusCode AS statusCode, @VendorCode AS vendorCode, JSON_QUERY(@CcJson) AS ccUsers,
+        @DisposalMethod AS disposalMethod, @DisposalValue AS disposalValue FOR JSON PATH, WITHOUT_ARRAY_WRAPPER, INCLUDE_NULL_VALUES);
     EXEC Logging.usp_BusinessAudit_Insert @Module = N'Asset', @EntityType = N'Asset', @EntityId = @AssetTag, @Action = 'StatusChange',
          @OldValues = @Old, @NewValues = @New, @TenantId = @TenantId, @UserId = @UserId, @CorrelationId = @CorrelationId;
     COMMIT;
-    SELECT @NewStatus AS Status;
+    IF @Quiet = 0 SELECT @NewStatus AS Status;
 END;
 GO

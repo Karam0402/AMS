@@ -31,10 +31,11 @@ BEGIN
         RETURN;
     END;
 
+    -- Every role's product levels and single permissions, combined: for each product the highest level wins.
     SELECT DISTINCT p.Code
     FROM Security.UserRole AS ur
     JOIN Security.Role AS r ON r.RoleId = ur.RoleId AND r.IsDeleted = 0
-    JOIN Security.RolePermission AS rp ON rp.RoleId = r.RoleId
+    CROSS APPLY Security.fn_RolePermissionIds(r.RoleId) AS rp
     JOIN Security.Permission AS p ON p.PermissionId = rp.PermissionId AND p.IsActive = 1
     WHERE ur.UserId = @TargetUserId
       AND (LEFT(p.Code, 7) <> N'System.' OR EXISTS (SELECT 1 FROM Core.Tenant WHERE TenantId = @TenantId AND Code = N'SYSTEM'));

@@ -258,5 +258,6 @@ public sealed class LogQueries(ILogQueryRepository repository, ISecurityEventLog
         EntityType = Text(f.EntityType, 100),
         EntityId = Text(f.EntityId, 64),
         Action = Text(f.Action, 20),
+        Search = Text(f.Search, 100),
     };
 }

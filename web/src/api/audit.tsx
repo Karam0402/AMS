@@ -9,7 +9,6 @@ export const SCOPE_TYPES = [
   { code: 'Employee', label: "An employee's assets" },
   { code: 'Assets', label: 'A list of assets' },
 ] as const;
-export const CONDITIONS = ['New', 'Good', 'Fair', 'Poor', 'Damaged'] as const;
 
 const LABELS: Record<string, string> = {
   InProgress: 'In progress', DiscrepancyFound: 'Discrepancy found', UnderReview: 'Under review',

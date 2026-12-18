@@ -8,6 +8,7 @@ CREATE OR ALTER PROCEDURE Asset.usp_Asset_Search
     @CategoryCode        NVARCHAR(50) = NULL,
     @TypeCode            NVARCHAR(50) = NULL,
     @Status              VARCHAR(20) = NULL,
+    @StatusCode          NVARCHAR(50) = NULL,
     @LocationCode        NVARCHAR(50) = NULL,
     @DepartmentCode      NVARCHAR(50) = NULL,
     @AssignedUserName    NVARCHAR(100) = NULL,
@@ -38,8 +39,8 @@ BEGIN
     IF @CategoryCode IS NOT NULL
     BEGIN
         SET @UseCat = 1;
-        WITH t AS (SELECT CategoryId FROM Asset.Category WHERE TenantId = @TenantId AND Code = @CategoryCode
-                   UNION ALL SELECT c.CategoryId FROM Asset.Category c INNER JOIN t ON c.ParentCategoryId = t.CategoryId WHERE c.TenantId = @TenantId)
+        WITH t AS (SELECT CategoryId FROM Core.Category WHERE TenantId = @TenantId AND Code = @CategoryCode
+                   UNION ALL SELECT c.CategoryId FROM Core.Category c INNER JOIN t ON c.ParentCategoryId = t.CategoryId WHERE c.TenantId = @TenantId)
         INSERT INTO #Cat SELECT CategoryId FROM t;
     END;
     IF @LocationCode IS NOT NULL
@@ -56,9 +57,11 @@ BEGIN
                    UNION ALL SELECT d.DepartmentId FROM Core.Department d INNER JOIN t ON d.ParentDepartmentId = t.DepartmentId WHERE d.TenantId = @TenantId AND d.IsDeleted = 0)
         INSERT INTO #Dep SELECT DepartmentId FROM t OPTION (MAXRECURSION 20);
     END;
+    DECLARE @StatusId INT = NULL;
+    IF @StatusCode IS NOT NULL SET @StatusId = ISNULL((SELECT StatusId FROM Core.Status WHERE TenantId = @TenantId AND Code = @StatusCode), -1);
     IF @TypeCode IS NOT NULL SET @TypeId = ISNULL((SELECT AssetTypeId FROM Asset.AssetType WHERE TenantId = @TenantId AND Code = @TypeCode), -1);
     IF @AssignedUserName IS NOT NULL SET @AssignedId = ISNULL((SELECT UserId FROM Security.UserAccount WHERE TenantId = @TenantId AND NormalizedUserName = UPPER(@AssignedUserName)), -1);
-    IF @VendorCode IS NOT NULL SET @VendorId = ISNULL((SELECT VendorId FROM Asset.Vendor WHERE TenantId = @TenantId AND Code = @VendorCode), -1);
+    IF @VendorCode IS NOT NULL SET @VendorId = ISNULL((SELECT VendorId FROM Core.Vendor WHERE TenantId = @TenantId AND Code = @VendorCode), -1);
     DECLARE @Today DATE = CAST(SYSUTCDATETIME() AS DATE);
 
     SELECT a.AssetId INTO #Hit
@@ -70,18 +73,25 @@ BEGIN
       AND (@UseDep = 0 OR a.DepartmentId IN (SELECT DepartmentId FROM #Dep))
       AND (@TypeId IS NULL OR a.AssetTypeId = @TypeId)
       AND (@Status IS NULL OR a.Status = @Status)
+      AND (@StatusId IS NULL OR a.StatusId = @StatusId)
       AND (@AssignedId IS NULL OR a.AssignedUserId = @AssignedId)
       AND (@VendorId IS NULL OR a.VendorId = @VendorId)
       AND (@WarrantyWithinDays IS NULL OR (a.WarrantyExpiry >= @Today AND a.WarrantyExpiry <= DATEADD(DAY, @WarrantyWithinDays, @Today)))
     OPTION (RECOMPILE);
 
-    SELECT a.AssetTag, a.Name, c.Name AS CategoryName, t.Name AS TypeName, a.SerialNumber, a.Status, a.Condition,
-           l.Code AS LocationCode, l.Name AS LocationName, d.Name AS DepartmentName, u.DisplayName AS AssignedUserDisplayName,
-           a.WarrantyExpiry, a.PurchaseCost, a.CreatedAt
+    SELECT a.AssetTag, a.Name, c.Name AS CategoryName, t.Name AS TypeName, a.SerialNumber, a.Status, s.Code AS StatusCode, s.Name AS StatusName,
+           st.Code AS StatusTypeCode, a.Condition, l.Code AS LocationCode, l.Name AS LocationName, d.Name AS DepartmentName,
+           u.DisplayName AS AssignedUserDisplayName, b.Name AS BrandName, m.Name AS ModelName, v.Name AS VendorName,
+           a.WarrantyExpiry, a.PurchaseCost, a.CurrencyCode, a.CreatedAt
     FROM #Hit h
     INNER JOIN Asset.Asset a ON a.AssetId = h.AssetId
-    INNER JOIN Asset.Category c ON c.CategoryId = a.CategoryId
-    INNER JOIN Asset.AssetType t ON t.AssetTypeId = a.AssetTypeId
+    INNER JOIN Core.Category c ON c.CategoryId = a.CategoryId
+    LEFT JOIN Asset.AssetType t ON t.AssetTypeId = a.AssetTypeId
+    LEFT JOIN Core.Status s ON s.StatusId = a.StatusId
+    LEFT JOIN Core.StatusType st ON st.StatusTypeId = s.StatusTypeId
+    LEFT JOIN Core.Brand b ON b.BrandId = a.BrandId
+    LEFT JOIN Core.Model m ON m.ModelId = a.ModelId
+    LEFT JOIN Core.Vendor v ON v.VendorId = a.VendorId
     LEFT JOIN Core.Location l ON l.LocationId = a.LocationId
     LEFT JOIN Core.Department d ON d.DepartmentId = a.DepartmentId
     LEFT JOIN Security.UserAccount u ON u.UserId = a.AssignedUserId

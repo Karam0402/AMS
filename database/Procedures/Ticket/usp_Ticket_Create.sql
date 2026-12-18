@@ -1,6 +1,6 @@
 /*
   Raises a ticket. Priority defaults to the category's; the category's default assignee is used when none is given
-  (the ticket then starts Assigned). SLA due times come from the tenant's targets for the priority. Returns TicketNo.
+  (the ticket then starts Assigned). SLA due times come from the tenant's targets for the priority, counted on its SLA clock (24 x 7 or working time). Returns TicketNo.
   @ReportedByUserName lets an agent raise a ticket on someone's behalf; the service passes it only for agents.
 */
 CREATE OR ALTER PROCEDURE Ticket.usp_Ticket_Create
@@ -66,7 +66,7 @@ BEGIN
     INSERT INTO Ticket.Ticket (TenantId, TicketNo, Title, Description, CategoryId, Priority, Severity, Status, AssetId, ReportedByUserId, AssignedUserId,
                                ResponseDueAt, ResolutionDueAt, CreatedBy, CreatedAt)
     VALUES (@TenantId, @No, @Title, @Description, @CategoryId, @Priority, @Severity, @Status, @AssetId, @ReporterId, @AssigneeId,
-            DATEADD(MINUTE, @Response, @Now), DATEADD(MINUTE, @Resolution, @Now), @UserId, @Now);
+            Ticket.fn_SlaAddMinutes(@TenantId, @Now, @Response), Ticket.fn_SlaAddMinutes(@TenantId, @Now, @Resolution), @UserId, @Now);
     DECLARE @TicketId BIGINT = SCOPE_IDENTITY();
     INSERT INTO Ticket.TicketEvent (TenantId, TicketId, EventType, ToStatus, ToUserId, CreatedBy, CreatedAt)
     VALUES (@TenantId, @TicketId, 'Created', @Status, @AssigneeId, @UserId, @Now);

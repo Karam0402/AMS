@@ -14,6 +14,21 @@ public sealed class UserProfile
     public int TenantId { get; init; }
     public required string TenantCode { get; init; }
     public required string TenantName { get; init; }
+
+    /// <summary>Effective language: the user's own, otherwise the organisation's.</summary>
+    public string LanguageCode { get; init; } = "en";
+
+    /// <summary>Effective currency: the user's own, otherwise the organisation's.</summary>
+    public string? CurrencyCode { get; init; }
+
+    /// <summary>Effective time zone: the user's own, otherwise the organisation's.</summary>
+    public string? TimeZone { get; init; }
+
+    /// <summary>The screen to open after sign-in, such as /assets. Null for the usual home.</summary>
+    public string? DefaultScreen { get; init; }
+
+    /// <summary>The user's primary location (active), offered by default when adding an asset.</summary>
+    public string? LocationCode { get; init; }
     public IReadOnlyList<RoleSummary> Roles { get; init; } = [];
 }
 
@@ -63,15 +78,32 @@ public sealed class UserDetails
     public string? DepartmentName { get; init; }
     public string? LocationCode { get; init; }
     public string? LocationName { get; init; }
+    public string? ReportingManagerUserName { get; init; }
+    public string? ReportingManagerName { get; init; }
+    public string? ReportingManagerEmail { get; init; }
+
+    /// <summary>The user's own language, currency and time zone; null means the organisation's value applies.</summary>
+    public string? LanguageCode { get; init; }
+    public string? CurrencyCode { get; init; }
+    public string? TimeZone { get; init; }
+    public string? DefaultScreen { get; init; }
+
+    /// <summary>The organisation's values, used when the user has none of their own.</summary>
+    public string OrganizationLanguageCode { get; init; } = "en";
+    public string? OrganizationCurrencyCode { get; init; }
+    public string? OrganizationTimeZone { get; init; }
     public required string RowVersion { get; init; }
     public IReadOnlyList<RoleRef> Roles { get; init; } = [];
 }
 
 public sealed record RoleRef(string Code, string Name);
 
-public sealed record NewUser(string UserName, string DisplayName, string? Email, string? Phone, string? DepartmentCode, string? LocationCode, IReadOnlyList<string> RoleCodes);
+/// <summary>Who a user reports to and their own settings. Language, currency and time zone left null use the organisation's.</summary>
+public sealed record UserPreferences(string? ReportingManagerUserName, string? LanguageCode, string? CurrencyCode, string? TimeZone, string? DefaultScreen);
 
-public sealed record UserChanges(string DisplayName, string? Email, string? Phone, string? DepartmentCode, string? LocationCode, bool IsActive);
+public sealed record NewUser(string UserName, string DisplayName, string? Email, string? Phone, string? DepartmentCode, string? LocationCode, IReadOnlyList<string> RoleCodes, UserPreferences Preferences);
+
+public sealed record UserChanges(string DisplayName, string? Email, string? Phone, string? DepartmentCode, string? LocationCode, bool IsActive, UserPreferences Preferences);
 
 public sealed class PasswordState
 {
@@ -104,6 +136,9 @@ public sealed class RoleListItem
     public bool IsSystem { get; init; }
     public int UserCount { get; init; }
     public int PermissionCount { get; init; }
+
+    /// <summary>The role's product levels, "ASSET:2,AUDIT:1" (1 View, 2 Use, 3 Manage, 4 Full).</summary>
+    public string? ProductLevels { get; init; }
 }
 
 public sealed class RoleDetails
@@ -114,13 +149,42 @@ public sealed class RoleDetails
     public bool IsAdministrator { get; init; }
     public bool IsSystem { get; init; }
     public required string RowVersion { get; init; }
+    /// <summary>Permissions given one by one, on top of the product levels.</summary>
     public IReadOnlyList<string> Permissions { get; init; } = [];
+    public IReadOnlyList<RoleProductLevel> Products { get; init; } = [];
     public IReadOnlyList<RoleMember> Users { get; init; } = [];
 }
 
 public sealed record RoleMember(Guid PublicId, string UserName, string DisplayName, bool IsActive);
 
 public sealed record PermissionInfo(string Code, string Module, string Description);
+
+/// <summary>A role's level in a product: 1 View, 2 Use, 3 Manage, 4 Full.</summary>
+public sealed record RoleProductLevel(string Product, int Level);
+
+/// <summary>A product the organisation has, with the permissions each level gives.</summary>
+public sealed class ProductLevels
+{
+    public required string Code { get; init; }
+    public required string Name { get; init; }
+    public string? Description { get; init; }
+    /// <summary>Each permission with the lowest level that gives it.</summary>
+    public IReadOnlyList<ProductLevelPermission> Permissions { get; init; } = [];
+}
+
+public sealed record ProductLevelPermission(string Code, int Level);
+
+/// <summary>A user's access once their roles are combined: for each product the highest level wins.</summary>
+public sealed class EffectiveAccess
+{
+    public bool IsAdministrator { get; init; }
+    public IReadOnlyList<EffectiveProductAccess> Products { get; init; } = [];
+    public IReadOnlyList<EffectiveExtraPermission> ExtraPermissions { get; init; } = [];
+}
+
+public sealed record EffectiveProductAccess(string ProductCode, string ProductName, int Level, string? FromRoles);
+
+public sealed record EffectiveExtraPermission(string PermissionCode, string Description, string? FromRoles);
 
 /// <summary>Tenant settings that can be changed.</summary>
 public sealed record TenantSettingsValues(
@@ -133,7 +197,8 @@ public sealed record TenantSettingsValues(
     int LockoutMinutes,
     int ApiLogRetentionDays,
     int SecurityLogRetentionDays,
-    int AuditRetentionDays);
+    int AuditRetentionDays,
+    string LanguageCode = "en");
 
 public sealed record TenantSettings(TenantSettingsValues Values, string RowVersion);
 

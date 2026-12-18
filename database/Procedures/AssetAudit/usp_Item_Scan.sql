@@ -30,8 +30,7 @@ BEGIN
     IF CHARINDEX(N'/', @ScannedCode) > 0
         SET @ScannedCode = RIGHT(@ScannedCode, CHARINDEX(N'/', REVERSE(@ScannedCode)) - 1);
     IF @ScannedCode = N'' OR LEN(@ScannedCode) > 100 THROW 50713, 'INVALID_CODE|Scan or type an asset tag or serial number.', 1;
-    IF @Condition IS NOT NULL AND @Condition NOT IN ('New', 'Good', 'Fair', 'Poor', 'Damaged')
-        THROW 50714, 'INVALID_CONDITION|Condition must be New, Good, Fair, Poor or Damaged.', 1;
+    EXEC Core.usp_Condition_Check @Condition = @Condition, @TenantId = @TenantId, @UserId = @UserId;
     IF @ChecklistJson IS NOT NULL AND ISJSON(@ChecklistJson) = 0 THROW 50715, 'INVALID_CHECKLIST|The checklist is not valid.', 1;
 
     DECLARE @LocationId INT = NULL, @FoundUserId BIGINT = NULL;
@@ -108,7 +107,7 @@ BEGIN
     UPDATE AssetAudit.AuditItem
     SET LocationMismatch = CASE WHEN AssetId IS NOT NULL AND FoundLocationId IS NOT NULL AND ISNULL(ExpectedLocationId, -1) <> FoundLocationId THEN 1 ELSE 0 END,
         OwnerMismatch = CASE WHEN AssetId IS NOT NULL AND FoundUserId IS NOT NULL AND ISNULL(ExpectedUserId, -1) <> FoundUserId THEN 1 ELSE 0 END,
-        IsDamaged = CASE WHEN Condition IN ('Poor', 'Damaged') THEN 1 ELSE 0 END
+        IsDamaged = CASE WHEN EXISTS (SELECT 1 FROM Core.Condition AS cn WHERE cn.TenantId = @TenantId AND cn.Code = AssetAudit.AuditItem.Condition AND cn.IsDamaged = 1) THEN 1 ELSE 0 END
     WHERE ItemId = @ItemId;
     COMMIT;
 

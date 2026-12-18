@@ -10,6 +10,8 @@ import { useAuth } from '../../auth/AuthContext';
 import { Tabs } from '../../components/Tabs';
 import { UserPicker } from '../../components/UserPicker';
 import { Dialog, ErrorAlert, Pager, SearchBox, useDebounced } from '../../components/ui';
+import { BulkBar, BulkRunDialog, RowCheckbox, SelectAllCheckbox, selCell, useSelection } from '../../components/BulkSelect';
+import { useT } from '../../i18n';
 
 type View = 'mine' | 'active' | 'overdue' | 'all';
 const PAGE_SIZE = 25;
@@ -22,6 +24,13 @@ export function WorkOrdersPage() {
   const [search, setSearch] = useState('');
   const [page, setPage] = useState(1);
   const [creating, setCreating] = useState(false);
+  const t = useT();
+  const queryClient = useQueryClient();
+  const selection = useSelection<WorkOrderListItem>((w) => w.workOrderNo);
+  const [bulk, setBulk] = useState<'assign' | 'cancel' | null>(null);
+  const [technician, setTechnician] = useState('');
+  const finished = (w: WorkOrderListItem) => (w.status === 'Completed' || w.status === 'Cancelled' ? t('bulk.wo.finished', 'Already completed or cancelled.') : null);
+  const bulkDone = async (done: string[]) => { setBulk(null); setTechnician(''); selection.remove(done); await queryClient.invalidateQueries({ queryKey: ['work-orders'] }); await queryClient.invalidateQueries({ queryKey: ['maintenance-dashboard'] }); };
   const term = useDebounced(search.trim());
   const board = useQuery({ queryKey: ['maintenance-dashboard'], queryFn: () => api.get<MaintenanceDashboard>('/maintenance/dashboard') });
   const filters = {
@@ -35,7 +44,7 @@ export function WorkOrdersPage() {
     queryFn: () => api.get<PagedList<WorkOrderListItem>>(`/maintenance/work-orders${qs({ ...filters, page, pageSize: PAGE_SIZE })}`),
     placeholderData: keepPreviousData,
   });
-  const t = board.data?.totals;
+  const totals = board.data?.totals;
   const open = (no: string) => navigate(`/maintenance/work-orders/${encodeURIComponent(no)}`);
 
   return (
@@ -49,14 +58,14 @@ export function WorkOrdersPage() {
         {can('Maintenance.WorkOrders.Manage') && <div className="actions"><button type="button" className="btn primary" onClick={() => setCreating(true)}>New work order</button></div>}
       </div>
 
-      {t && (
+      {totals && (
         <div className="kpis">
-          <button type="button" className="kpi" onClick={() => { setView('active'); setPage(1); }}><div className="kpi-label">Open and in progress</div><div className="kpi-value">{t.openCount + t.inProgressCount + t.onHoldCount}</div></button>
-          <button type="button" className={t.overdueCount ? 'kpi alert-kpi' : 'kpi'} onClick={() => { setView('overdue'); setPage(1); }}><div className="kpi-label">Overdue</div><div className="kpi-value">{t.overdueCount}</div></button>
-          <div className="kpi"><div className="kpi-label">Due in 7 days</div><div className="kpi-value">{t.dueSoonCount}</div></div>
-          <div className="kpi"><div className="kpi-label">Completed this month</div><div className="kpi-value">{t.completedThisMonth}</div></div>
-          <div className="kpi"><div className="kpi-label">Cost this month</div><div className="kpi-value">{money(t.costThisMonth)}</div></div>
-          <div className="kpi"><div className="kpi-label">On-time preventive (90 days)</div><div className="kpi-value">{t.preventiveCompliancePercent != null ? `${t.preventiveCompliancePercent}%` : '–'}</div></div>
+          <button type="button" className="kpi" onClick={() => { setView('active'); setPage(1); }}><div className="kpi-label">Open and in progress</div><div className="kpi-value">{totals.openCount + totals.inProgressCount + totals.onHoldCount}</div></button>
+          <button type="button" className={totals.overdueCount ? 'kpi alert-kpi' : 'kpi'} onClick={() => { setView('overdue'); setPage(1); }}><div className="kpi-label">Overdue</div><div className="kpi-value">{totals.overdueCount}</div></button>
+          <div className="kpi"><div className="kpi-label">Due in 7 days</div><div className="kpi-value">{totals.dueSoonCount}</div></div>
+          <div className="kpi"><div className="kpi-label">Completed this month</div><div className="kpi-value">{totals.completedThisMonth}</div></div>
+          <div className="kpi"><div className="kpi-label">Cost this month</div><div className="kpi-value">{money(totals.costThisMonth)}</div></div>
+          <div className="kpi"><div className="kpi-label">On-time preventive (90 days)</div><div className="kpi-value">{totals.preventiveCompliancePercent != null ? `${totals.preventiveCompliancePercent}%` : '–'}</div></div>
         </div>
       )}
 
@@ -71,12 +80,17 @@ export function WorkOrdersPage() {
         )}
       </div>
       <ErrorAlert error={list.error ?? board.error} />
+      <BulkBar selection={selection} noun={t('bulk.wo.noun', 'work orders')} actions={[
+        { id: 'assign', label: t('bulk.wo.assign', 'Assign technician'), primary: true, hidden: !can('Maintenance.WorkOrders.Manage'), onClick: () => setBulk('assign') },
+        { id: 'cancel', label: t('bulk.wo.cancel', 'Cancel work orders'), danger: true, hidden: !can('Maintenance.WorkOrders.Manage'), onClick: () => setBulk('cancel') },
+      ]} />
       <div className="table-wrap">
         <table className="t clickable">
-          <thead><tr><th>Work order</th><th>Asset</th><th>Type</th><th>Priority</th><th>Status</th><th>Due</th><th>Technician</th></tr></thead>
+          <thead><tr><th className="sel-col"><SelectAllCheckbox selection={selection} items={list.data?.items ?? []} /></th><th>Work order</th><th>Asset</th><th>Type</th><th>Priority</th><th>Status</th><th>Due</th><th>Technician</th></tr></thead>
           <tbody>
             {list.data?.items.map((w) => (
-              <tr key={w.workOrderNo} tabIndex={0} onClick={() => open(w.workOrderNo)} onKeyDown={(e) => e.key === 'Enter' && open(w.workOrderNo)}>
+              <tr key={w.workOrderNo} tabIndex={0} className={selection.has(w) ? 'selected' : undefined} onClick={() => open(w.workOrderNo)} onKeyDown={(e) => e.key === 'Enter' && open(w.workOrderNo)}>
+                <td {...selCell}><RowCheckbox selection={selection} item={w} /></td>
                 <td><div className="num">{w.workOrderNo}</div><div>{w.title}</div></td>
                 <td><div className="num">{w.assetTag}</div><div className="help">{w.assetName}</div></td>
                 <td>{w.workType}{w.planCode && <div className="help">Plan {w.planCode}</div>}{w.ticketNo && <div className="help">Ticket {w.ticketNo}</div>}</td>
@@ -91,6 +105,16 @@ export function WorkOrdersPage() {
         {list.data?.items.length === 0 && <div className="empty">{view === 'mine' ? 'Nothing assigned to you right now.' : view === 'overdue' ? 'Nothing is overdue.' : 'No work orders here.'}</div>}
       </div>
       {list.data && <Pager busy={list.isFetching} page={page} pageSize={PAGE_SIZE} total={list.data.total} onPage={setPage} />}
+      {bulk && (
+        <BulkRunDialog title={bulk === 'assign' ? t('bulk.wo.assignTitle', 'Assign {{count}} work orders', { count: selection.count }) : t('bulk.wo.cancelTitle', 'Cancel {{count}} work orders', { count: selection.count })}
+          verb={(n) => (bulk === 'assign' ? t('bulk.wo.assignN', 'Assign {{count}}', { count: n }) : t('bulk.wo.cancelN', 'Cancel {{count}}', { count: n }))} danger={bulk === 'cancel'}
+          items={selection.items} keyOf={(w) => w.workOrderNo} label={(w) => <><span className="num">{w.workOrderNo}</span> {w.title}</>} skipReason={finished}
+          canRun={bulk === 'cancel' || !!technician.trim()}
+          run={(w) => api.post(`/maintenance/work-orders/${encodeURIComponent(w.workOrderNo)}/${bulk}`, { assignedUserName: bulk === 'assign' ? technician.trim() : null, rowVersion: null })}
+          onClose={() => setBulk(null)} onDone={bulkDone}>
+          {bulk === 'assign' ? <UserPicker label={t('bulk.wo.technician', 'Technician')} required value={technician} onChange={setTechnician} /> : <p className="help">{t('bulk.wo.cancelHelp', 'Cancelled work orders cannot be reopened.')}</p>}
+        </BulkRunDialog>
+      )}
       {creating && <NewWorkOrderDialog onClose={() => setCreating(false)} onCreated={(w) => open(w.workOrderNo)} />}
     </>
   );

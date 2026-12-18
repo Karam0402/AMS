@@ -8,16 +8,20 @@
     "build": "tsc -b && vite build",
     "preview": "vite preview",
     "typecheck": "tsc -b",
-    "test": "vitest run"
+    "test": "vitest run",
+    "i18n": "node scripts/i18n-extract.mjs"
   },
   "dependencies": {
     "@fontsource/inter": "^5.3.2",
     "@fontsource/space-grotesk": "^5.3.1",
     "@tanstack/react-query": "^5.108.7",
+    "bwip-js": "^4.11.4",
+    "i18next": "^27.2.15",
     "jsbarcode": "^3.12.3",
     "qrcode": "^1.5.4",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
+    "react-i18next": "^18.0.3",
     "react-router": "^7.18.7"
   },
   "devDependencies": {

@@ -66,6 +66,9 @@ public sealed class LookupListSummary
     public string Name { get; init; } = string.Empty;
     public bool IsActive { get; init; }
     public int ItemCount { get; init; }
+
+    /// <summary>True for the SYS_ master-data lists (locations, departments, asset categories), which are read-only here.</summary>
+    public bool IsSystem { get; init; }
 }
 
 public sealed class LookupItem
@@ -74,9 +77,22 @@ public sealed class LookupItem
     public string Label { get; init; } = string.Empty;
     public int SortOrder { get; init; }
     public bool IsActive { get; init; } = true;
+
+    /// <summary>Where the item sits in its master tree (parent path), for master-data lists only.</summary>
+    public string? Hint { get; init; }
 }
 
-public sealed record LookupListDetails(string Code, string Name, bool IsActive, IReadOnlyList<LookupItem> Items);
+/// <summary>
+/// A dropdown list and its items. When ServerSearch is true the list is too large to send whole (locations,
+/// departments): Items then holds only the matches of the query (search term or codes), at most Top.
+/// </summary>
+public sealed record LookupListDetails(string Code, string Name, bool IsActive, IReadOnlyList<LookupItem> Items, bool IsSystem = false, bool ServerSearch = false);
+
+/// <summary>Narrows a list's items: Search (name or code), Codes (exact codes, e.g. to show saved values or to validate), Top.</summary>
+public sealed record LookupQuery(string? Search = null, IReadOnlyCollection<string>? Codes = null, int? Top = null)
+{
+    public static readonly LookupQuery None = new();
+}
 
 /// <summary>A record captured through a form. RowVersion (base64) is sent back when updating or deleting.</summary>
 public sealed record FormRecord(

@@ -89,7 +89,12 @@ public sealed class AssetMasterService(IAssetMasterRepository repository) : IAss
             return InvalidRowVersion;
         }
 
-        var fields = new VendorFields(request.Name.Trim(), Clean(request.ContactName), Clean(request.Email), Clean(request.Phone), Clean(request.TaxNumber), Clean(request.Address), request.IsActive);
+        var fields = new VendorFields(
+            request.Name.Trim(), Clean(request.ContactName), Clean(request.Email), Clean(request.Phone), Clean(request.TaxNumber),
+            Clean(request.RegistrationNo2), Clean(request.RegistrationNo3), Clean(request.AddressLine1), Clean(request.AddressLine2),
+            Clean(request.City), Clean(request.State), Clean(request.PostalCode), Clean(request.Country), request.Rating,
+            request.IsCustomer, request.ShowInTicketReportedBy, request.CreateUser, request.Amount, Clean(request.LocationCode)?.ToUpperInvariant(),
+            Clean(request.Notes), request.IsActive);
         var created = await repository.SaveVendorAsync(c, fields, expected, cancellationToken).ConfigureAwait(false);
         return new MasterSaved(c, created);
     }

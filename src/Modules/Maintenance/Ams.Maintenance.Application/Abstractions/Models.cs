@@ -207,7 +207,26 @@ public sealed class WorkflowStep
     public required string ToStatus { get; init; }
 }
 
-public sealed record TicketSettings(IReadOnlyList<SlaTarget> Sla, IReadOnlyList<WorkflowStep> Workflow, bool IsCustomWorkflow);
+/// <summary>One weekday of the SLA clock (1 = Monday ... 7 = Sunday); times are HH:mm in the tenant's time zone.</summary>
+public sealed class SlaWorkingDay
+{
+    public int Day { get; init; }
+    public bool IsWorking { get; init; }
+    public required string StartTime { get; init; }
+    public required string EndTime { get; init; }
+}
+
+/// <summary>A whole day when the SLA clock stops; Date is yyyy-MM-dd.</summary>
+public sealed class SlaHoliday
+{
+    public required string Date { get; init; }
+    public required string Name { get; init; }
+}
+
+/// <summary>When the SLA clock runs: "24x7", or "Working" (only the working hours of working days that are not holidays).</summary>
+public sealed record SlaClock(string Mode, IReadOnlyList<SlaWorkingDay> Days, IReadOnlyList<SlaHoliday> Holidays);
+
+public sealed record TicketSettings(IReadOnlyList<SlaTarget> Sla, IReadOnlyList<WorkflowStep> Workflow, bool IsCustomWorkflow, SlaClock Clock);
 
 public sealed class TicketListItem
 {

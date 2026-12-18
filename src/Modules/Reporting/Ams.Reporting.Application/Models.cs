@@ -29,11 +29,15 @@ public sealed record ReportDocument(
     IReadOnlyList<ReportColumn> Columns,
     IReadOnlyList<IDictionary<string, object?>> Rows,
     bool Truncated,
-    bool Landscape);
+    bool Landscape,
+    ReportLogo? Logo = null);
+
+/// <summary>The company logo for a report header: PNG, JPEG or SVG bytes.</summary>
+public sealed record ReportLogo(string ContentType, byte[] Content);
 
 public sealed record ReportFile(byte[] Content, string ContentType, string FileName);
 
-public sealed record ReportHeader(string OrganisationName, string? UserDisplayName);
+public sealed record ReportHeader(string OrganisationName, string? UserDisplayName, string? LogoContentType = null, byte[]? LogoContent = null);
 
 public interface IReportRepository
 {
