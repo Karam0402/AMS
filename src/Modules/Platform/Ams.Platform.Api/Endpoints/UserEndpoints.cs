@@ -38,6 +38,21 @@ internal static class UserEndpoints
             .WithSummary("The signed-in user's profile, roles and permissions.")
             .Produces<ApiResponse<CurrentUserResponse>>();
 
+        me.MapGet("/profile", async (IMyProfileService service, HttpContext http, IRequestContext ctx, CancellationToken ct) =>
+                (await service.GetAsync(ct)).ToHttpResult(http, ctx))
+            .RequireAuthorization()
+            .WithName("Platform.Me.Profile.Get")
+            .WithSummary("My Profile: your own name, email, phone, language, currency, primary location and default screen as you saved them.")
+            .Produces<ApiResponse<MyProfile>>();
+
+        me.MapPut("/profile", async (SaveMyProfileRequest request, IMyProfileService service, HttpContext http, IRequestContext ctx, CancellationToken ct) =>
+                (await service.SaveAsync(request, ct)).ToHttpResult(http, ctx))
+            .Validate<SaveMyProfileRequest>()
+            .RequireAuthorization()
+            .WithName("Platform.Me.Profile.Save")
+            .WithSummary("Save My Profile. Empty language or currency goes back to the organisation's. No Users permission is needed.")
+            .Produces<ApiResponse<MyProfile>>();
+
         me.MapPost("/password", async (ChangePasswordRequest request, IAccountService service, HttpContext http, IRequestContext ctx, CancellationToken ct) =>
                 (await service.ChangePasswordAsync(request, SessionId(http), ct)).ToHttpResult(http, ctx))
             .Validate<ChangePasswordRequest>()

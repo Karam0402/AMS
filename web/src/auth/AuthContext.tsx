@@ -10,6 +10,8 @@ interface AuthState {
   user: AuthenticatedUser | null;
   permissions: ReadonlySet<string>;
   roles: string[];
+  /** Effective language, currency and time zone (the user's own, otherwise the organisation's), default screen and primary location. */
+  preferences: { languageCode: string; currencyCode: string | null; timeZone: string | null; defaultScreen: string | null; locationCode: string | null };
   login: (tenantCode: string, userName: string, password: string) => Promise<void>;
   logout: () => Promise<void>;
   can: (permission: string) => boolean;
@@ -36,7 +38,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [queryClient]);
 
   const loadMe = useCallback(async () => {
-    setMe(await api.get<CurrentUser>('/me'));
+    const fresh = await api.get<CurrentUser>('/me');
+    setMe(fresh);
+    // My Profile can rename the user: keep the name in the top bar in step.
+    setUser((u) => (u && fresh.profile.displayName && u.displayName !== fresh.profile.displayName ? { ...u, displayName: fresh.profile.displayName } : u));
+    document.documentElement.lang = fresh.profile.languageCode ?? 'en';
   }, []);
 
   // Refresh a minute before the access token runs out, so pages never see an expired token.
@@ -77,6 +83,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       user,
       permissions,
       roles: (me?.profile.roles ?? []).map((r) => r.name),
+      preferences: {
+        languageCode: me?.profile.languageCode ?? 'en',
+        currencyCode: me?.profile.currencyCode ?? null,
+        timeZone: me?.profile.timeZone ?? null,
+        defaultScreen: me?.profile.defaultScreen ?? null,
+        locationCode: me?.profile.locationCode ?? null,
+      },
       login: async (tenantCode, userName, password) => startSession(await signIn(tenantCode, userName, password)),
       logout: async () => {
         await signOut();

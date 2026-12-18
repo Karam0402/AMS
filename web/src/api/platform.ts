@@ -35,6 +35,17 @@ export interface UserDetails {
   departmentName?: string | null;
   locationCode?: string | null;
   locationName?: string | null;
+  reportingManagerUserName?: string | null;
+  reportingManagerName?: string | null;
+  reportingManagerEmail?: string | null;
+  /** The user's own values; null means the organisation's apply. */
+  languageCode?: string | null;
+  currencyCode?: string | null;
+  timeZone?: string | null;
+  defaultScreen?: string | null;
+  organizationLanguageCode: string;
+  organizationCurrencyCode?: string | null;
+  organizationTimeZone?: string | null;
   rowVersion: string;
   roles: RoleRef[];
 }
@@ -57,6 +68,8 @@ export interface RoleListItem {
   isSystem: boolean;
   userCount: number;
   permissionCount: number;
+  /** "ASSET:2,AUDIT:1": the role's level in each product. */
+  productLevels?: string | null;
 }
 
 export interface RoleDetails {
@@ -66,16 +79,32 @@ export interface RoleDetails {
   isAdministrator: boolean;
   isSystem: boolean;
   rowVersion: string;
+  /** Permissions given one by one, on top of the product levels. */
   permissions: string[];
+  products: { product: string; level: number }[];
   users: { publicId: string; userName: string; displayName: string; isActive: boolean }[];
 }
 
 export interface PermissionInfo { code: string; module: string; description: string }
 
+/** A product the organisation has, with each permission at the lowest level that gives it. */
+export interface ProductLevels { code: string; name: string; description?: string | null; permissions: { code: string; level: number }[] }
+
+/** Access levels in a product. A level gives its own permissions and those of the levels below. */
+export const ACCESS_LEVELS = ['None', 'View', 'Use', 'Manage', 'Full'] as const;
+
+/** A user's access once their roles are combined: for each product the highest level wins. */
+export interface EffectiveAccess {
+  isAdministrator: boolean;
+  products: { productCode: string; productName: string; level: number; fromRoles?: string | null }[];
+  extraPermissions: { permissionCode: string; description: string; fromRoles?: string | null }[];
+}
+
 export interface TenantSettings {
   timeZone: string;
   dateFormat: string;
   currencyCode: string;
+  languageCode: string;
   passwordMinLength: number;
   passwordHistoryCount: number;
   maxFailedAttempts: number;

@@ -91,7 +91,8 @@ public sealed class UserAdminService(
             NullIfEmpty(request.Phone),
             NullIfEmpty(request.DepartmentCode),
             NullIfEmpty(request.LocationCode),
-            NormalizeRoles(request.Roles));
+            NormalizeRoles(request.Roles),
+            Preferences(request.ReportingManagerUserName, request.LanguageCode, request.CurrencyCode, request.TimeZone, request.DefaultScreen));
         var id = await users.CreateAsync(user, passwords.Hash(request.TemporaryPassword), cancellationToken).ConfigureAwait(false);
         permissionCache.InvalidateTenant(TenantId);
         return new UserCreated(id);
@@ -117,7 +118,8 @@ public sealed class UserAdminService(
             NullIfEmpty(request.Phone),
             NullIfEmpty(request.DepartmentCode),
             NullIfEmpty(request.LocationCode),
-            request.IsActive);
+            request.IsActive,
+            Preferences(request.ReportingManagerUserName, request.LanguageCode, request.CurrencyCode, request.TimeZone, request.DefaultScreen));
         var deactivated = await users.UpdateAsync(userId, changes, expected, cancellationToken).ConfigureAwait(false);
         if (deactivated)
         {
@@ -177,6 +179,9 @@ public sealed class UserAdminService(
 
     internal static IReadOnlyList<string> NormalizeRoles(IReadOnlyList<string> roles) =>
         roles.Select(r => r.Trim().ToUpperInvariant()).Distinct(StringComparer.Ordinal).ToList();
+
+    private static UserPreferences Preferences(string? manager, string? language, string? currency, string? timeZone, string? screen) =>
+        new(NullIfEmpty(manager), NullIfEmpty(language), NullIfEmpty(currency)?.ToUpperInvariant(), NullIfEmpty(timeZone), NullIfEmpty(screen));
 
     private static string? NullIfEmpty(string? value) => string.IsNullOrWhiteSpace(value) ? null : value.Trim();
 

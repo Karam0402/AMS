@@ -14,7 +14,7 @@ CREATE OR ALTER PROCEDURE Asset.usp_Asset_Register
     @Latitude                     DECIMAL(9,6) = NULL,
     @Longitude                    DECIMAL(9,6) = NULL,
     @CwipInvoiceId                NVARCHAR(50) = NULL,
-    @Condition                    VARCHAR(20) = 'New',
+    @Condition                    VARCHAR(20) = 'NEW',
     @BrandCode                    NVARCHAR(50) = NULL,
     @ModelCode                    NVARCHAR(50) = NULL,
     @SerialNumber                 NVARCHAR(100) = NULL,
@@ -61,8 +61,12 @@ BEGIN
          @DepartmentId = @DepartmentId OUTPUT, @AssignedUserId = @AssignedUserId OUTPUT, @BrandId = @BrandId OUTPUT, @BrandName = @BrandName OUTPUT,
          @ModelId = @ModelId OUTPUT, @ModelName = @ModelName OUTPUT, @VendorId = @VendorId OUTPUT, @WarrantyVendorId = @WarrantyVendorId OUTPUT,
          @AmcVendorId = @AmcVendorId OUTPUT;
+    SET @Condition = ISNULL(@Condition, 'NEW');
+    EXEC Core.usp_Condition_Check @Condition = @Condition, @TenantId = @TenantId, @UserId = @UserId;
     DECLARE @Lifecycle VARCHAR(20) = Asset.fn_LifecycleOfStatus(@StatusId);
-    DECLARE @Currency CHAR(3) = COALESCE((SELECT CurrencyCode FROM Core.TenantSetting WHERE TenantId = @TenantId),
+    -- The registering user's own currency when set, otherwise the organisation's.
+    DECLARE @Currency CHAR(3) = COALESCE((SELECT CurrencyCode FROM Security.UserAccount WHERE UserId = @UserId AND TenantId = @TenantId),
+                                       (SELECT CurrencyCode FROM Core.TenantSetting WHERE TenantId = @TenantId),
                                        (SELECT DefaultCurrency FROM Core.Tenant WHERE TenantId = @TenantId));
 
     IF @SerialNumber IS NOT NULL AND EXISTS (SELECT 1 FROM Asset.Asset WHERE TenantId = @TenantId AND SerialNumber = @SerialNumber AND IsDeleted = 0)

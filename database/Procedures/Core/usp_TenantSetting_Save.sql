@@ -6,6 +6,7 @@ CREATE OR ALTER PROCEDURE Core.usp_TenantSetting_Save
     @TimeZone                  NVARCHAR(64),
     @DateFormat                NVARCHAR(20),
     @CurrencyCode              CHAR(3),
+    @LanguageCode              VARCHAR(10) = NULL,
     @PasswordMinLength         INT,
     @PasswordHistoryCount      INT,
     @MaxFailedAttempts         INT,
@@ -24,6 +25,9 @@ BEGIN
     IF @TenantId IS NULL OR @TenantId <> CAST(SESSION_CONTEXT(N'TenantId') AS INT)
         THROW 53001, 'TENANT_MISMATCH|The request tenant does not match the connection tenant.', 1;
 
+    SET @LanguageCode = COALESCE(NULLIF(LTRIM(RTRIM(@LanguageCode)), ''), 'en');
+    IF @LanguageCode NOT LIKE '[a-z][a-z]' AND @LanguageCode NOT LIKE '[a-z][a-z]-[A-Z][A-Z]'
+        THROW 50110, 'INVALID_SETTING|Language must be a code such as en or en-IN.', 1;
     IF @PasswordMinLength NOT BETWEEN 10 AND 128 OR @PasswordHistoryCount NOT BETWEEN 5 AND 24
         THROW 50110, 'INVALID_SETTING|Password length must be 10 to 128 and history 5 to 24.', 1;
     IF @MaxFailedAttempts NOT BETWEEN 3 AND 5 OR @LockoutMinutes NOT BETWEEN 15 AND 1440
@@ -41,12 +45,12 @@ BEGIN
         THROW 52107, 'SETTINGS_CHANGED|Someone else changed the settings. Reload and try again.', 1;
 
     DECLARE @Old NVARCHAR(MAX) = (
-        SELECT TimeZone, DateFormat, CurrencyCode, PasswordMinLength, PasswordHistoryCount, MaxFailedAttempts, LockoutMinutes,
+        SELECT TimeZone, DateFormat, CurrencyCode, LanguageCode, PasswordMinLength, PasswordHistoryCount, MaxFailedAttempts, LockoutMinutes,
                ApiLogRetentionDays, SecurityLogRetentionDays, AuditRetentionDays
         FROM Core.TenantSetting WHERE TenantId = @TenantId FOR JSON PATH, WITHOUT_ARRAY_WRAPPER);
 
     UPDATE Core.TenantSetting
-    SET TimeZone = @TimeZone, DateFormat = @DateFormat, CurrencyCode = @CurrencyCode,
+    SET TimeZone = @TimeZone, DateFormat = @DateFormat, CurrencyCode = @CurrencyCode, LanguageCode = @LanguageCode,
         PasswordMinLength = @PasswordMinLength, PasswordHistoryCount = @PasswordHistoryCount,
         MaxFailedAttempts = @MaxFailedAttempts, LockoutMinutes = @LockoutMinutes,
         ApiLogRetentionDays = @ApiLogRetentionDays, SecurityLogRetentionDays = @SecurityLogRetentionDays,
@@ -54,7 +58,7 @@ BEGIN
     WHERE TenantId = @TenantId;
 
     DECLARE @New NVARCHAR(MAX) = (
-        SELECT TimeZone, DateFormat, CurrencyCode, PasswordMinLength, PasswordHistoryCount, MaxFailedAttempts, LockoutMinutes,
+        SELECT TimeZone, DateFormat, CurrencyCode, LanguageCode, PasswordMinLength, PasswordHistoryCount, MaxFailedAttempts, LockoutMinutes,
                ApiLogRetentionDays, SecurityLogRetentionDays, AuditRetentionDays
         FROM Core.TenantSetting WHERE TenantId = @TenantId FOR JSON PATH, WITHOUT_ARRAY_WRAPPER);
     DECLARE @EntityId NVARCHAR(64) = CONVERT(NVARCHAR(64), @TenantId);

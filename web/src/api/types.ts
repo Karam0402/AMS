@@ -34,7 +34,12 @@ export interface WebSession {
 }
 
 export interface CurrentUser {
-  profile: { displayName: string; userName: string; email?: string | null; tenantName: string; roles: { code: string; name: string }[] };
+  profile: {
+    displayName: string; userName: string; email?: string | null; tenantName: string; roles: { code: string; name: string }[];
+    /** Effective values: the user's own, otherwise the organisation's. */
+    languageCode?: string; currencyCode?: string | null; timeZone?: string | null;
+    defaultScreen?: string | null; locationCode?: string | null;
+  };
   permissions: string[];
 }
 

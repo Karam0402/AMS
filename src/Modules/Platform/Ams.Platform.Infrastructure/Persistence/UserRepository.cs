@@ -47,6 +47,11 @@ internal sealed class UserRepository(IStoredProcedureExecutor sp) : IUserReposit
                     TenantId = user.TenantId,
                     TenantCode = user.TenantCode,
                     TenantName = user.TenantName,
+                    LanguageCode = user.LanguageCode ?? "en",
+                    CurrencyCode = user.CurrencyCode,
+                    TimeZone = user.TimeZone,
+                    DefaultScreen = user.DefaultScreen,
+                    LocationCode = user.LocationCode,
                     Roles = roles,
                 };
             },
@@ -103,6 +108,16 @@ internal sealed class UserRepository(IStoredProcedureExecutor sp) : IUserReposit
                     DepartmentName = row.DepartmentName,
                     LocationCode = row.LocationCode,
                     LocationName = row.LocationName,
+                    ReportingManagerUserName = row.ReportingManagerUserName,
+                    ReportingManagerName = row.ReportingManagerName,
+                    ReportingManagerEmail = row.ReportingManagerEmail,
+                    LanguageCode = row.LanguageCode,
+                    CurrencyCode = row.CurrencyCode,
+                    TimeZone = row.TimeZone,
+                    DefaultScreen = row.DefaultScreen,
+                    OrganizationLanguageCode = row.OrganizationLanguageCode ?? "en",
+                    OrganizationCurrencyCode = row.OrganizationCurrencyCode,
+                    OrganizationTimeZone = row.OrganizationTimeZone,
                     RowVersion = RowVersion.Encode(row.RowVer),
                     Roles = roles,
                 };
@@ -121,6 +136,11 @@ internal sealed class UserRepository(IStoredProcedureExecutor sp) : IUserReposit
                 user.Phone,
                 user.DepartmentCode,
                 user.LocationCode,
+                user.Preferences.ReportingManagerUserName,
+                user.Preferences.LanguageCode,
+                user.Preferences.CurrencyCode,
+                user.Preferences.TimeZone,
+                user.Preferences.DefaultScreen,
                 PasswordHash = passwordHash,
                 RoleCodesJson = JsonSerializer.Serialize(user.RoleCodes),
             }),
@@ -139,6 +159,11 @@ internal sealed class UserRepository(IStoredProcedureExecutor sp) : IUserReposit
                 changes.Phone,
                 changes.DepartmentCode,
                 changes.LocationCode,
+                changes.Preferences.ReportingManagerUserName,
+                changes.Preferences.LanguageCode,
+                changes.Preferences.CurrencyCode,
+                changes.Preferences.TimeZone,
+                changes.Preferences.DefaultScreen,
                 changes.IsActive,
                 ExpectedRowVer = expectedRowVersion,
             }),
@@ -215,6 +240,16 @@ internal sealed class UserRepository(IStoredProcedureExecutor sp) : IUserReposit
         public string? DepartmentName { get; init; }
         public string? LocationCode { get; init; }
         public string? LocationName { get; init; }
+        public string? ReportingManagerUserName { get; init; }
+        public string? ReportingManagerName { get; init; }
+        public string? ReportingManagerEmail { get; init; }
+        public string? LanguageCode { get; init; }
+        public string? CurrencyCode { get; init; }
+        public string? TimeZone { get; init; }
+        public string? DefaultScreen { get; init; }
+        public string? OrganizationLanguageCode { get; init; }
+        public string? OrganizationCurrencyCode { get; init; }
+        public string? OrganizationTimeZone { get; init; }
         public byte[] RowVer { get; init; } = [];
     }
 
@@ -232,5 +267,10 @@ internal sealed class UserRepository(IStoredProcedureExecutor sp) : IUserReposit
         public int TenantId { get; init; }
         public string TenantCode { get; init; } = string.Empty;
         public string TenantName { get; init; } = string.Empty;
+        public string? LanguageCode { get; init; }
+        public string? CurrencyCode { get; init; }
+        public string? TimeZone { get; init; }
+        public string? DefaultScreen { get; init; }
+        public string? LocationCode { get; init; }
     }
 }

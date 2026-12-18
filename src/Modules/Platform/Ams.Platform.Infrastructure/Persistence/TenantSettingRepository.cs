@@ -12,7 +12,8 @@ internal sealed class TenantSettingRepository(IStoredProcedureExecutor sp) : ITe
             ?? throw new InvalidOperationException("Tenant settings were not returned.");
         var values = new TenantSettingsValues(
             row.TimeZone, row.DateFormat, row.CurrencyCode.Trim(), row.PasswordMinLength, row.PasswordHistoryCount,
-            row.MaxFailedAttempts, row.LockoutMinutes, row.ApiLogRetentionDays, row.SecurityLogRetentionDays, row.AuditRetentionDays);
+            row.MaxFailedAttempts, row.LockoutMinutes, row.ApiLogRetentionDays, row.SecurityLogRetentionDays, row.AuditRetentionDays,
+            string.IsNullOrWhiteSpace(row.LanguageCode) ? "en" : row.LanguageCode.Trim());
         return new TenantSettings(values, RowVersion.Encode(row.RowVer));
     }
 
@@ -25,6 +26,7 @@ internal sealed class TenantSettingRepository(IStoredProcedureExecutor sp) : ITe
                 values.TimeZone,
                 values.DateFormat,
                 values.CurrencyCode,
+                values.LanguageCode,
                 values.PasswordMinLength,
                 values.PasswordHistoryCount,
                 values.MaxFailedAttempts,
@@ -42,6 +44,7 @@ internal sealed class TenantSettingRepository(IStoredProcedureExecutor sp) : ITe
         public string TimeZone { get; init; } = string.Empty;
         public string DateFormat { get; init; } = string.Empty;
         public string CurrencyCode { get; init; } = string.Empty;
+        public string? LanguageCode { get; init; }
         public int PasswordMinLength { get; init; }
         public int PasswordHistoryCount { get; init; }
         public int MaxFailedAttempts { get; init; }
