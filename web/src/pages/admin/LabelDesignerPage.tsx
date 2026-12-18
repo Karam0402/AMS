@@ -4,6 +4,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api } from '../../api/client';
 import { qs } from '../../api/platform';
 import { useAuth } from '../../auth/AuthContext';
+import { useT } from '../../i18n';
 import { HistoryPanel } from '../../components/History';
 import { Dialog, ErrorAlert } from '../../components/ui';
 import { LabelView } from '../../labels/LabelView';
@@ -285,6 +286,7 @@ function ElementProps({ el, unit, canManage, fields, onChange, onRemove, onDupli
   el: LabelElement; unit: Unit; canManage: boolean; fields: FieldInfo[]; onChange: (p: Partial<LabelElement>) => void;
   onRemove: () => void; onDuplicate: () => void; onForward: () => void; onBack: () => void;
 }) {
+  const t = useT();
   const dis = !canManage;
   const [imgError, setImgError] = useState<string | null>(null);
   const onImage = async (e: ChangeEvent<HTMLInputElement>) => {
@@ -352,6 +354,15 @@ function ElementProps({ el, unit, canManage, fields, onChange, onRemove, onDupli
         </>
       )}
       {el.type === 'image' && (
+        <label className="check">
+          <input type="checkbox" checked={!!el.companyLogo} disabled={dis} onChange={(e) => onChange({ companyLogo: e.target.checked })} />
+          <span>{t('labels.useCompanyLogo', 'Use the company logo')}</span>
+        </label>
+      )}
+      {el.type === 'image' && el.companyLogo && (
+        <p className="help">{t('labels.companyLogoHelp', 'The logo set in Organisation settings › Regional. Changing it there changes every label.')}</p>
+      )}
+      {el.type === 'image' && !el.companyLogo && (
         <label className="field"><span className="label">Image</span>
           <input type="file" accept="image/png,image/jpeg" disabled={dis} onChange={(e) => void onImage(e)} />
           {imgError ? <span className="error-text">{imgError}</span> : <span className="help">PNG or JPEG, up to 150 KB. A black and white logo prints best.</span>}

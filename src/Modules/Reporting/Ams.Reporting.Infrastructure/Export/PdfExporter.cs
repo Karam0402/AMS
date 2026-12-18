@@ -42,6 +42,24 @@ internal sealed class PdfExporter : IReportExporter
 
     public byte[] Render(ReportDocument d)
     {
+        if (d.Logo is null)
+        {
+            return Render(d, withLogo: false);
+        }
+
+        try
+        {
+            return Render(d, withLogo: true);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            // A logo the PDF engine cannot draw must not stop the report: print it without the logo.
+            return Render(d, withLogo: false);
+        }
+    }
+
+    private static byte[] Render(ReportDocument d, bool withLogo)
+    {
         var totals = Cells.Totals(d);
         var accent = Color.FromHex("#0F766E");
         return Document.Create(doc => doc.Page(page =>
@@ -52,14 +70,31 @@ internal sealed class PdfExporter : IReportExporter
             page.Margin(24);
             page.DefaultTextStyle(t => t.FontSize(wide ? 7.5f : d.Columns.Count > 9 ? 7.5f : 8.5f));
 
-            page.Header().PaddingBottom(8).Column(col =>
+            // Title block on the left, the company logo (when set) on the right, on every page.
+            page.Header().PaddingBottom(8).Row(row =>
             {
-                col.Item().Text(d.Title).FontSize(16).SemiBold().FontColor(accent);
-                col.Item().Text($"{d.Organisation} · generated {d.GeneratedAtUtc:yyyy-MM-dd HH:mm} UTC{(d.PreparedBy is null ? "" : " by " + d.PreparedBy)}").FontColor(Colors.Grey.Darken1);
-                col.Item().Text(d.Filters.Count > 0 ? string.Join(" · ", d.Filters) : "No filters").FontColor(Colors.Grey.Darken1);
-                if (d.Truncated)
+                row.RelativeItem().Column(col =>
                 {
-                    col.Item().Text($"Only the first {d.Rows.Count:#,##0} rows are included. Export to Excel or narrow the filters for the rest.").FontColor(Colors.Red.Darken2);
+                    col.Item().Text(d.Title).FontSize(16).SemiBold().FontColor(accent);
+                    col.Item().Text($"{d.Organisation} · generated {d.GeneratedAtUtc:yyyy-MM-dd HH:mm} UTC{(d.PreparedBy is null ? "" : " by " + d.PreparedBy)}").FontColor(Colors.Grey.Darken1);
+                    col.Item().Text(d.Filters.Count > 0 ? string.Join(" · ", d.Filters) : "No filters").FontColor(Colors.Grey.Darken1);
+                    if (d.Truncated)
+                    {
+                        col.Item().Text($"Only the first {d.Rows.Count:#,##0} rows are included. Export to Excel or narrow the filters for the rest.").FontColor(Colors.Red.Darken2);
+                    }
+                });
+
+                if (withLogo && d.Logo is { } logo)
+                {
+                    var box = row.ConstantItem(140).PaddingLeft(12).AlignRight().AlignTop().Height(42);
+                    if (logo.ContentType == "image/svg+xml")
+                    {
+                        box.Svg(System.Text.Encoding.UTF8.GetString(logo.Content)).FitArea();
+                    }
+                    else
+                    {
+                        box.Image(logo.Content).FitArea();
+                    }
                 }
             });
 

@@ -1,6 +1,7 @@
 using Ams.Reporting.Application;
 using Ams.Reporting.Domain;
 using ClosedXML.Excel;
+using ClosedXML.Excel.Drawings;
 
 namespace Ams.Reporting.Infrastructure.Export;
 
@@ -67,9 +68,35 @@ internal sealed class ExcelExporter : IReportExporter
         }
 
         sheet.Columns(1, d.Columns.Count).AdjustToContents(headerRow, Math.Min(lastRow, headerRow + 500), 8, 60);
+        AddLogo(sheet, d);
         using var stream = new MemoryStream();
         book.SaveAs(stream);
         return stream.ToArray();
+    }
+
+    /// <summary>
+    /// The company logo in the title block, over the last report column, at most 56 px high. Excel files take PNG
+    /// and JPEG pictures only, so an SVG logo is left out here (PDF exports show it).
+    /// </summary>
+    private static void AddLogo(IXLWorksheet sheet, ReportDocument d)
+    {
+        if (d.Logo is not { } logo || logo.ContentType is not ("image/png" or "image/jpeg"))
+        {
+            return;
+        }
+
+        try
+        {
+            var picture = sheet.AddPicture(new MemoryStream(logo.Content), logo.ContentType == "image/png" ? XLPictureFormat.Png : XLPictureFormat.Jpeg, "CompanyLogo");
+            const int maxHeight = 56, maxWidth = 180;
+            var scale = Math.Min(1.0, Math.Min((double)maxHeight / Math.Max(picture.OriginalHeight, 1), (double)maxWidth / Math.Max(picture.OriginalWidth, 1)));
+            picture.MoveTo(sheet.Cell(1, Math.Max(d.Columns.Count, 4)))
+                .WithSize(Math.Max(1, (int)(picture.OriginalWidth * scale)), Math.Max(1, (int)(picture.OriginalHeight * scale)));
+        }
+        catch (ArgumentException)
+        {
+            // A picture Excel cannot read is left out; the report itself is still written.
+        }
     }
 
     private static string SheetName(string title)

@@ -4,6 +4,10 @@ import { getTenantSettings, saveTenantSettings, type TenantSettings } from '../.
 import { Tabs, TabSteps } from '../../components/Tabs';
 import { HistoryPanel } from '../../components/History';
 import { ErrorAlert } from '../../components/ui';
+import { SearchSelect } from '../../components/SearchSelect';
+import { timeZoneOptions, useCurrencyOptions, useLanguageOptions } from '../../api/regional';
+import { companyLogoKey, deleteCompanyLogo, getCompanyLogo, saveCompanyLogo } from '../../api/logo';
+import { CompanyLogoField, type LogoDraft } from './CompanyLogoField';
 
 const DATE_FORMATS = ['dd-MM-yyyy', 'dd/MM/yyyy', 'MM/dd/yyyy', 'yyyy-MM-dd', 'dd MMM yyyy'];
 const SECTIONS = [
@@ -14,17 +18,25 @@ const SECTIONS = [
 ] as const;
 type SectionId = (typeof SECTIONS)[number]['id'];
 
-const ZONES = ['India Standard Time', 'Asia/Kolkata', 'UTC', 'Asia/Dubai', 'Asia/Singapore', 'Europe/London', 'America/New_York'];
-
 export function SettingsPage() {
+  const languageOptions = useLanguageOptions();
   const queryClient = useQueryClient();
   const settings = useQuery({ queryKey: ['settings'], queryFn: getTenantSettings });
+  const currencyItems = useCurrencyOptions(settings.data?.currencyCode);
   const [form, setForm] = useState<TenantSettings | null>(null);
   const [saved, setSaved] = useState(false);
   const [tab, setTab] = useState<SectionId>('regional');
+  const logo = useQuery({ queryKey: companyLogoKey, queryFn: getCompanyLogo });
+  // undefined = keep the saved logo, null = remove it, otherwise the file chosen to replace it.
+  const [logoDraft, setLogoDraft] = useState<LogoDraft | null | undefined>(undefined);
   if (settings.data && !form) setForm(settings.data);
   const save = useMutation({
-    mutationFn: () => saveTenantSettings(form!),
+    mutationFn: async () => {
+      if (logoDraft === null) queryClient.setQueryData(companyLogoKey, await deleteCompanyLogo());
+      else if (logoDraft) queryClient.setQueryData(companyLogoKey, await saveCompanyLogo({ fileName: logoDraft.fileName, contentType: logoDraft.contentType, content: logoDraft.dataUrl }));
+      setLogoDraft(undefined);
+      return saveTenantSettings(form!);
+    },
     onMutate: () => setSaved(false),
     onSuccess: (fresh) => {
       setSaved(true);
@@ -53,25 +65,30 @@ export function SettingsPage() {
       {saved && <div className="success" role="status">Settings saved.</div>}
       {form && (
         <>
-          <Tabs numbered label="Settings sections" tabs={SECTIONS.map((x) => ({ id: x.id, label: x.label }))} value={tab} onChange={setTab} />
+          <Tabs label="Settings sections" tabs={SECTIONS.map((x) => ({ id: x.id, label: x.label }))} value={tab} onChange={setTab} />
           <section className="panel stack settings-panel">
             {tab === 'regional' && (
               <div className="af-body flush">
-                <label className="field af-full">
-                  <span className="label">Time zone</span>
-                  <input className="input" list="zones" value={form.timeZone} onChange={(e) => { setSaved(false); setForm({ ...form, timeZone: e.target.value }); }} />
-                  <datalist id="zones">{ZONES.map((z) => <option key={z} value={z} />)}</datalist>
-                  <span className="help">Windows or IANA name. Used for the nightly log clean-up and for dates on reports.</span>
-                </label>
+                <p className="help af-full">These are the organisation defaults. A user who has their own language, currency or time zone in the user master uses theirs instead.</p>
+                <div className="field">
+                  <span className="label">Language<span className="req">*</span></span>
+                  <SearchSelect items={languageOptions} value={form.languageCode || 'en'} onChange={(v) => { setSaved(false); setForm({ ...form, languageCode: v }); }} />
+                </div>
+                <div className="field">
+                  <span className="label">Currency<span className="req">*</span></span>
+                  <SearchSelect items={currencyItems} value={form.currencyCode} onChange={(v) => { setSaved(false); setForm({ ...form, currencyCode: v }); }} />
+                  <span className="help">New assets are priced in it, unless the user has a currency of their own.</span>
+                </div>
+                <div className="field">
+                  <span className="label">Time zone<span className="req">*</span></span>
+                  <SearchSelect items={timeZoneOptions(form.timeZone)} value={form.timeZone} onChange={(v) => { setSaved(false); setForm({ ...form, timeZone: v }); }} />
+                  <span className="help">Used for the nightly log clean-up, SLA working hours, PDFs and emails.</span>
+                </div>
                 <label className="field">
                   <span className="label">Date format</span>
                   <select className="select" value={form.dateFormat} onChange={(e) => { setSaved(false); setForm({ ...form, dateFormat: e.target.value }); }}>{DATE_FORMATS.map((d) => <option key={d}>{d}</option>)}</select>
                 </label>
-                <label className="field">
-                  <span className="label">Currency</span>
-                  <input className="input mono" maxLength={3} value={form.currencyCode} onChange={(e) => { setSaved(false); setForm({ ...form, currencyCode: e.target.value.toUpperCase() }); }} />
-                  <span className="help">Three-letter code, such as INR. New assets are priced in it.</span>
-                </label>
+                <CompanyLogoField current={logo.data?.dataUrl ?? null} draft={logoDraft} onChange={(d) => { setSaved(false); setLogoDraft(d); }} />
               </div>
             )}
             {tab === 'sign-in' && (

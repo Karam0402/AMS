@@ -1,6 +1,8 @@
 import { useMemo, type CSSProperties, type PointerEvent as ReactPointerEvent } from 'react';
 import { toSVG } from 'bwip-js/browser';
 import { resolveText, type LabelElement } from './model';
+import { useCompanyLogo } from '../api/logo';
+import { useT } from '../i18n';
 
 /*
   Draws one label at its real size in millimetres. The designer scales it with a CSS transform; printing uses it as is.
@@ -45,6 +47,13 @@ function CodeBox({ el, values }: { el: LabelElement; values: Record<string, stri
   return <div className="lbl-code" dangerouslySetInnerHTML={{ __html: fit(svg, stretch) }} />;
 }
 
+/** The organisation's logo from Organisation settings; a placeholder until one is set. */
+function CompanyLogoBox() {
+  const t = useT();
+  const logo = useCompanyLogo();
+  return logo ? <img className="lbl-img" src={logo} alt="" /> : <div className="lbl-missing">{t('labels.noCompanyLogo', 'No company logo set')}</div>;
+}
+
 export function ElementView({ el, values }: { el: LabelElement; values: Record<string, string> }) {
   switch (el.type) {
     case 'text':
@@ -57,7 +66,7 @@ export function ElementView({ el, values }: { el: LabelElement; values: Record<s
     case 'qr':
       return <CodeBox el={el} values={values} />;
     case 'image':
-      return el.src ? <img className="lbl-img" src={el.src} alt="" /> : <div className="lbl-missing">Logo</div>;
+      return el.companyLogo ? <CompanyLogoBox /> : el.src ? <img className="lbl-img" src={el.src} alt="" /> : <div className="lbl-missing">Logo</div>;
     case 'line':
       return <div style={{ position: 'absolute', left: 0, right: 0, top: '50%', borderTop: `${el.stroke ?? 0.3}mm solid #000`, transform: 'translateY(-50%)' }} />;
     case 'box':

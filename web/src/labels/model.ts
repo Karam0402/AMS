@@ -29,6 +29,8 @@ export interface LabelElement {
   ecc?: 'L' | 'M' | 'Q' | 'H';
   /** Image as a data: URL (PNG or JPEG). */
   src?: string;
+  /** Draw the organisation's company logo (Organisation settings) instead of src. */
+  companyLogo?: boolean;
   /** Line or box border thickness, mm. */
   stroke?: number;
 }
@@ -193,7 +195,7 @@ export function newElement(type: ElementType, labelW: number, labelH: number, fi
     case 'text': return { id, type, x: 2, y: 2, w: Math.min(40, labelW - 4), h: 5, text: field ? `{${field.key}}` : 'Text', fontSize: 9, align: 'left' };
     case 'barcode': return { id, type, x: 2, y: 2, w: Math.min(40, labelW - 4), h: Math.min(12, labelH - 4), text: field ? `{${field.key}}` : '{assetTag}', barcodeType: 'code128', showText: false };
     case 'qr': return { id, type, x: 2, y: 2, w: Math.max(8, s - 6), h: Math.max(8, s - 6), text: field ? `{${field.key}}` : '{url}', ecc: 'M' };
-    case 'image': return { id, type, x: 2, y: 2, w: 12, h: 8 };
+    case 'image': return { id, type, x: 2, y: 2, w: 12, h: 8, companyLogo: true };
     case 'line': return { id, type, x: 2, y: labelH / 2, w: labelW - 4, h: 0.3, stroke: 0.3 };
     case 'box': return { id, type, x: 1, y: 1, w: labelW - 2, h: labelH - 2, stroke: 0.3 };
   }

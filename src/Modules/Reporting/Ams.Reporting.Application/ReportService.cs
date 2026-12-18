@@ -166,7 +166,8 @@ public sealed class ReportService(IReportRepository repository, ICallerAccess ac
         var (report, rows, filters, truncated) = run.Value;
         var header = await repository.HeaderAsync(cancellationToken).ConfigureAwait(false);
         var now = clock.GetUtcNow().UtcDateTime;
-        var bytes = exporter.Render(new ReportDocument(report.Title, header.OrganisationName, header.UserDisplayName, filters, now, report.Columns, rows, truncated, report.Landscape));
+        var bytes = exporter.Render(new ReportDocument(report.Title, header.OrganisationName, header.UserDisplayName, filters, now, report.Columns, rows, truncated, report.Landscape,
+            header.LogoContent is { Length: > 0 } && header.LogoContentType is not null ? new ReportLogo(header.LogoContentType, header.LogoContent) : null));
         var name = $"{report.Key}-{now:yyyyMMdd-HHmm}.{exporter.Format}";
         return new ReportFile(bytes, exporter.ContentType, name);
     }
