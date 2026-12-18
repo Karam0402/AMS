@@ -23,7 +23,14 @@ public sealed record AddCommentRequest(string Body, bool IsInternal);
 
 public sealed record SaveTicketCategoryRequest(string Name, string? DefaultPriority, string? DefaultAssigneeUserName, string? EscalationUserName, string? Description, bool IsActive, string? RowVersion);
 
-public sealed record SaveTicketSettingsRequest(IReadOnlyList<SlaTargetInput>? Sla, IReadOnlyList<WorkflowStepInput>? Workflow);
+public sealed record SaveTicketSettingsRequest(IReadOnlyList<SlaTargetInput>? Sla, IReadOnlyList<WorkflowStepInput>? Workflow, SlaClockInput? Clock = null);
+
+/// <summary>The SLA clock: Mode "24x7" or "Working", all seven days (1 = Monday), and the holidays. Null keeps the current clock.</summary>
+public sealed record SlaClockInput(string Mode, IReadOnlyList<SlaWorkingDayInput> Days, IReadOnlyList<SlaHolidayInput>? Holidays);
+
+public sealed record SlaWorkingDayInput(int Day, bool IsWorking, string StartTime, string EndTime);
+
+public sealed record SlaHolidayInput(string Date, string Name);
 
 public sealed record SlaTargetInput(string Priority, int ResponseMinutes, int ResolutionMinutes);
 
@@ -304,7 +311,13 @@ public sealed class TicketService(ITicketRepository repository, ICallerAccess ac
         ArgumentNullException.ThrowIfNull(request);
         var sla = request.Sla is null ? null : JsonSerializer.Serialize(request.Sla.Select(s => new { priority = s.Priority, responseMinutes = s.ResponseMinutes, resolutionMinutes = s.ResolutionMinutes }));
         var flow = request.Workflow is null ? null : JsonSerializer.Serialize(request.Workflow.Select(s => new { from = s.From, to = s.To }));
-        await repository.SaveSettingsAsync(sla, flow, cancellationToken).ConfigureAwait(false);
+        var clock = request.Clock is null ? null : JsonSerializer.Serialize(new
+        {
+            mode = request.Clock.Mode,
+            days = (request.Clock.Days ?? []).Select(d => new { day = d.Day, isWorking = d.IsWorking, start = d.StartTime, end = d.EndTime }),
+            holidays = (request.Clock.Holidays ?? []).Select(h => new { date = h.Date, name = h.Name }),
+        });
+        await repository.SaveSettingsAsync(sla, flow, clock, cancellationToken).ConfigureAwait(false);
         return await repository.GetSettingsAsync(cancellationToken).ConfigureAwait(false);
     }
 }

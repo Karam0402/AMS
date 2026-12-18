@@ -44,8 +44,8 @@ BEGIN
 
     UPDATE Ticket.Ticket
     SET Title = @Title, Description = @Description, CategoryId = @CategoryId, Priority = @Priority, Severity = @Severity, AssetId = @AssetId,
-        ResponseDueAt = CASE WHEN @Priority <> @OldPriority THEN DATEADD(MINUTE, @Response + @HeldMinutes, @Created) ELSE ResponseDueAt END,
-        ResolutionDueAt = CASE WHEN @Priority <> @OldPriority AND ReopenCount = 0 THEN DATEADD(MINUTE, @Resolution + @HeldMinutes, @Created) ELSE ResolutionDueAt END,
+        ResponseDueAt = CASE WHEN @Priority <> @OldPriority THEN Ticket.fn_SlaAddMinutes(@TenantId, @Created, @Response + @HeldMinutes) ELSE ResponseDueAt END,
+        ResolutionDueAt = CASE WHEN @Priority <> @OldPriority AND ReopenCount = 0 THEN Ticket.fn_SlaAddMinutes(@TenantId, @Created, @Resolution + @HeldMinutes) ELSE ResolutionDueAt END,
         ModifiedBy = @UserId, ModifiedAt = SYSUTCDATETIME()
     WHERE TicketId = @Id;
     INSERT INTO Ticket.TicketEvent (TenantId, TicketId, EventType, Remarks, CreatedBy)

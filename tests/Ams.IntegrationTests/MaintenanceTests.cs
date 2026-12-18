@@ -270,6 +270,57 @@ public class MaintenanceTests(AmsApiFixture fixture)
     }
 
     [Fact]
+    public async Task The_SLA_clock_can_count_only_working_days_and_hours()
+    {
+        var admin = await SignInAsync();
+        var p = Prefix();
+        await CategoryAsync(admin, p + "WT");
+        var days = Enumerable.Range(1, 7).Select(d => new { day = d, isWorking = d <= 5, startTime = "09:00", endTime = "17:00" }).ToArray();
+
+        Assert.Equal("NO_WORKING_DAY", await ErrorAsync(await admin.PutAsJsonAsync("/api/v1/tickets/settings", new
+        {
+            clock = new { mode = "Working", days = days.Select(d => new { d.day, isWorking = false, d.startTime, d.endTime }) },
+        }), HttpStatusCode.BadRequest));
+        Assert.Equal("INVALID_HOURS", await ErrorAsync(await admin.PutAsJsonAsync("/api/v1/tickets/settings", new
+        {
+            clock = new { mode = "Working", days = days.Select(d => new { d.day, d.isWorking, startTime = "18:00", d.endTime }) },
+        }), HttpStatusCode.BadRequest));
+
+        try
+        {
+            var settings = await DataAsync(await admin.PutAsJsonAsync("/api/v1/tickets/settings", new
+            {
+                sla = new[] { new { priority = "Medium", responseMinutes = 60, resolutionMinutes = 480 } },
+                clock = new { mode = "Working", days, holidays = new[] { new { date = "2027-01-25", name = "Holiday " + p } } },
+            }));
+            var clock = settings.GetProperty("clock");
+            Assert.Equal("Working", clock.GetProperty("mode").GetString());
+            Assert.Equal(7, clock.GetProperty("days").GetArrayLength());
+            Assert.Equal("17:00", clock.GetProperty("days")[0].GetProperty("endTime").GetString());
+            Assert.Equal("2027-01-25", Assert.Single(clock.GetProperty("holidays").EnumerateArray()).GetProperty("date").GetString());
+
+            // Raised Friday 22 Jan 2027 at 16:30 India time (11:00 UTC). Monday is a holiday and the weekend is off, so a
+            // 60-minute response is due Tuesday 09:30 and an 8-hour resolution Tuesday 16:30 (30 minutes on Friday + 7.5 hours).
+            var ticket = await DataAsync(await admin.PostAsJsonAsync("/api/v1/tickets", new { title = "Working time " + p, categoryCode = p + "WT", priority = "Low" }));
+            var no = ticket.GetProperty("ticketNo").GetString()!;
+            await fixture.ExecuteAsOwnerAsync(fixture.Maint.TenantId, $"UPDATE Ticket.Ticket SET CreatedAt = '2027-01-22T11:00:00' WHERE TicketNo = N'{no}';");
+            ticket = await DataAsync(await admin.GetAsync($"/api/v1/tickets/{no}"));
+            ticket = await DataAsync(await admin.PutAsJsonAsync($"/api/v1/tickets/{no}", new
+            {
+                title = "Working time " + p, categoryCode = p + "WT", priority = "Medium", severity = ticket.GetProperty("severity").GetString(),
+                rowVersion = ticket.GetProperty("rowVersion").GetString(),
+            }));
+            Assert.Equal(new DateTime(2027, 1, 26, 4, 0, 0), ticket.GetProperty("responseDueAt").GetDateTime());
+            Assert.Equal(new DateTime(2027, 1, 26, 11, 0, 0), ticket.GetProperty("resolutionDueAt").GetDateTime());
+        }
+        finally
+        {
+            // Back to the 24 x 7 clock so the other tests' due times are unaffected.
+            await DataAsync(await admin.PutAsJsonAsync("/api/v1/tickets/settings", new { clock = new { mode = "24x7", days, holidays = Array.Empty<object>() } }));
+        }
+    }
+
+    [Fact]
     public async Task A_ticket_about_an_asset_becomes_a_work_order()
     {
         var admin = await SignInAsync();

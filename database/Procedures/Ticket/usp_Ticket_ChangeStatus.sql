@@ -2,7 +2,8 @@
   Moves a ticket along the workflow. Rules on top of the configured steps:
   - Assigned needs an assignee; Resolved needs a resolution.
   - Leaving Resolved or Closed for an open status is a reopen: counted, SLA restarted, escalation cleared.
-  - On hold pauses the SLA: the time on hold is added to the due times when work resumes.
+  - On hold pauses the SLA: when work resumes, the SLA time that was left at the hold is counted again from now
+    (on the tenant's SLA clock, so nights, days off and holidays do not count). A due time already passed stays.
   - Without @CanWork, only the reporter may close a resolved ticket or reopen it.
   Returns the new status.
 */
@@ -51,7 +52,17 @@ BEGIN
         THROW 50611, 'RESOLUTION_REQUIRED|Describe how the ticket was resolved.', 1;
 
     DECLARE @Now DATETIME2(3) = SYSUTCDATETIME();
-    DECLARE @HeldMinutes INT = CASE WHEN @Status = 'OnHold' AND @HoldSince IS NOT NULL THEN DATEDIFF(MINUTE, @HoldSince, @Now) ELSE 0 END;
+    DECLARE @Resuming BIT = CASE WHEN @Status = 'OnHold' AND @HoldSince IS NOT NULL THEN 1 ELSE 0 END;
+    DECLARE @HeldMinutes INT = CASE WHEN @Resuming = 1 THEN Ticket.fn_SlaMinutesBetween(@TenantId, @HoldSince, @Now) ELSE 0 END;
+    DECLARE @ResponseDue DATETIME2(3), @ResolutionDue DATETIME2(3);
+    SELECT @ResponseDue = ResponseDueAt, @ResolutionDue = ResolutionDueAt FROM Ticket.Ticket WHERE TicketId = @Id;
+    IF @Resuming = 1
+    BEGIN
+        IF @Responded IS NULL AND @HoldSince < @ResponseDue
+            SET @ResponseDue = Ticket.fn_SlaAddMinutes(@TenantId, @Now, Ticket.fn_SlaMinutesBetween(@TenantId, @HoldSince, @ResponseDue));
+        IF @HoldSince < @ResolutionDue
+            SET @ResolutionDue = Ticket.fn_SlaAddMinutes(@TenantId, @Now, Ticket.fn_SlaMinutesBetween(@TenantId, @HoldSince, @ResolutionDue));
+    END;
     DECLARE @Resolve INT = (SELECT ISNULL(s.ResolutionMinutes, d.ResolutionMinutes) FROM Ticket.fn_SlaDefaults() d
                             LEFT JOIN Ticket.SlaPolicy s ON s.TenantId = @TenantId AND s.Priority = d.Priority WHERE d.Priority = @Priority);
 
@@ -60,8 +71,8 @@ BEGIN
         FirstRespondedAt = CASE WHEN FirstRespondedAt IS NULL AND @CanWork = 1 THEN @Now ELSE FirstRespondedAt END,
         OnHoldSince = CASE WHEN @ToStatus = 'OnHold' THEN @Now ELSE NULL END,
         OnHoldMinutes = OnHoldMinutes + @HeldMinutes,
-        ResponseDueAt = CASE WHEN FirstRespondedAt IS NULL THEN DATEADD(MINUTE, @HeldMinutes, ResponseDueAt) ELSE ResponseDueAt END,
-        ResolutionDueAt = CASE WHEN @Reopen = 1 THEN DATEADD(MINUTE, @Resolve, @Now) ELSE DATEADD(MINUTE, @HeldMinutes, ResolutionDueAt) END,
+        ResponseDueAt = @ResponseDue,
+        ResolutionDueAt = CASE WHEN @Reopen = 1 THEN Ticket.fn_SlaAddMinutes(@TenantId, @Now, @Resolve) ELSE @ResolutionDue END,
         ResolvedAt = CASE WHEN @ToStatus = 'Resolved' THEN @Now WHEN @Reopen = 1 THEN NULL ELSE ResolvedAt END,
         ClosedAt = CASE WHEN @ToStatus = 'Closed' THEN @Now WHEN @Reopen = 1 THEN NULL ELSE ClosedAt END,
         Resolution = CASE WHEN @Resolution IS NOT NULL THEN @Resolution ELSE Resolution END,
